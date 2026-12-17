@@ -1,0 +1,131 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'config.dart';
+
+class ApiException implements Exception {
+  final int status;
+  final String code;
+  final String message;
+  final dynamic details;
+  ApiException(this.status, this.code, this.message, [this.details]);
+  @override
+  String toString() => message;
+}
+
+class SessionUser {
+  final String id, firstName, lastName;
+  final List<String> roles;
+  final bool isGuest;
+  final String? providerId, companyId, companyRole;
+  SessionUser.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        firstName = j['firstName'] ?? '',
+        lastName = j['lastName'] ?? '',
+        roles = List<String>.from(j['roles'] ?? const []),
+        isGuest = j['isGuest'] ?? false,
+        providerId = j['providerId'],
+        companyId = j['companyId'],
+        companyRole = j['companyRole'];
+  bool has(String r) => roles.contains(r);
+}
+
+/// Client HTTP : jeton Bearer, renouvellement transparent (rotation du refresh token), erreurs normalisées.
+/// Les jetons sont stockés dans le trousseau (Keychain / Keystore).
+class Api extends ChangeNotifier {
+  Api._();
+  static final Api I = Api._();
+
+  final _storage = const FlutterSecureStorage();
+  final dio = Dio(BaseOptions(baseUrl: AppConfig.apiUrl, connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 30)));
+  String? accessToken;
+  String? _refreshToken;
+  SessionUser? user;
+  Future<bool>? _refreshing;
+
+  Future<void> init() async {
+    final raw = await _storage.read(key: 'session');
+    if (raw != null) _apply(jsonDecode(raw));
+  }
+
+  void _apply(Map<String, dynamic> s) {
+    accessToken = s['accessToken'];
+    _refreshToken = s['refreshToken'];
+    user = SessionUser.fromJson(s['user']);
+  }
+
+  Future<void> setSession(Map<String, dynamic> s) async {
+    _apply(s);
+    await _storage.write(key: 'session', value: jsonEncode(s));
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    if (_refreshToken != null) {
+      try {
+        await dio.post('/auth/logout', data: {'refreshToken': _refreshToken});
+      } catch (_) {}
+    }
+    await _clear();
+  }
+
+  Future<void> _clear() async {
+    accessToken = null;
+    _refreshToken = null;
+    user = null;
+    await _storage.delete(key: 'session');
+    notifyListeners();
+  }
+
+  Future<bool> _refresh() {
+    return _refreshing ??= () async {
+      try {
+        final r = await dio.post('/auth/refresh', data: {'refreshToken': _refreshToken});
+        await setSession(Map<String, dynamic>.from(r.data));
+        return true;
+      } catch (_) {
+        await _clear();
+        return false;
+      } finally {
+        Future.microtask(() => _refreshing = null);
+      }
+    }();
+  }
+
+  Future<dynamic> request(String method, String path, {Object? body, Map<String, dynamic>? query, bool bytes = false, bool retry = true}) async {
+    try {
+      final r = await dio.request(path,
+          data: body,
+          queryParameters: query,
+          options: Options(method: method, headers: accessToken != null ? {'authorization': 'Bearer $accessToken'} : null, responseType: bytes ? ResponseType.bytes : ResponseType.json));
+      return r.data;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode ?? 0;
+      if (status == 401 && retry && _refreshToken != null && await _refresh()) {
+        return request(method, path, body: body, query: query, bytes: bytes, retry: false);
+      }
+      final data = e.response?.data;
+      if (data is Map) {
+        final msg = data['message'];
+        throw ApiException(status, data['code'] ?? 'HTTP_ERROR', msg is List ? msg.join(' · ') : (msg ?? 'Erreur $status'), data['details']);
+      }
+      throw ApiException(status, 'NETWORK', status == 0 ? 'Connexion impossible. Vérifiez votre réseau.' : 'Erreur $status');
+    }
+  }
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) => request('GET', path, query: query);
+  Future<dynamic> post(String path, [Object? body]) => request('POST', path, body: body ?? {});
+  Future<dynamic> patch(String path, Object body) => request('PATCH', path, body: body);
+  Future<dynamic> put(String path, Object body) => request('PUT', path, body: body);
+  Future<dynamic> delete(String path) => request('DELETE', path);
+
+  Future<Map<String, dynamic>> upload(String path, String filePath, {Map<String, dynamic> fields = const {}}) async {
+    final form = FormData.fromMap({...fields, 'file': await MultipartFile.fromFile(filePath)});
+    return Map<String, dynamic>.from(await request('POST', path, body: form));
+  }
+
+  Future<Uint8List> bytes(String path) async => Uint8List.fromList(List<int>.from(await request('GET', path, bytes: true)));
+}

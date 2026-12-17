@@ -1,0 +1,86 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { OtpForm } from '@/components/OtpForm';
+import { Alert, Button, Card, Field, Input, Tabs } from '@/components/ui';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+
+export default function ProRegister() {
+  const { setSession } = useAuth();
+  const router = useRouter();
+  const [kind, setKind] = useState<'INDEPENDENT' | 'COMPANY'>('INDEPENDENT');
+  const [acc, setAcc] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
+  const [ind, setInd] = useState({ siret: '', legalStatus: 'Micro-entreprise', address: '' });
+  const [co, setCo] = useState({ legalName: '', tradeName: '', siret: '', vatNumber: '', headOfficeAddress: '', legalRepresentative: '', billingEmail: '', billingAddress: '' });
+  const [ownerIsTechnician, setOwnerIsTechnician] = useState(true);
+  const [otp, setOtp] = useState<{ phone: string; devCode?: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const body = kind === 'INDEPENDENT'
+        ? { accountType: kind, account: acc, ...ind }
+        : { accountType: kind, account: acc, company: { ...co, tradeName: co.tradeName || undefined, vatNumber: co.vatNumber || undefined, legalRepresentative: co.legalRepresentative || `${acc.firstName} ${acc.lastName}`, billingAddress: co.billingAddress || co.headOfficeAddress, billingEmail: co.billingEmail || acc.email }, ownerIsTechnician };
+      const r = await api<{ devCode?: string }>('/providers/register', { body });
+      setOtp({ phone: acc.phone, devCode: r.devCode });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const a = (k: keyof typeof acc) => (e: React.ChangeEvent<HTMLInputElement>) => setAcc({ ...acc, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-10">
+      <Card className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold">Devenir dépanneur partenaire</h1>
+          <p className="text-sm text-slate-600">Recevez des missions près de chez vous. Votre dossier (identité, SIRET, assurances, véhicules) est vérifié avant activation.</p>
+        </div>
+        {otp ? (
+          <OtpForm phone={otp.phone} devCode={otp.devCode} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push(b.user.roles.includes('PROVIDER') ? '/pro/onboarding' : '/pro/entreprise'); }} />
+        ) : (
+          <form onSubmit={submit} className="space-y-4">
+            <Tabs tabs={[['INDEPENDENT', 'Dépanneur indépendant'], ['COMPANY', 'Entreprise de dépannage']]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Prénom"><Input value={acc.firstName} onChange={a('firstName')} required /></Field>
+              <Field label="Nom"><Input value={acc.lastName} onChange={a('lastName')} required /></Field>
+              <Field label="Téléphone mobile"><Input type="tel" value={acc.phone} onChange={a('phone')} required /></Field>
+              <Field label="E-mail"><Input type="email" value={acc.email} onChange={a('email')} required /></Field>
+              <div className="sm:col-span-2"><Field label="Mot de passe" hint="10 caractères, majuscule, minuscule, chiffre"><Input type="password" value={acc.password} onChange={a('password')} required /></Field></div>
+            </div>
+            {kind === 'INDEPENDENT' ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="SIRET"><Input value={ind.siret} onChange={(e) => setInd({ ...ind, siret: e.target.value.replace(/\s/g, '') })} maxLength={14} required /></Field>
+                <Field label="Statut juridique"><Input value={ind.legalStatus} onChange={(e) => setInd({ ...ind, legalStatus: e.target.value })} /></Field>
+                <div className="sm:col-span-2"><Field label="Adresse professionnelle"><Input value={ind.address} onChange={(e) => setInd({ ...ind, address: e.target.value })} /></Field></div>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Raison sociale"><Input value={co.legalName} onChange={(e) => setCo({ ...co, legalName: e.target.value })} required /></Field>
+                <Field label="Nom commercial"><Input value={co.tradeName} onChange={(e) => setCo({ ...co, tradeName: e.target.value })} /></Field>
+                <Field label="SIRET"><Input value={co.siret} onChange={(e) => setCo({ ...co, siret: e.target.value.replace(/\s/g, '') })} maxLength={14} required /></Field>
+                <Field label="N° TVA intracommunautaire"><Input value={co.vatNumber} onChange={(e) => setCo({ ...co, vatNumber: e.target.value })} /></Field>
+                <div className="sm:col-span-2"><Field label="Adresse du siège"><Input value={co.headOfficeAddress} onChange={(e) => setCo({ ...co, headOfficeAddress: e.target.value })} required /></Field></div>
+                <Field label="Représentant légal"><Input value={co.legalRepresentative} onChange={(e) => setCo({ ...co, legalRepresentative: e.target.value })} placeholder="Vous par défaut" /></Field>
+                <Field label="E-mail de facturation"><Input type="email" value={co.billingEmail} onChange={(e) => setCo({ ...co, billingEmail: e.target.value })} placeholder="Votre e-mail par défaut" /></Field>
+                <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={ownerIsTechnician} onChange={(e) => setOwnerIsTechnician(e.target.checked)} /> J’interviens moi-même sur le terrain</label>
+              </div>
+            )}
+            <label className="flex gap-2 text-sm"><input type="checkbox" checked={acc.acceptTerms} onChange={a('acceptTerms')} required /> J’accepte les <Link href="/legal/cgu" className="underline">conditions générales</Link> et le mandat de facturation</label>
+            <label className="flex gap-2 text-sm"><input type="checkbox" checked={acc.acceptPrivacy} onChange={a('acceptPrivacy')} required /> J’ai lu la <Link href="/legal/confidentialite" className="underline">politique de confidentialité</Link></label>
+            <Alert>{error}</Alert>
+            <Button className="w-full" size="lg" busy={busy}>Créer mon compte professionnel</Button>
+          </form>
+        )}
+      </Card>
+    </div>
+  );
+}

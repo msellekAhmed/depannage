@@ -1,0 +1,314 @@
+'use client';
+import { useParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
+import { Chat } from '@/components/Chat';
+import { DynamicMap } from '@/components/DynamicMap';
+import { Guard } from '@/components/Guard';
+import { PaymentPanel } from '@/components/Payment';
+import { PriceBreakdown } from '@/components/PriceBreakdown';
+import { Stars } from '@/components/Stars';
+import { Alert, Badge, Button, Card, Field, Modal, Spinner, StatusBadge, Textarea } from '@/components/ui';
+import { api, ApiError, download } from '@/lib/api';
+import { dateTime, eur, minutes } from '@/lib/format';
+import { useApi } from '@/lib/hooks';
+import { CATEGORY_ICONS, eventLabel, LOCATION_TYPES, STATUS } from '@/lib/labels';
+import { useRealtime } from '@/lib/realtime';
+
+interface QuoteItem { label: string; totalHtCents: number; quantity: number; unitPriceCents: number; kind: string; isAdditional: boolean }
+interface Quote { id: string; version: number; kind: string; status: string; priceType: string; reason?: string; subtotalHtCents: number; vatCents: number; totalTtcCents: number; items: QuoteItem[]; proposedAt: string }
+interface Detail {
+  id: string; reference: string; status: string; category: string; address: string; locationType: string; lat: number; lng: number; destAddress?: string; destLat?: number; destLng?: number;
+  description?: string; dangerReported: boolean; createdAt: string; cancellationFeeCents: number; cancellationReason?: string; failureReason?: string;
+  service: { name: string; code: string }; vehicle: { brand: string; model: string; plate?: string };
+  provider: null | { firstName: string; lastName: string; company: string | null; ratingAvg: number; ratingCount: number };
+  intervention: null | { etaSeconds?: number; providerVehicle?: { type: string; plate: string; brand?: string; model?: string }; customerConfirmedAt?: string; completedAt?: string };
+  quotes: Quote[]; payments: Array<{ id: string; amountCents: number; status: string; paidAt?: string; refundedCents: number }>;
+  invoices: Array<{ id: string; number: string; kind: string; totalTtcCents: number; issuedAt: string }>;
+  review: null | { overall: number; comment?: string };
+  tracking: null | { lat: number; lng: number; at: string; etaSeconds?: number };
+  cancellationPreview: { feeCents: number; allowed: boolean };
+}
+interface Ev { id: string; type: string; createdAt: string; toStatus?: string; payload?: Record<string, unknown> }
+
+const PROGRESS = ['SEARCHING', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS', 'COMPLETED', 'PAID'];
+const STAGE: Record<string, number> = { PENDING: 0, SEARCHING: 0, OFFERED: 0, ACCEPTED: 1, EN_ROUTE: 2, ARRIVED: 3, DIAGNOSIS: 4, AWAITING_APPROVAL: 4, APPROVED: 4, IN_PROGRESS: 5, COMPLETED: 6, PAYMENT_PENDING: 6, PAID: 7 };
+const MESSAGES: Record<string, string> = {
+  PENDING: 'Votre demande est enregistrée.',
+  SEARCHING: 'Nous recherchons le dépanneur disponible le plus adapté…',
+  OFFERED: 'Un dépanneur examine votre demande…',
+  ACCEPTED: 'Un dépanneur a accepté votre demande et se prépare.',
+  EN_ROUTE: 'Votre dépanneur est en route.',
+  ARRIVED: 'Votre dépanneur est arrivé.',
+  DIAGNOSIS: 'Diagnostic en cours.',
+  AWAITING_APPROVAL: 'Un nouveau devis attend votre accord.',
+  APPROVED: 'Devis accepté — l’intervention va commencer.',
+  IN_PROGRESS: 'Intervention en cours.',
+  COMPLETED: 'Intervention terminée.',
+  PAYMENT_PENDING: 'Intervention terminée — paiement à régler.',
+  PAID: 'Paiement reçu. Merci !',
+  CANCELLED: 'Demande annulée.',
+  FAILED: 'L’intervention n’a pas pu aboutir.',
+  DISPUTED: 'Litige en cours de traitement par notre support.',
+};
+
+export default function RequestPage() {
+  return (
+    <Guard>
+      <Inner />
+    </Guard>
+  );
+}
+
+function Inner() {
+  const { id } = useParams<{ id: string }>();
+  const d = useApi<Detail>(`/requests/${id}`);
+  const events = useApi<Ev[]>(`/requests/${id}/events`);
+  const search = useApi<{ contacted: number; round: number; radiusKm?: number }>(`/requests/${id}/offers`);
+  const [tracking, setTracking] = useState<Detail['tracking']>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [contact, setContact] = useState<{ name: string; phone: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const reload = useCallback(() => {
+    void d.reload();
+    void events.reload();
+    void search.reload();
+  }, [d, events, search]);
+  useRealtime(
+    {
+      'request:status': (p: { requestId: string }) => p.requestId === id && reload(),
+      'tracking:update': (p: { requestId: string; lat: number; lng: number; at: string; etaSeconds?: number }) => p.requestId === id && setTracking(p),
+    },
+    { requestId: id, onResync: reload },
+  );
+
+  if (!d.data) return d.error ? <div className="p-10 text-center text-red-600">{d.error.message}</div> : <Spinner />;
+  const r = d.data;
+  const track = tracking ?? r.tracking;
+  const proposed = r.quotes.find((q) => q.status === 'PROPOSED');
+  const accepted = [...r.quotes].reverse().find((q) => q.status === 'ACCEPTED');
+  const due = r.payments.find((p) => ['REQUIRES_PAYMENT', 'PROCESSING', 'FAILED'].includes(p.status));
+  const isLive = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'].includes(r.status);
+  const terminal = ['CANCELLED', 'FAILED'].includes(r.status);
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await fn();
+      reload();
+    } catch (e) {
+      setActionError((e as ApiError).message);
+    }
+  };
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-[1fr,380px]">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm text-slate-500">Demande {r.reference} · {dateTime(r.createdAt)}</div>
+            <h1 className="text-2xl font-bold">{CATEGORY_ICONS[r.category]} {r.service.name}</h1>
+          </div>
+          <StatusBadge status={r.status} />
+        </div>
+
+        {r.dangerReported && isLive && <Alert tone="amber">⚠️ Restez en sécurité, à l’écart de la circulation. En cas d’urgence : <strong>112</strong>.</Alert>}
+
+        <Card className="space-y-4">
+          <div className="text-lg font-semibold">{MESSAGES[r.status]}</div>
+          {!terminal && (
+            <div className="flex gap-1">
+              {PROGRESS.map((s, i) => (
+                <div key={s} className="flex-1">
+                  <div className={`h-2 rounded-full ${i <= (STAGE[r.status] ?? -1) ? 'bg-brand-600' : 'bg-slate-200'}`} />
+                  <div className="mt-1 hidden text-[10px] text-slate-500 md:block">{STATUS[s]?.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {['SEARCHING', 'OFFERED', 'PENDING'].includes(r.status) && (
+            <div className="flex items-center gap-3 text-sm text-slate-600">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+              {search.data ? `${search.data.contacted} professionnel(s) sollicité(s) · rayon ${search.data.radiusKm ?? '—'} km` : 'Recherche en cours'}
+            </div>
+          )}
+          {r.status === 'CANCELLED' && <div className="text-sm text-slate-600">{r.cancellationReason === 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel n’était disponible. Aucun montant ne vous est facturé.' : `Motif : ${r.cancellationReason ?? '—'}`}{r.cancellationFeeCents > 0 && ` · Frais d’annulation : ${eur(r.cancellationFeeCents)}`}</div>}
+          {r.status === 'FAILED' && <div className="text-sm text-slate-600">{r.failureReason}</div>}
+          {isLive && track?.etaSeconds != null && r.status === 'EN_ROUTE' && <div className="text-3xl font-black text-brand-700">Arrivée dans ~{minutes(track.etaSeconds)}</div>}
+        </Card>
+
+        <DynamicMap
+          center={track && r.status === 'EN_ROUTE' ? [(track.lat + r.lat) / 2, (track.lng + r.lng) / 2] : [r.lat, r.lng]}
+          zoom={track ? 13 : 15}
+          className="h-80"
+          markers={[
+            { id: 'me', lat: r.lat, lng: r.lng, icon: 'car', label: 'Votre véhicule' },
+            ...(track && isLive ? [{ id: 'pro', lat: track.lat, lng: track.lng, icon: 'truck' as const, label: 'Dépanneur' }] : []),
+            ...(r.destLat && r.destLng ? [{ id: 'dest', lat: r.destLat, lng: r.destLng, icon: 'dest' as const, label: r.destAddress }] : []),
+          ]}
+          line={track && isLive ? [[track.lat, track.lng], [r.lat, r.lng]] : undefined}
+        />
+
+        {proposed && (
+          <Card className="space-y-4 border-amber-300 ring-2 ring-amber-200">
+            <div className="flex items-center gap-2"><Badge tone="amber">Nouveau devis</Badge><span className="font-semibold">Votre accord est nécessaire</span></div>
+            {proposed.reason && <p className="text-sm text-slate-700">Motif du dépanneur : « {proposed.reason} »</p>}
+            <PriceBreakdown quote={proposed} />
+            {accepted && <p className="text-sm text-slate-500">Devis précédent : {eur(accepted.totalTtcCents)} TTC</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => act(() => api(`/quotes/${proposed.id}/approve`, { method: 'POST' }))}>Accepter le devis</Button>
+              <Button variant="secondary" onClick={() => act(() => api(`/quotes/${proposed.id}/reject`, { method: 'POST' }))}>Refuser</Button>
+            </div>
+            <p className="text-xs text-slate-500">En cas de refus, le dépanneur ne réalisera pas les travaux supplémentaires. Vous pourrez annuler la demande (frais de déplacement possibles) ou contacter l’assistance.</p>
+          </Card>
+        )}
+
+        {due && (
+          <Card className="space-y-3">
+            <h2 className="text-lg font-semibold">{r.status === 'CANCELLED' ? 'Frais d’annulation' : 'Règlement de l’intervention'}</h2>
+            {due.status === 'FAILED' && <Alert>Le précédent paiement a échoué. Merci de réessayer.</Alert>}
+            <PaymentPanel requestId={r.id} amountCents={due.amountCents} onDone={reload} />
+          </Card>
+        )}
+
+        {['COMPLETED', 'PAYMENT_PENDING', 'PAID'].includes(r.status) && !r.intervention?.customerConfirmedAt && (
+          <Card className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm">L’intervention s’est bien déroulée ?</span>
+            <Button variant="secondary" onClick={() => act(() => api(`/interventions/${r.id}/confirm`, { method: 'POST' }))}>Je confirme la fin de l’intervention</Button>
+          </Card>
+        )}
+
+        {r.status === 'PAID' && !r.review && <ReviewForm id={r.id} onDone={reload} />}
+        {r.review && <Card><div className="text-sm text-slate-500">Votre avis</div><Stars value={r.review.overall} />{r.review.comment && <p className="mt-1 text-sm">{r.review.comment}</p>}</Card>}
+
+        <Alert>{actionError}</Alert>
+
+        <Card>
+          <h2 className="mb-3 font-semibold">Historique</h2>
+          <ol className="space-y-2 border-l-2 border-slate-200 pl-4">
+            {events.data?.map((e) => (
+              <li key={e.id} className="text-sm">
+                <span className="text-slate-500">{dateTime(e.createdAt)}</span> — {eventLabel(e.type, e.toStatus)}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+
+      <aside className="space-y-4">
+        {r.provider && (
+          <Card className="space-y-2">
+            <div className="text-xs uppercase tracking-wide text-slate-500">Votre dépanneur</div>
+            <div className="text-lg font-bold">{r.provider.firstName} {r.provider.lastName}</div>
+            {r.provider.company && <div className="text-sm text-slate-600">{r.provider.company}</div>}
+            <div className="text-sm">★ {r.provider.ratingCount ? r.provider.ratingAvg.toFixed(1) : 'Nouveau'} <span className="text-slate-500">({r.provider.ratingCount} avis)</span></div>
+            {r.intervention?.providerVehicle && <div className="text-sm text-slate-600">{r.intervention.providerVehicle.brand} {r.intervention.providerVehicle.model} · <strong>{r.intervention.providerVehicle.plate}</strong></div>}
+            {isLive && (
+              <div className="pt-2">
+                {contact ? (
+                  <a href={`tel:${contact.phone}`} className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white">📞 Appeler {contact.name} ({contact.phone})</a>
+                ) : (
+                  <Button variant="secondary" className="w-full" onClick={() => act(async () => setContact(await api(`/requests/${r.id}/contact`)))}>📞 Appeler le dépanneur</Button>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
+        {r.provider && (
+          <Card>
+            <h2 className="mb-2 font-semibold">Messages</h2>
+            <Chat requestId={r.id} enabled={isLive || ['COMPLETED', 'PAYMENT_PENDING'].includes(r.status)} presets={['WAITING_ENTRANCE', 'IN_PARKING', 'BREAKDOWN_DETAILS', 'CANNOT_FIND_VEHICLE']} />
+          </Card>
+        )}
+        <Card className="space-y-2 text-sm">
+          <div className="font-semibold">Détails</div>
+          <div>📍 {r.address} <span className="text-slate-500">({LOCATION_TYPES[r.locationType]})</span></div>
+          {r.destAddress && <div>🏁 {r.destAddress}</div>}
+          <div>🚗 {r.vehicle.brand} {r.vehicle.model} {r.vehicle.plate}</div>
+          {r.description && <div className="text-slate-600">{r.description}</div>}
+          {accepted && (
+            <div className="border-t pt-2">
+              <div className="flex justify-between"><span>{accepted.priceType === 'FIXED' ? 'Prix ferme' : 'Prix estimatif'}</span><strong>{eur(accepted.totalTtcCents)} TTC</strong></div>
+            </div>
+          )}
+        </Card>
+        {r.invoices.length > 0 && (
+          <Card className="space-y-2">
+            <div className="font-semibold">Documents</div>
+            {r.invoices.map((i) => (
+              <button key={i.id} onClick={() => download(`/invoices/${i.id}/pdf`, `${i.number}.pdf`)} className="flex w-full justify-between text-sm text-brand-700 hover:underline">
+                <span>{i.kind === 'CREDIT_NOTE' ? 'Avoir' : 'Facture'} {i.number}</span><span>{eur(i.totalTtcCents)}</span>
+              </button>
+            ))}
+          </Card>
+        )}
+        {r.cancellationPreview.allowed && (
+          <Button variant="ghost" className="w-full text-red-600" onClick={() => setCancelOpen(true)}>Annuler la demande</Button>
+        )}
+        <a href={`/compte?tab=support&request=${r.id}`} className="block text-center text-sm text-slate-500 hover:underline">Un problème ? Contacter l’assistance</a>
+      </aside>
+
+      <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} id={r.id} feeCents={r.cancellationPreview.feeCents} onDone={reload} />
+    </div>
+  );
+}
+
+function CancelModal({ open, onClose, id, feeCents, onDone }: { open: boolean; onClose: () => void; id: string; feeCents: number; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const [accept, setAccept] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/requests/${id}/cancel`, { body: { reason, acceptFee: feeCents > 0 ? accept : undefined } });
+      onClose();
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="Annuler la demande">
+      <div className="space-y-4">
+        {feeCents > 0 ? <Alert tone="amber">Le dépanneur s’est déjà déplacé : des frais d’annulation de <strong>{eur(feeCents)}</strong> s’appliquent.</Alert> : <Alert tone="green">L’annulation est gratuite à ce stade.</Alert>}
+        <Field label="Motif"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : véhicule redémarré, assistance trouvée…" /></Field>
+        {feeCents > 0 && <label className="flex gap-2 text-sm"><input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} /> J’accepte les frais d’annulation</label>}
+        <Alert>{error}</Alert>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>Retour</Button>
+          <Button variant="danger" busy={busy} disabled={reason.trim().length < 2 || (feeCents > 0 && !accept)} onClick={submit}>Confirmer l’annulation</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ReviewForm({ id, onDone }: { id: string; onDone: () => void }) {
+  const [s, setS] = useState({ punctuality: 0, professionalism: 0, quality: 0, communication: 0 });
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    try {
+      await api(`/requests/${id}/review`, { body: { ...s, comment: comment || undefined } });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-lg font-semibold">Notez votre dépanneur</h2>
+      <Stars label="Ponctualité" value={s.punctuality} onChange={(v) => setS({ ...s, punctuality: v })} />
+      <Stars label="Professionnalisme" value={s.professionalism} onChange={(v) => setS({ ...s, professionalism: v })} />
+      <Stars label="Qualité de l’intervention" value={s.quality} onChange={(v) => setS({ ...s, quality: v })} />
+      <Stars label="Communication" value={s.communication} onChange={(v) => setS({ ...s, communication: v })} />
+      <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Un commentaire (facultatif)" maxLength={1000} />
+      <Alert>{error}</Alert>
+      <Button onClick={submit} disabled={Object.values(s).some((v) => v === 0)}>Publier mon avis</Button>
+    </Card>
+  );
+}

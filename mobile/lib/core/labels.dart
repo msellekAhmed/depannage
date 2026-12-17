@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+
+class StatusInfo {
+  final String label;
+  final Color color;
+  const StatusInfo(this.label, this.color);
+}
+
+const _blue = Color(0xFF1F45D1), _amber = Color(0xFFD97706), _green = Color(0xFF059669), _red = Color(0xFFDC2626), _gray = Color(0xFF64748B);
+
+const statusInfo = <String, StatusInfo>{
+  'PENDING': StatusInfo('Enregistrée', _gray),
+  'SEARCHING': StatusInfo('Recherche d’un dépanneur', _blue),
+  'OFFERED': StatusInfo('Recherche d’un dépanneur', _blue),
+  'ACCEPTED': StatusInfo('Mission acceptée', _blue),
+  'EN_ROUTE': StatusInfo('Dépanneur en route', _blue),
+  'ARRIVED': StatusInfo('Dépanneur arrivé', _blue),
+  'DIAGNOSIS': StatusInfo('Diagnostic', _blue),
+  'AWAITING_APPROVAL': StatusInfo('Devis à valider', _amber),
+  'APPROVED': StatusInfo('Devis accepté', _blue),
+  'IN_PROGRESS': StatusInfo('Intervention en cours', _blue),
+  'COMPLETED': StatusInfo('Terminée', _green),
+  'PAYMENT_PENDING': StatusInfo('Paiement en attente', _amber),
+  'PAID': StatusInfo('Payée', _green),
+  'CANCELLED': StatusInfo('Annulée', _gray),
+  'FAILED': StatusInfo('Intervention impossible', _red),
+  'DISPUTED': StatusInfo('Litige', _red),
+};
+
+const categoryIcons = {'BATTERY': '🔋', 'FLAT_TIRE': '🛞', 'ENGINE': '⚙️', 'NO_START': '🔑', 'ACCIDENT': '💥', 'OUT_OF_FUEL': '⛽', 'WRONG_FUEL': '🧪', 'KEYS_LOCKED': '🔒', 'OTHER': '❓'};
+const vehicleTypes = {'CITY_CAR': 'Citadine', 'SEDAN': 'Berline', 'SUV': 'SUV', 'UTILITY': 'Utilitaire', 'MOTORCYCLE': 'Moto', 'ELECTRIC': 'Véhicule électrique', 'OTHER': 'Autre'};
+const motorisations = {'PETROL': 'Essence', 'DIESEL': 'Diesel', 'ELECTRIC': 'Électrique', 'HYBRID': 'Hybride', 'LPG': 'GPL', 'OTHER': 'Autre'};
+const locationTypes = {
+  'PUBLIC_ROAD': 'Voie publique', 'OUTDOOR_PARKING': 'Parking extérieur', 'UNDERGROUND_PARKING': 'Parking souterrain', 'HOME': 'Domicile', 'HIGHWAY': 'Route ou voie rapide', 'OTHER': 'Autre emplacement',
+};
+const incidents = {
+  'CUSTOMER_ABSENT': 'Client absent', 'VEHICLE_NOT_FOUND': 'Véhicule introuvable', 'ACCESS_IMPOSSIBLE': 'Accès impossible', 'DIFFERENT_BREAKDOWN': 'Panne différente',
+  'INTERVENTION_IMPOSSIBLE': 'Intervention impossible', 'DANGEROUS_SITUATION': 'Situation dangereuse',
+};
+const verification = {
+  'BROUILLON': 'Brouillon', 'SOUMIS': 'Soumis', 'EN_VERIFICATION': 'En vérification', 'COMPLEMENT_REQUIRED': 'Complément requis', 'APPROUVE': 'Approuvé', 'REFUSE': 'Refusé', 'SUSPENDU': 'Suspendu', 'EXPIRE': 'Expiré',
+};
+const blockers = {
+  'NO_ACTIVE_VEHICLE': 'Aucun véhicule d’intervention actif', 'NO_SERVICES': 'Aucune prestation déclarée', 'NOT_AUTHORIZED_BY_COMPANY': 'Non autorisé par votre entreprise',
+  'COMPANY_NOT_APPROVED': 'Entreprise non validée', 'MEMBERSHIP_INACTIVE': 'Rattachement inactif',
+};
+String blockerLabel(String b) => blockers[b] ?? (b.startsWith('MISSING_DOC_') ? 'Document manquant : ${b.substring(12)}' : b.startsWith('PROFILE_') ? 'Dossier ${verification[b.substring(8)] ?? b}' : b);

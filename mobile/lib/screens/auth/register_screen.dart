@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+
+import '../../core/api.dart';
+import '../../widgets/common.dart';
+import 'otp_screen.dart';
+
+/// Inscription client, ou commande sans compte (guest = true) : nom + téléphone vérifié par SMS.
+class RegisterScreen extends StatefulWidget {
+  final bool guest;
+  const RegisterScreen({super.key, this.guest = false});
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final first = TextEditingController(), last = TextEditingController(), phone = TextEditingController(), email = TextEditingController(), pwd = TextEditingController();
+  bool terms = false, privacy = false, busy = false;
+
+  Future<void> submit() async {
+    setState(() => busy = true);
+    final body = {
+      'firstName': first.text.trim(), 'lastName': last.text.trim(), 'phone': phone.text.trim(), 'acceptTerms': terms, 'acceptPrivacy': privacy,
+      if (!widget.guest) ...{'email': email.text.trim(), 'password': pwd.text},
+    };
+    final r = await runAction(context, () => Api.I.post(widget.guest ? '/auth/guest/start' : '/auth/register', body));
+    if (mounted) setState(() => busy = false);
+    if (r is Map && mounted) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => OtpScreen(
+            phone: phone.text.trim(), devCode: r['devCode'],
+            verifyPath: widget.guest ? '/auth/guest/verify' : '/auth/verify-phone',
+            resendPath: widget.guest ? '/auth/guest/start' : '/auth/send-otp',
+            resendBody: widget.guest ? body : const {},
+          )));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.guest ? 'Commander sans compte' : 'Créer un compte')),
+        body: ListView(padding: const EdgeInsets.all(20), children: [
+          TextField(controller: first, decoration: const InputDecoration(labelText: 'Prénom')),
+          TextField(controller: last, decoration: const InputDecoration(labelText: 'Nom')),
+          TextField(controller: phone, decoration: const InputDecoration(labelText: 'Téléphone mobile', hintText: '06 12 34 56 78'), keyboardType: TextInputType.phone),
+          if (!widget.guest) ...[
+            TextField(controller: email, decoration: const InputDecoration(labelText: 'E-mail'), keyboardType: TextInputType.emailAddress),
+            TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe', helperText: '10 caractères, majuscule, minuscule, chiffre'), obscureText: true),
+          ],
+          CheckboxListTile(value: terms, onChanged: (v) => setState(() => terms = v!), title: const Text('J’accepte les conditions générales'), contentPadding: EdgeInsets.zero),
+          CheckboxListTile(value: privacy, onChanged: (v) => setState(() => privacy = v!), title: const Text('J’ai lu la politique de confidentialité'), contentPadding: EdgeInsets.zero),
+          const SizedBox(height: 12),
+          BusyButton(widget.guest ? 'Recevoir le code' : 'Créer mon compte', busy: busy, onPressed: terms && privacy ? submit : null),
+        ]),
+      );
+}
