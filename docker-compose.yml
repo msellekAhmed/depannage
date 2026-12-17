@@ -37,6 +37,8 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STORAGE_DIR: /app/storage
+      # Comptes de démonstration chargés au démarrage (mot de passe Demo-Password-2026)
+      SEED_DEMO: "true"
     ports: ["4000:4000"]
     volumes: [uploads:/app/storage]
 

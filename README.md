@@ -20,14 +20,14 @@ indépendants et des entreprises de dépannage, rémunération par commission.
 docker compose up --build
 ```
 
-Puis, au premier lancement, charger les données de démonstration :
+Les migrations et les données de démonstration (catalogue + comptes ci-dessous) sont chargées automatiquement au démarrage
+de l'API (`SEED_DEMO: "true"` dans `docker-compose.yml`, sans effet si elles existent déjà). Attendre la ligne
+« API prête sur http://localhost:4000 » dans les journaux avant de se connecter.
 
-```bash
-docker compose exec api npx ts-node prisma/seed.ts
-```
-
-- Web : http://localhost:3000
+- Web : http://localhost:3000 (utiliser `localhost`, pas `127.0.0.1`, autorisé par la configuration CORS)
 - API : http://localhost:4000 (Swagger : http://localhost:4000/docs)
+
+Repartir d'une base vide : `docker compose down -v` puis `docker compose up --build`.
 
 ### Sans Docker (développement)
 
@@ -51,7 +51,7 @@ Mot de passe commun : `Demo-Password-2026`
 | `pro@demo.local` | Dépanneur indépendant (Paul, Paris) | Vérifié, véhicule PRO01AA |
 | `patron@demo.local` | Administrateur d'entreprise | « Dépannage Express SARL » |
 | `tech@demo.local` | Collaborateur d'entreprise | |
-| `admin@demo.local` | Administrateur plateforme | MFA TOTP obligatoire, secret `KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD` (à ajouter dans une application d'authentification) |
+| `admin@demo.local` | Administrateur plateforme | MFA TOTP obligatoire : scanner `docs/qr-admin-mfa.png` dans une application d'authentification (Microsoft Authenticator : « Autre compte »), ou saisir la clé `KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD` |
 | `support@demo.local` | Support (droits limités) | |
 
 En développement, les codes OTP SMS sont affichés dans l'interface (`devCode`) et dans les journaux de l'API.
