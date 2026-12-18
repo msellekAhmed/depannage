@@ -27,6 +27,8 @@ class UpdateMemberDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() vehicleId?: string | null;
   @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID('4', { each: true }) serviceIds?: string[];
   @IsOptional() @IsBoolean() forceOffline?: boolean;
+  /** Mise en ligne par le responsable (position : dernière connue ou zone d'intervention) */
+  @IsOptional() @IsBoolean() goOnline?: boolean;
 }
 
 @ApiTags('Entreprises') @ApiBearerAuth() @Roles('COMPANY_ADMIN')
@@ -42,6 +44,10 @@ export class CompaniesController {
   }
   @Post('members') createMember(@CurrentUser() u: AuthUser, @Body() dto: CreateMemberDto) {
     return this.svc.createMember(u, dto);
+  }
+  /** Le responsable intervient aussi lui-même (crée son profil d'intervenant dans l'entreprise). */
+  @Post('me-as-technician') ownerAsTechnician(@CurrentUser() u: AuthUser) {
+    return this.svc.ownerAsTechnician(u);
   }
   @Patch('members/:providerId') updateMember(@CurrentUser() u: AuthUser, @Param('providerId', ParseUUIDPipe) id: string, @Body() dto: UpdateMemberDto) {
     return this.svc.updateMember(u, id, dto);

@@ -213,6 +213,16 @@ export class ProvidersService {
       await this.prisma.providerProfile.update({ where: { id: p.id }, data: { availability: 'HORS_LIGNE' } });
       return { availability: 'HORS_LIGNE' };
     }
+    return this.goOnline(p.id, dto);
+  }
+
+  /**
+   * Mise en ligne, par le professionnel lui-même ou par le responsable de son entreprise.
+   * Sans GPS (ordinateur, localisation refusée) : dernière position connue, sinon centre de la zone
+   * d'intervention la plus précise — le choix du client se fait sur la zone couverte.
+   */
+  async goOnline(providerId: string, dto: { lat?: number; lng?: number; vehicleId?: string }) {
+    const p = await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: providerId } });
     if (dto.vehicleId) {
       const v = await this.prisma.providerVehicle.findFirst({ where: { id: dto.vehicleId, active: true, OR: [{ ownerProviderId: p.id }, ...(p.companyId ? [{ companyId: p.companyId }] : [])] } });
       if (!v) throw Errors.forbidden('Véhicule non autorisé');
@@ -223,14 +233,24 @@ export class ProvidersService {
     }
     const blockers = await this.eligibility.blockers(p.id);
     if (blockers.length) throw Errors.invalid('NOT_ELIGIBLE', 'Vous ne pouvez pas encore recevoir de missions', { blockers });
-    if (dto.lat == null || dto.lng == null) {
-      if (!p.currentLat || !p.lastLocationAt || Date.now() - p.lastLocationAt.getTime() > 10 * 60_000) throw Errors.invalid('LOCATION_REQUIRED', 'Position GPS requise pour passer en ligne');
+    let pos = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : p.currentLat != null && p.currentLng != null ? { lat: p.currentLat, lng: p.currentLng } : null;
+    if (!pos) {
+      const area = await this.prisma.serviceArea.findFirst({ where: { OR: [{ providerId: p.id }, ...(p.companyId ? [{ companyId: p.companyId }] : [])] }, orderBy: { radiusKm: 'asc' } });
+      if (!area) throw Errors.invalid('LOCATION_REQUIRED', 'Ajoutez une zone d’intervention ou autorisez la localisation pour passer en ligne');
+      pos = { lat: area.centerLat, lng: area.centerLng };
     }
     await this.prisma.providerProfile.updateMany({
       where: { id: p.id, availability: { not: 'OCCUPE' } },
-      data: { availability: 'EN_LIGNE', ...(dto.lat != null && dto.lng != null ? { currentLat: dto.lat, currentLng: dto.lng, lastLocationAt: new Date() } : {}) },
+      data: { availability: 'EN_LIGNE', currentLat: pos.lat, currentLng: pos.lng, lastLocationAt: new Date() },
     });
     return { availability: (await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: p.id } })).availability };
+  }
+
+  /** Signal de présence sans position (GPS indisponible) : évite la mise hors ligne automatique. */
+  async heartbeat(u: AuthUser) {
+    const p = await this.profileOf(u);
+    await this.prisma.providerProfile.updateMany({ where: { id: p.id, availability: { not: 'HORS_LIGNE' }, currentLat: { not: null } }, data: { lastLocationAt: new Date() } });
+    return { ok: true };
   }
 
   async updateLocation(u: AuthUser, lat: number, lng: number) {

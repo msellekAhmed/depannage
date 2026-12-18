@@ -103,6 +103,8 @@ export async function seedDemo(prisma: PrismaClient, storageDir: string) {
       },
     });
     const truck = await prisma.providerVehicle.create({ data: { companyId: company.id, type: 'FLATBED_TRUCK', plate: 'DX100ZZ', brand: 'Iveco', model: 'Daily plateau', maxTowWeightKg: 3500, supportedVehicleTypes: ['CITY_CAR', 'SEDAN', 'SUV', 'UTILITY', 'ELECTRIC', 'MOTORCYCLE'], equipment: ['FLATBED', 'WHEEL_LIFT', 'JUMP_STARTER', 'JACK'] } });
+    // Second véhicule libre : utilisable par le responsable (« J'interviens aussi ») ou un nouveau collaborateur
+    await prisma.providerVehicle.create({ data: { companyId: company.id, type: 'SERVICE_VAN', plate: 'DX200ZZ', brand: 'Renault', model: 'Kangoo assistance', supportedVehicleTypes: [], equipment: ['JUMP_STARTER', 'BATTERY_STOCK', 'TIRE_KIT', 'JACK', 'FUEL_CAN'] } });
     const techProfile = await prisma.providerProfile.create({ data: { userId: tech.id, kind: 'COMPANY_MEMBER', companyId: company.id, authorizedByCompany: true, verificationStatus: 'APPROUVE', approvedAt: now, activeVehicleId: truck.id, availability: 'EN_LIGNE', currentLat: 48.9362, currentLng: 2.3574, lastLocationAt: now } });
     await addValidDocs(prisma, owner.id, { companyId: company.id }, ['KBIS', 'INSURANCE_RC_PRO', 'PROFESSIONAL_CERTIFICATE', 'HIGHWAY_APPROVAL'], storageDir);
     await addValidDocs(prisma, tech.id, { providerId: techProfile.id }, ['ID_CARD', 'DRIVING_LICENSE'], storageDir);

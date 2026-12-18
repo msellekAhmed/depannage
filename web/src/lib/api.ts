@@ -60,6 +60,9 @@ async function refresh(): Promise<boolean> {
   return refreshing;
 }
 
+/** Recharge la session (rôles à jour après un changement de profil). */
+export const refreshSession = refresh;
+
 /** Appel API : JSON, jeton Bearer, renouvellement transparent sur 401, erreurs normalisées { code, message }. */
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData; raw?: boolean } = {}, retry = true): Promise<T> {
   const s = session.get();

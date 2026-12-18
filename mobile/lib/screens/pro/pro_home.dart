@@ -80,7 +80,8 @@ class _ProHomeState extends State<ProHome> {
         try {
           _sendPos(await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 15))));
         } catch (_) {
-          if (_last != null) _sendPos(_last!);
+          // GPS indisponible : position de repli côté serveur, simple signal de présence
+          if (_last != null) { _sendPos(_last!); } else { Api.I.post('/providers/heartbeat', {}).catchError((_) => null); }
         }
       });
     } else if (!online && _gps != null) {

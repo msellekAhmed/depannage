@@ -64,7 +64,12 @@ function Dashboard() {
   // + signal de présence chaque minute (sur ordinateur la position change rarement : sans ce signal,
   // le pro serait mis hors ligne au bout de 15 min et n'apparaîtrait plus « disponible » aux clients)
   useEffect(() => {
-    if (me.data?.availability !== 'EN_LIGNE' || !navigator.geolocation) return;
+    if (me.data?.availability !== 'EN_LIGNE') return;
+    // Sans GPS (ordinateur, localisation refusée) : simple signal de présence
+    if (!navigator.geolocation) {
+      const beat = setInterval(() => void api('/providers/heartbeat', { body: {} }).catch(() => undefined), 60_000);
+      return () => clearInterval(beat);
+    }
     let last: { lat: number; lng: number } | null = null;
     const send = (lat: number, lng: number) => {
       last = { lat, lng };
@@ -74,7 +79,7 @@ function Dashboard() {
     const beat = setInterval(() => {
       navigator.geolocation.getCurrentPosition(
         (p) => send(p.coords.latitude, p.coords.longitude),
-        () => { if (last) send(last.lat, last.lng); },
+        () => { if (last) send(last.lat, last.lng); else void api('/providers/heartbeat', { body: {} }).catch(() => undefined); },
         { maximumAge: 60_000, timeout: 15_000 },
       );
     }, 60_000);

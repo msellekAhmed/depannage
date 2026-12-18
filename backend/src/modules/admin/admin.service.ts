@@ -189,6 +189,10 @@ export class AdminService {
     }
     await this.prisma.company.update({ where: { id }, data: { verificationStatus: t.to, rejectionReason: dto.reason ?? null, ...(t.to === 'APPROUVE' ? { approvedAt: new Date() } : {}) } });
     if (t.to === 'SUSPENDU') await this.prisma.providerProfile.updateMany({ where: { companyId: id, availability: 'EN_LIGNE' }, data: { availability: 'HORS_LIGNE' } });
+    // Inscription facilitée : les collaborateurs autorisés suivent la validation de l'entreprise
+    if (t.to === 'APPROUVE' && !(await this.eligibility.documentsRequired())) {
+      await this.prisma.providerProfile.updateMany({ where: { companyId: id, authorizedByCompany: true, verificationStatus: { in: ['BROUILLON', 'SOUMIS', 'EN_VERIFICATION'] } }, data: { verificationStatus: 'APPROUVE', approvedAt: new Date() } });
+    }
     await this.audit.log(u, `company.${dto.action}`, 'company', id, { before: { status: c.verificationStatus }, after: { status: t.to, reason: dto.reason } });
     for (const m of c.members) await this.notifications.notify(m.userId, 'COMPANY_VERIFICATION', 'Dossier entreprise', `Statut : ${LABEL[t.to]}.${dto.reason ? ` Motif : ${dto.reason}` : ''}`, { status: t.to });
     return { status: t.to };

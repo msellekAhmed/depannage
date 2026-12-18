@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { AuthUser } from '../../common/auth/auth-user';
 import { Errors } from '../../common/http/errors';
@@ -8,6 +8,7 @@ import { SettingsService } from '../../common/settings/settings.service';
 import { AuthService } from '../auth/auth.service';
 import { SmsService } from '../auth/sms.service';
 import { ProviderVehicleDto, ServiceAreaDto } from '../providers/providers.dto';
+import { ProvidersService } from '../providers/providers.service';
 
 /** Espace entreprise (DEP-009) — séparation stricte des données par entreprise (REG-018, §24). */
 @Injectable()
@@ -18,6 +19,7 @@ export class CompaniesService {
     private sms: SmsService,
     private audit: AuditService,
     private settings: SettingsService,
+    private providers: ProvidersService,
   ) {}
 
   /** Toutes les opérations sont restreintes à l'entreprise du jeton et à un rôle de gestion. */
@@ -58,6 +60,8 @@ export class CompaniesService {
       const other = await this.prisma.companyMember.findFirst({ where: { userId: user.id, active: true, companyId: { not: companyId } } });
       if (other) throw Errors.conflict('MEMBER_OF_OTHER_COMPANY', 'Cette personne est déjà rattachée à une autre entreprise');
     }
+    // Mode lancement (justificatifs facultatifs) : un dépanneur ajouté par son responsable est autorisé d'office
+    const autoAuthorize = dto.role === 'TECHNICIAN' && !(await this.settings.get('providers.documentsRequired'));
     const result = await this.prisma.$transaction(async (tx) => {
       if (!user) {
         user = await tx.user.create({ data: { firstName: dto.firstName, lastName: dto.lastName, phone, email: dto.email?.toLowerCase(), roles: ['PROVIDER'] } });
@@ -67,9 +71,10 @@ export class CompaniesService {
       const member = await tx.companyMember.upsert({ where: { companyId_userId: { companyId, userId: user.id } }, create: { companyId, userId: user.id, role: dto.role }, update: { role: dto.role, active: true } });
       const profile = await tx.providerProfile.upsert({
         where: { userId: user.id },
-        create: { userId: user.id, kind: 'COMPANY_MEMBER', companyId, authorizedByCompany: false },
-        update: { companyId, kind: 'COMPANY_MEMBER' },
+        create: { userId: user.id, kind: 'COMPANY_MEMBER', companyId, authorizedByCompany: autoAuthorize },
+        update: { companyId, kind: 'COMPANY_MEMBER', ...(autoAuthorize ? { authorizedByCompany: true } : {}) },
       });
+      if (autoAuthorize) await this.prepareMember(tx, await tx.company.findUniqueOrThrow({ where: { id: companyId } }), profile.id);
       return { member, profile };
     });
     await this.sms.send(phone, `${dto.firstName}, vous avez été ajouté(e) à une équipe de dépannage. Activez votre compte via « Mot de passe oublié » dans l’application.`);
@@ -83,9 +88,10 @@ export class CompaniesService {
     return p;
   }
 
-  async updateMember(u: AuthUser, providerId: string, dto: { active?: boolean; authorized?: boolean; role?: CompanyRole; vehicleId?: string | null; serviceIds?: string[]; forceOffline?: boolean }) {
+  async updateMember(u: AuthUser, providerId: string, dto: { active?: boolean; authorized?: boolean; role?: CompanyRole; vehicleId?: string | null; serviceIds?: string[]; forceOffline?: boolean; goOnline?: boolean }) {
     const companyId = await this.managed(u);
     const p = await this.memberProfile(companyId, providerId);
+    const company = await this.prisma.company.findUniqueOrThrow({ where: { id: companyId } });
     if (dto.vehicleId) {
       const v = await this.prisma.providerVehicle.findFirst({ where: { id: dto.vehicleId, companyId, active: true } });
       if (!v) throw Errors.notFound('Véhicule');
@@ -110,10 +116,49 @@ export class CompaniesService {
           await tx.providerService.upsert({ where: { providerId_serviceId: { providerId: p.id, serviceId } }, create: { providerId: p.id, serviceId }, update: { active: true } });
         }
       }
-      // Le dossier du collaborateur suit celui de l'entreprise une fois ses documents personnels fournis
-      if (p.verificationStatus === 'BROUILLON' && dto.authorized) await tx.providerProfile.update({ where: { id: p.id }, data: { verificationStatus: 'SOUMIS', submittedAt: new Date() } });
+      if (dto.authorized) await this.prepareMember(tx, company, p.id);
     });
+    if (dto.goOnline) await this.providers.goOnline(p.id, {});
     await this.audit.log(u, 'company.member_updated', 'provider', p.id, { after: dto });
+    return this.me(u);
+  }
+
+  /**
+   * Autorisation d'un collaborateur : son dossier suit celui de l'entreprise. Inscription facilitée
+   * (justificatifs facultatifs) : entreprise validée ⇒ collaborateur validé d'office. Si rien n'est
+   * encore attribué, un véhicule libre de l'entreprise et les prestations sans justificatif spécifique
+   * lui sont affectés (modifiables via « Compétences »).
+   */
+  private async prepareMember(tx: Prisma.TransactionClient, company: { id: string; verificationStatus: string }, providerId: string) {
+    const p = await tx.providerProfile.findUniqueOrThrow({ where: { id: providerId }, include: { services: true } });
+    const auto = company.verificationStatus === 'APPROUVE' && !(await this.settings.get('providers.documentsRequired'));
+    if (['BROUILLON', 'SOUMIS', 'EN_VERIFICATION'].includes(p.verificationStatus)) {
+      await tx.providerProfile.update({ where: { id: p.id }, data: auto ? { verificationStatus: 'APPROUVE', approvedAt: new Date() } : { verificationStatus: 'SOUMIS', submittedAt: p.submittedAt ?? new Date() } });
+    }
+    if (!p.activeVehicleId) {
+      const used = (await tx.providerProfile.findMany({ where: { companyId: company.id, activeVehicleId: { not: null }, id: { not: p.id } }, select: { activeVehicleId: true } })).map((x) => x.activeVehicleId!);
+      const v = await tx.providerVehicle.findFirst({ where: { companyId: company.id, active: true, id: { notIn: used } }, orderBy: { createdAt: 'asc' } });
+      if (v) await tx.providerProfile.update({ where: { id: p.id }, data: { activeVehicleId: v.id } });
+    }
+    if (!p.services.length) {
+      const services = await tx.service.findMany({ where: { active: true, requiredDocuments: { isEmpty: true } }, select: { id: true } });
+      await tx.providerService.createMany({ data: services.map((sv) => ({ providerId: p.id, serviceId: sv.id })), skipDuplicates: true });
+    }
+  }
+
+  /** Le responsable intervient aussi : profil d'intervenant rattaché à l'entreprise. */
+  async ownerAsTechnician(u: AuthUser) {
+    const companyId = await this.managed(u);
+    const company = await this.prisma.company.findUniqueOrThrow({ where: { id: companyId } });
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id }, include: { providerProfile: true } });
+    if (user.providerProfile && user.providerProfile.companyId !== companyId) throw Errors.conflict('ALREADY_PROVIDER', 'Profil professionnel déjà existant');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: u.id }, data: { roles: [...new Set([...user.roles, 'PROVIDER' as const])] } });
+      const p = user.providerProfile ?? (await tx.providerProfile.create({ data: { userId: u.id, kind: 'COMPANY_MEMBER', companyId, authorizedByCompany: true } }));
+      if (!p.authorizedByCompany) await tx.providerProfile.update({ where: { id: p.id }, data: { authorizedByCompany: true } });
+      await this.prepareMember(tx, company, p.id);
+    });
+    await this.audit.log(u, 'company.owner_as_technician', 'company', companyId, {});
     return this.me(u);
   }
 

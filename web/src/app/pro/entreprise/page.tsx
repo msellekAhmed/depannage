@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 import { Guard } from '@/components/Guard';
 import { Area, AreaEditor, Doc, DocList, DocUpload, PVehicle, Svc, VehicleEditor } from '@/components/ProEditors';
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Stat, StatusBadge, Table, Tabs } from '@/components/ui';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, refreshSession } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { dateTime, eur } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
-import { PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
+import { blockerLabel, PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
 interface Company {
@@ -46,7 +47,8 @@ function Inner() {
       reload();
     } catch (e) {
       const ae = e as ApiError;
-      setError(ae.details ? `${ae.message} — ${JSON.stringify(ae.details)}` : ae.message);
+      const blockers = (ae.details as { blockers?: string[] } | undefined)?.blockers;
+      setError(blockers ? `${ae.message} : ${blockers.map(blockerLabel).join(' · ')}` : ae.details ? `${ae.message} — ${JSON.stringify(ae.details)}` : ae.message);
     }
   };
 
@@ -82,6 +84,8 @@ function Team({ co, services, run }: { co: Company; services: Svc[]; run: (fn: (
   const [add, setAdd] = useState(false);
   const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', role: 'TECHNICIAN' });
   const [edit, setEdit] = useState<{ providerId: string; name: string; serviceIds: string[]; vehicleId: string } | null>(null);
+  const { user } = useAuth();
+  const patch = (id: string, body: object, ok?: string) => run(() => api(`/companies/me/members/${id}`, { method: 'PATCH', body }), ok);
   return (
     <div className="space-y-3">
       <Table
@@ -98,9 +102,12 @@ function Team({ co, services, run }: { co: Company; services: Svc[]; run: (fn: (
               <div key="x" className="flex flex-wrap gap-1">
                 <Button size="sm" variant="secondary" onClick={() => setEdit({ providerId: p.id, name: m.user.firstName, serviceIds: p.services.map((s) => s.serviceId), vehicleId: p.activeVehicleId ?? '' })}>Compétences</Button>
                 <Button size="sm" variant={p.authorizedByCompany ? 'ghost' : 'primary'} onClick={() => run(() => api(`/companies/me/members/${p.id}`, { method: 'PATCH', body: { authorized: !p.authorizedByCompany } }))}>{p.authorizedByCompany ? 'Retirer l’autorisation' : 'Autoriser'}</Button>
-                {p.availability === 'EN_LIGNE' && <Button size="sm" variant="ghost" onClick={() => run(() => api(`/companies/me/members/${p.id}`, { method: 'PATCH', body: { forceOffline: true } }))}>Mettre hors ligne</Button>}
+                {p.availability === 'HORS_LIGNE' && p.authorizedByCompany && m.active && <Button size="sm" onClick={() => patch(p.id, { goOnline: true }, `${m.user.firstName} est en ligne : il reçoit les demandes de sa zone sur son téléphone.`)}>Mettre en ligne</Button>}
+                {p.availability === 'EN_LIGNE' && <Button size="sm" variant="ghost" onClick={() => patch(p.id, { forceOffline: true })}>Mettre hors ligne</Button>}
                 <Button size="sm" variant="ghost" onClick={() => run(() => api(`/companies/me/members/${p.id}`, { method: 'PATCH', body: { active: !m.active } }))}>{m.active ? 'Désactiver' : 'Réactiver'}</Button>
               </div>
+            ) : m.user.id === user?.id ? (
+              <Button key="x" size="sm" variant="secondary" onClick={() => run(async () => { await api('/companies/me/me-as-technician', { body: {} }); await refreshSession(); }, 'Vous pouvez maintenant intervenir : passez en ligne ici ou depuis « Espace pro ».')}>J’interviens aussi</Button>
             ) : null,
           ];
         })}
@@ -115,7 +122,7 @@ function Team({ co, services, run }: { co: Company; services: Svc[]; run: (fn: (
             <Field label="E-mail"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
             <Field label="Rôle"><Select value={f.role} options={ROLES} onChange={(e) => setF({ ...f, role: e.target.value })} /></Field>
           </div>
-          <p className="text-xs text-slate-500">Le collaborateur reçoit un SMS pour activer son compte. Il devra déposer sa pièce d’identité et son permis.</p>
+          <p className="text-xs text-slate-500">Le collaborateur reçoit un SMS pour activer son compte. Il est autorisé d’office (véhicule libre et prestations courantes attribués, modifiables via « Compétences ») ; sa pièce d’identité et son permis peuvent être ajoutés plus tard.</p>
           <Button className="w-full" onClick={() => run(async () => { await api('/companies/me/members', { body: { ...f, email: f.email || undefined } }); setAdd(false); }, 'Invitation envoyée')}>Créer et inviter</Button>
         </div>
       </Modal>

@@ -63,6 +63,10 @@ export class ProvidersController {
   @ApiBearerAuth() @Roles('PROVIDER') @Patch('availability') availability(@CurrentUser() u: AuthUser, @Body() dto: AvailabilityDto) {
     return this.svc.setAvailability(u, dto);
   }
+  @ApiBearerAuth() @Roles('PROVIDER') @Post('heartbeat') @HttpCode(200) heartbeat(@CurrentUser() u: AuthUser) {
+    return this.svc.heartbeat(u);
+  }
+
   @ApiBearerAuth() @Roles('PROVIDER') @Post('location') @HttpCode(200) location(@CurrentUser() u: AuthUser, @Body() dto: LocationDto) {
     return this.svc.updateLocation(u, dto.lat, dto.lng);
   }
