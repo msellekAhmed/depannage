@@ -1,6 +1,5 @@
 package fr.depannageexpress.depannage_mobile
 
-import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.android.FlutterActivity
 
-// FlutterFragmentActivity requis par Stripe PaymentSheet
-class MainActivity : FlutterFragmentActivity()
+class MainActivity : FlutterActivity()

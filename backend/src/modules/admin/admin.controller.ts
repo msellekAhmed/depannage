@@ -1,27 +1,21 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsDateString } from 'class-validator';
 import { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser, RequireMfa, Roles } from '../../common/auth/decorators';
-import { PaymentsService } from '../payments/payments.service';
 import {
-  AdminCancelDto, AdminStatusDto, AuditQuery, CommissionRuleDto, DashboardQuery, DocumentReviewDto, FinanceQuery, PricingRuleDto, ProvidersQuery, RefundDto, RequestsQuery,
+  AdminCancelDto, AdminStatusDto, AuditQuery, DashboardQuery, DocumentReviewDto, PricingRuleDto, ProvidersQuery, RequestsQuery,
   ServiceDto, SettingsDto, StaffDto, VerificationDecisionDto, ZoneDto,
 } from './admin.dto';
 import { AdminService } from './admin.service';
 
-class EndRuleDto {
-  @IsDateString() effectiveTo: string;
-}
-
 /**
  * Back-office. ADMIN : tous droits. SUPPORT : consultation + assistance, sans accès aux paramètres sensibles
- * (commissions, tarifs, remboursements, coordonnées bancaires) — §3.5.
+ * (règles tarifaires, paramètres, rôles) — §3.5.
  */
 @ApiTags('Administration') @ApiBearerAuth()
 @Controller('admin')
 export class AdminController {
-  constructor(private svc: AdminService, private payments: PaymentsService) {}
+  constructor(private svc: AdminService) {}
 
   @Roles('ADMIN', 'SUPPORT') @Get('dashboard') dashboard(@Query() q: DashboardQuery) {
     return this.svc.dashboard(q);
@@ -97,39 +91,6 @@ export class AdminController {
   }
   @Roles('ADMIN') @RequireMfa() @Post('zones') createZone(@CurrentUser() u: AuthUser, @Body() dto: ZoneDto) {
     return this.svc.createZone(u, dto);
-  }
-
-  @Roles('ADMIN') @Get('commission-rules') commissionRules() {
-    return this.svc.commissionRules();
-  }
-  @Roles('ADMIN') @RequireMfa() @Post('commission-rules') createCommission(@CurrentUser() u: AuthUser, @Body() dto: CommissionRuleDto) {
-    return this.svc.createCommissionRule(u, dto);
-  }
-  @Roles('ADMIN') @RequireMfa() @Patch('commission-rules/:id') endCommission(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: EndRuleDto) {
-    return this.svc.endCommissionRule(u, id, dto.effectiveTo);
-  }
-
-  @Roles('ADMIN') @Get('payments') paymentsList(@Query() q: FinanceQuery) {
-    return this.svc.payments(q);
-  }
-  @Roles('ADMIN') @RequireMfa() @Post('payments/:id/refunds') @ApiOperation({ summary: 'Rembourser (total/partiel) avec régularisation des commissions et reversements' })
-  refund(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RefundDto) {
-    return this.payments.refund(u, id, dto.amountCents, dto.reason);
-  }
-  @Roles('ADMIN') @Get('refunds') refunds(@Query() q: FinanceQuery) {
-    return this.svc.refunds(q);
-  }
-  @Roles('ADMIN') @Get('payouts') payouts(@Query() q: FinanceQuery) {
-    return this.svc.payouts(q);
-  }
-  @Roles('ADMIN') @Get('commissions') commissions(@Query() q: FinanceQuery) {
-    return this.svc.commissions(q);
-  }
-  @Roles('ADMIN') @Get('reconciliation') reconciliation(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.svc.reconciliation(from, to);
-  }
-  @Roles('ADMIN') @Get('webhook-events') webhooks() {
-    return this.svc.webhookEvents();
   }
 
   @Roles('ADMIN') @Get('settings') settings() {

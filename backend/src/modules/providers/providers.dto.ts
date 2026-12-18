@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Availability, DocumentType, EquipmentType, PriceType, ProviderVehicleType, VehicleType } from '@prisma/client';
+import { Availability, DocumentType, EquipmentType, ProviderVehicleType, VehicleType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, Equals, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsNumber, IsObject,
@@ -7,7 +7,6 @@ import {
 } from 'class-validator';
 
 const SIRET = /^\d{14}$/;
-const IBAN_FR = /^FR\d{2}[0-9A-Z]{23}$/;
 
 export class ProviderAccountDto {
   @ApiProperty() @IsString() @Length(1, 80) firstName: string;
@@ -46,8 +45,6 @@ export class UpdateProviderDto {
   @ApiPropertyOptional() @IsOptional() @Matches(SIRET) siret?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) address?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) bio?: string;
-  @ApiPropertyOptional({ description: 'IBAN (chiffré au repos, jamais renvoyé en clair)' })
-  @IsOptional() @Matches(IBAN_FR, { message: 'IBAN français invalide' }) iban?: string;
   @ApiPropertyOptional({ description: 'Horaires { "1": [["08:00","20:00"]] } — 1 = lundi … 7 = dimanche' }) @IsOptional() @IsObject() schedule?: Record<string, string[][]>;
 }
 
@@ -74,25 +71,6 @@ export class ProviderVehicleDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() active?: boolean;
 }
 
-export class ExtraFeeDto {
-  @ApiProperty() @IsString() @Length(1, 30) code: string;
-  @ApiProperty() @IsString() @Length(1, 120) label: string;
-  @ApiProperty() @IsInt() @Min(0) amountCents: number;
-  @ApiPropertyOptional({ description: 'Toujours facturé (sinon : frais annoncé, ajouté seulement via devis)' }) @IsOptional() @IsBoolean() always?: boolean;
-}
-
-export class TariffDto {
-  @ApiProperty() @IsInt() @Min(0) basePriceCents: number;
-  @ApiProperty() @IsInt() @Min(0) travelFeeCents: number;
-  @ApiProperty() @IsInt() @Min(0) perKmCents: number;
-  @ApiProperty() @IsInt() @Min(0) includedKm: number;
-  @ApiProperty() @IsInt() @Min(0) minimumCents: number;
-  @ApiProperty() @IsInt() @Min(0) @Max(20000) nightSurchargeBps: number;
-  @ApiProperty() @IsInt() @Min(0) @Max(20000) weekendSurchargeBps: number;
-  @ApiProperty({ enum: PriceType }) @IsEnum(PriceType) priceType: PriceType;
-  @ApiPropertyOptional({ type: [ExtraFeeDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => ExtraFeeDto) extraFees?: ExtraFeeDto[];
-}
-
 export class ServiceAreaDto {
   @ApiProperty() @IsString() @Length(1, 80) name: string;
   @ApiProperty() @IsLatitude() centerLat: number;
@@ -113,6 +91,11 @@ export class LocationDto {
   @ApiProperty() @IsLongitude() lng: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() heading?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() speed?: number;
+}
+
+export class AcceptOfferDto {
+  @ApiPropertyOptional({ description: 'Prix TTC annoncé au client, en centimes, réglé sur place. Par défaut : prix recommandé.' })
+  @IsOptional() @IsInt() @Min(100) @Max(1_000_000) priceCents?: number;
 }
 
 export class RejectOfferDto {

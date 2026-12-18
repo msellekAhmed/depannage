@@ -8,9 +8,18 @@ import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table, Tabs, T
 
 const cents = (v: string) => Math.round(Number(v.replace(',', '.') || 0) * 100);
 const euros = (c?: number | null) => (c == null ? '' : (c / 100).toFixed(2));
+/** Aperçu du prix recommandé (jour ouvré, sans km supplémentaires) — même logique que le serveur. */
+const recommended = (r: { refBasePriceCents: number; refTravelFeeCents: number; maxTotalCents?: number | null }, vatBps: number) => {
+  const ht = r.refBasePriceCents + r.refTravelFeeCents;
+  const ttc = Math.round(((ht + Math.round((ht * vatBps) / 10_000)) / 100)) * 100;
+  return r.maxTotalCents ? Math.min(ttc, r.maxTotalCents) : ttc;
+};
+const SETTING_LABELS: Record<string, string> = {
+  'pricing.estimateSpreadBps': 'Amplitude de l’estimation client (points de base : 1500 = ±15 %)',
+};
 
 interface Svc { id: string; code: string; name: string; description?: string; active: boolean; requiresDestination: boolean; vatRateBps: number; sortOrder: number; defaultPriceType: string }
-interface Rule { id: string; serviceId: string; zoneId?: string; refBasePriceCents: number; refTravelFeeCents: number; refPerKmCents: number; refIncludedKm: number; maxTotalCents?: number; maxNightSurchargeBps: number; maxWeekendSurchargeBps: number; regulatedPriceCents?: number; regulatedLocationTypes: string[]; serviceFeeCents: number; nightStartHour: number; nightEndHour: number; active: boolean; effectiveFrom: string; service?: { name: string }; zone?: { name: string } }
+interface Rule { id: string; serviceId: string; zoneId?: string; refBasePriceCents: number; refTravelFeeCents: number; refPerKmCents: number; refIncludedKm: number; maxTotalCents?: number; maxNightSurchargeBps: number; maxWeekendSurchargeBps: number; regulatedPriceCents?: number; regulatedLocationTypes: string[]; nightStartHour: number; nightEndHour: number; active: boolean; effectiveFrom: string; service?: { name: string }; zone?: { name: string } }
 interface Zone { id: string; name: string; departments: string[]; active: boolean }
 
 /** ADM-004 : prestations et tarifs de référence (modifiables sans intervention technique). */
@@ -42,7 +51,7 @@ export function Catalog() {
       f: {
         serviceId: r?.serviceId ?? services.data?.[0]?.id ?? '', zoneId: r?.zoneId ?? '', base: euros(r?.refBasePriceCents), travel: euros(r?.refTravelFeeCents), perKm: euros(r?.refPerKmCents),
         includedKm: String(r?.refIncludedKm ?? 0), maxTotal: euros(r?.maxTotalCents), night: String((r?.maxNightSurchargeBps ?? 2500) / 100), weekend: String((r?.maxWeekendSurchargeBps ?? 1500) / 100),
-        regulatedPrice: euros(r?.regulatedPriceCents), serviceFee: euros(r?.serviceFeeCents ?? 290), nightStart: String(r?.nightStartHour ?? 20), nightEnd: String(r?.nightEndHour ?? 7),
+        regulatedPrice: euros(r?.regulatedPriceCents), nightStart: String(r?.nightStartHour ?? 20), nightEnd: String(r?.nightEndHour ?? 7),
       },
     });
   const saveRule = async () => {
@@ -52,7 +61,7 @@ export function Catalog() {
       ...(rule.id ? {} : { serviceId: f.serviceId, zoneId: f.zoneId || undefined }),
       refBasePriceCents: cents(f.base), refTravelFeeCents: cents(f.travel), refPerKmCents: cents(f.perKm), refIncludedKm: Number(f.includedKm) || 0,
       maxTotalCents: f.maxTotal ? cents(f.maxTotal) : undefined, maxNightSurchargeBps: Math.round(Number(f.night) * 100), maxWeekendSurchargeBps: Math.round(Number(f.weekend) * 100),
-      regulatedPriceCents: f.regulatedPrice ? cents(f.regulatedPrice) : undefined, regulatedLocationTypes: rule.regulated, serviceFeeCents: cents(f.serviceFee),
+      regulatedPriceCents: f.regulatedPrice ? cents(f.regulatedPrice) : undefined, regulatedLocationTypes: rule.regulated,
       nightStartHour: Number(f.nightStart), nightEndHour: Number(f.nightEnd), active: rule.active,
     };
     if (await run(() => api(rule.id ? `/admin/pricing-rules/${rule.id}` : '/admin/pricing-rules', { method: rule.id ? 'PATCH' : 'POST', body }))) setRule(null);
@@ -61,7 +70,7 @@ export function Catalog() {
   return (
     <div className="space-y-4">
       <Tabs tabs={[['services', 'Prestations'], ['tarifs', 'Tarifs de référence'], ['zones', 'Zones tarifaires']]} value={tab} onChange={setTab} />
-      <Alert tone="amber">Les modifications de tarifs, zones et commissions exigent une connexion avec double authentification et sont tracées dans le journal d’audit.</Alert>
+      <Alert tone="blue">Les prix de référence servent à calculer l’estimation affichée au client et le prix recommandé aux dépanneurs (aucun frais de service). Leurs modifications exigent une connexion avec double authentification et sont tracées dans le journal d’audit.</Alert>
       <Alert>{error}</Alert>
       {tab === 'services' && (
         <Table
@@ -76,12 +85,13 @@ export function Catalog() {
       {tab === 'tarifs' && (
         <>
           <Button onClick={() => openRule()}>Nouvelle règle tarifaire</Button>
+          <p className="text-xs text-slate-500">* Prix recommandé TTC en journée, hors kilomètres supplémentaires, arrondi à l’euro. L’estimation client affiche une fourchette autour de ce prix (paramètre « pricing.estimateSpreadBps »).</p>
           <Table
-            head={['Prestation', 'Zone', 'Base HT', 'Déplacement HT', 'Km', 'Plafond TTC', 'Réglementé', 'Frais service', 'Statut', '']}
+            head={['Prestation', 'Zone', 'Base HT', 'Déplacement HT', 'Km', 'Prix recommandé*', 'Plafond TTC', 'Réglementé', 'Statut', '']}
             rows={(rules.data ?? []).map((r) => [
               r.service?.name ?? services.data?.find((s) => s.id === r.serviceId)?.name, r.zone?.name ?? 'National', eur(r.refBasePriceCents), eur(r.refTravelFeeCents),
-              `${eur(r.refPerKmCents)} > ${r.refIncludedKm} km`, r.maxTotalCents ? eur(r.maxTotalCents) : '—',
-              r.regulatedPriceCents ? `${eur(r.regulatedPriceCents)} (${r.regulatedLocationTypes.map((l) => LOCATION_TYPES[l]).join(', ')})` : '—', eur(r.serviceFeeCents),
+              `${eur(r.refPerKmCents)} > ${r.refIncludedKm} km`, <strong key="rec">{eur(recommended(r, services.data?.find((s) => s.id === r.serviceId)?.vatRateBps ?? 2000))}</strong>, r.maxTotalCents ? eur(r.maxTotalCents) : '—',
+              r.regulatedPriceCents ? `${eur(r.regulatedPriceCents)} (${r.regulatedLocationTypes.map((l) => LOCATION_TYPES[l]).join(', ')})` : '—',
               r.active ? <Badge key="a" tone="green">Active</Badge> : <Badge key="a">Inactive</Badge>, <Button key="e" size="sm" variant="secondary" onClick={() => openRule(r)}>Modifier</Button>,
             ])}
           />
@@ -103,7 +113,7 @@ export function Catalog() {
               </div>
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {([['base', 'Base € HT'], ['travel', 'Déplacement € HT'], ['perKm', '€ HT / km'], ['includedKm', 'Km inclus'], ['maxTotal', 'Plafond € TTC'], ['night', 'Majo. nuit max %'], ['weekend', 'Majo. WE max %'], ['serviceFee', 'Frais de service € HT'], ['regulatedPrice', 'Tarif réglementé € TTC'], ['nightStart', 'Début nuit (h)'], ['nightEnd', 'Fin nuit (h)']] as const).map(([k, l]) => (
+              {([['base', 'Base € HT'], ['travel', 'Déplacement € HT'], ['perKm', '€ HT / km'], ['includedKm', 'Km inclus'], ['maxTotal', 'Plafond € TTC'], ['night', 'Majo. nuit max %'], ['weekend', 'Majo. WE max %'], ['regulatedPrice', 'Tarif réglementé € TTC'], ['nightStart', 'Début nuit (h)'], ['nightEnd', 'Fin nuit (h)']] as const).map(([k, l]) => (
                 <Field key={k} label={l}><Input value={rule.f[k]} onChange={(e) => setRule({ ...rule, f: { ...rule.f, [k]: e.target.value } })} /></Field>
               ))}
             </div>
@@ -125,64 +135,6 @@ export function Catalog() {
           </div>
         )}
       </Modal>
-    </div>
-  );
-}
-
-interface CRule { id: string; scope: string; providerId?: string; companyId?: string; serviceId?: string; rateBps: number; fixedCents: number; effectiveFrom: string; effectiveTo?: string; service?: { name: string }; provider?: { user?: { lastName: string } }; company?: { legalName: string } }
-
-/** ADM-005 : commissions configurables, non rétroactives (REG-028/029). */
-export function Commissions() {
-  const rules = useApi<CRule[]>('/admin/commission-rules');
-  const services = useApi<Svc[]>('/admin/services');
-  const [f, setF] = useState({ scope: 'DEFAULT', targetId: '', rate: '15', fixed: '0', from: new Date().toISOString().slice(0, 10) });
-  const [error, setError] = useState<string | null>(null);
-  const create = async () => {
-    setError(null);
-    try {
-      await api('/admin/commission-rules', {
-        body: {
-          scope: f.scope, rateBps: Math.round(Number(f.rate) * 100), fixedCents: cents(f.fixed), effectiveFrom: new Date(f.from).toISOString(),
-          ...(f.scope === 'PROVIDER' ? { providerId: f.targetId } : f.scope === 'COMPANY' ? { companyId: f.targetId } : f.scope === 'CATEGORY' ? { serviceId: f.targetId } : {}),
-        },
-      });
-      void rules.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  const end = async (id: string) => {
-    try {
-      await api(`/admin/commission-rules/${id}`, { method: 'PATCH', body: { effectiveTo: new Date().toISOString() } });
-      void rules.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  const active = (r: CRule) => new Date(r.effectiveFrom) <= new Date() && (!r.effectiveTo || new Date(r.effectiveTo) > new Date());
-  return (
-    <div className="space-y-4">
-      <Alert tone="blue">Priorité : professionnel &gt; entreprise &gt; prestation &gt; défaut. Le taux est figé sur chaque transaction ; une nouvelle règle ne s’applique qu’aux transactions futures.</Alert>
-      <Card className="grid items-end gap-3 sm:grid-cols-6">
-        <Field label="Portée"><Select value={f.scope} options={{ DEFAULT: 'Défaut', CATEGORY: 'Prestation', COMPANY: 'Entreprise', PROVIDER: 'Professionnel' }} onChange={(e) => setF({ ...f, scope: e.target.value, targetId: '' })} /></Field>
-        {f.scope === 'CATEGORY' ? (
-          <Field label="Prestation"><Select value={f.targetId} placeholder="Choisir" options={Object.fromEntries((services.data ?? []).map((s) => [s.id, s.name]))} onChange={(e) => setF({ ...f, targetId: e.target.value })} /></Field>
-        ) : f.scope !== 'DEFAULT' ? (
-          <Field label="Identifiant"><Input value={f.targetId} onChange={(e) => setF({ ...f, targetId: e.target.value })} placeholder="UUID" /></Field>
-        ) : <div />}
-        <Field label="Taux (%)"><Input value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} /></Field>
-        <Field label="Fixe (€)"><Input value={f.fixed} onChange={(e) => setF({ ...f, fixed: e.target.value })} /></Field>
-        <Field label="À partir du"><Input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-        <Button onClick={create}>Créer</Button>
-      </Card>
-      <Alert>{error}</Alert>
-      <Table
-        head={['Portée', 'Cible', 'Taux', 'Fixe', 'Du', 'Au', '']}
-        rows={(rules.data ?? []).map((r) => [
-          r.scope, r.service?.name ?? r.company?.legalName ?? r.provider?.user?.lastName ?? r.providerId ?? r.companyId ?? '—', `${r.rateBps / 100} %`, eur(r.fixedCents), date(r.effectiveFrom), r.effectiveTo ? date(r.effectiveTo) : '—',
-          active(r) ? <Button key="e" size="sm" variant="ghost" onClick={() => end(r.id)}>Clore</Button> : <Badge key="b">{new Date(r.effectiveFrom) > new Date() ? 'Programmée' : 'Close'}</Badge>,
-        ])}
-      />
     </div>
   );
 }
@@ -212,7 +164,7 @@ export function Settings() {
     <div className="space-y-3">
       <Card className="grid gap-3 md:grid-cols-2">
         {Object.entries(draft).map(([k, v]) => (
-          <Field key={k} label={k}><Input value={v} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className="font-mono" /></Field>
+          <Field key={k} label={SETTING_LABELS[k] ?? k}><Input value={v} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className="font-mono" /></Field>
         ))}
       </Card>
       <Alert tone="green">{msg}</Alert>

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { AppConfig } from '../../config/app-config';
 
-/** Chiffrement AES-256-GCM des données sensibles (IBAN…) — §24 « protections renforcées ». */
+/** Chiffrement AES-256-GCM des données sensibles (secrets MFA…) — §24 « protections renforcées ». */
 @Injectable()
 export class CryptoService {
   private readonly key: Buffer;

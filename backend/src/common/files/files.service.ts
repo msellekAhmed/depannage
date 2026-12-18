@@ -17,7 +17,6 @@ const ALLOWED: Record<FilePurpose, string[]> = {
   AVATAR: ['image/jpeg', 'image/png', 'image/webp'],
   PROVIDER_DOCUMENT: ['application/pdf', 'image/jpeg', 'image/png'],
   TICKET_ATTACHMENT: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
-  INVOICE: ['application/pdf'],
 };
 
 /**

@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/config.dart';
+import '../core/theme.dart';
 
 class MapPin {
   final LatLng point;
@@ -43,7 +44,7 @@ class _MapViewState extends State<MapView> {
             options: MapOptions(initialCenter: widget.center, initialZoom: widget.zoom, onMapReady: () => _ready = true, onTap: widget.onTap == null ? null : (_, p) => widget.onTap!(p)),
             children: [
               TileLayer(urlTemplate: AppConfig.tilesUrl, userAgentPackageName: 'fr.depannageexpress.mobile'),
-              if (widget.line != null && widget.line!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.line!, color: const Color(0xFF1F45D1), strokeWidth: 4)]),
+              if (widget.line != null && widget.line!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.line!, color: Brand.teal, strokeWidth: 4)]),
               MarkerLayer(markers: [
                 for (final p in widget.pins)
                   Marker(

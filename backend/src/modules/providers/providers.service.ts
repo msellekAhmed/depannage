@@ -1,18 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { DocumentType, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import { AppConfig } from '../../config/app-config';
 import { AuditService } from '../../common/audit/audit.service';
 import { AuthUser } from '../../common/auth/auth-user';
-import { CryptoService } from '../../common/crypto/crypto.service';
 import { FilesService } from '../../common/files/files.service';
 import { Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { OtpService } from '../auth/otp.service';
-import { PaymentGateway } from '../payments/gateway';
 import { BASE_REQUIRED_DOCS, EligibilityService, isDocValid } from './eligibility.service';
-import { AvailabilityDto, ProviderVehicleDto, RegisterProviderDto, ServiceAreaDto, TariffDto, UpdateProviderDto, UploadDocumentDto } from './providers.dto';
+import { AvailabilityDto, ProviderVehicleDto, RegisterProviderDto, ServiceAreaDto, UpdateProviderDto, UploadDocumentDto } from './providers.dto';
 
 @Injectable()
 export class ProvidersService {
@@ -20,11 +17,9 @@ export class ProvidersService {
     private prisma: PrismaService,
     private auth: AuthService,
     private otp: OtpService,
-    private crypto: CryptoService,
     private files: FilesService,
     private eligibility: EligibilityService,
     private audit: AuditService,
-    private cfg: AppConfig,
   ) {}
 
   /** Inscription professionnelle (DEP-001, parcours C et D). */
@@ -92,29 +87,21 @@ export class ProvidersService {
         ownedVehicles: true,
         activeVehicle: true,
         documents: { orderBy: { createdAt: 'desc' } },
-        tariffs: true,
         serviceAreas: true,
       },
     });
     if (!p) throw Errors.forbidden('Profil professionnel requis');
-    const { ibanEncrypted, ...safe } = p;
-    void ibanEncrypted;
     const companyVehicles = p.companyId ? await this.prisma.providerVehicle.findMany({ where: { companyId: p.companyId, active: true } }) : [];
-    return { ...safe, companyVehicles, checklist: await this.checklist(p.id), blockers: await this.eligibility.blockers(p.id) };
+    return { ...p, companyVehicles, checklist: await this.checklist(p.id), blockers: await this.eligibility.blockers(p.id) };
   }
 
   async update(u: AuthUser, dto: UpdateProviderDto) {
     const p = await this.profileOf(u);
-    const { iban, schedule, ...rest } = dto;
+    const { schedule, ...rest } = dto;
     await this.prisma.providerProfile.update({
       where: { id: p.id },
-      data: {
-        ...rest,
-        ...(schedule ? { schedule: schedule as Prisma.InputJsonValue } : {}),
-        ...(iban ? { ibanEncrypted: this.crypto.encrypt(iban), ibanLast4: iban.slice(-4) } : {}),
-      },
+      data: { ...rest, ...(schedule ? { schedule: schedule as Prisma.InputJsonValue } : {}) },
     });
-    if (iban) await this.audit.log(u, 'provider.bank_details_updated', 'provider', p.id, { after: { ibanLast4: iban.slice(-4) } });
     return this.me(u);
   }
 
@@ -168,25 +155,6 @@ export class ProvidersService {
     return this.prisma.providerVehicle.update({ where: { id }, data: { ...dto, plate: dto.plate.toUpperCase() } });
   }
 
-  async setTariff(u: AuthUser, serviceId: string, dto: TariffDto) {
-    const p = await this.profileOf(u);
-    if (p.kind === 'COMPANY_MEMBER') throw Errors.forbidden('Les tarifs sont définis par votre entreprise');
-    const offers = await this.prisma.providerService.findUnique({ where: { providerId_serviceId: { providerId: p.id, serviceId } } });
-    if (!offers) throw Errors.invalid('SERVICE_NOT_OFFERED', 'Ajoutez d’abord cette prestation à votre profil');
-    await this.assertTariffWithinRules(serviceId, dto);
-    // N'affecte jamais une mission déjà acceptée : le devis y est figé (DEP-007)
-    const data = { ...dto, extraFees: (dto.extraFees ?? []) as unknown as Prisma.InputJsonValue };
-    return this.prisma.providerTariff.upsert({ where: { providerId_serviceId: { providerId: p.id, serviceId } }, create: { ...data, providerId: p.id, serviceId }, update: data });
-  }
-
-  /** Contrôle des plafonds plateforme sur les suppléments (ADM-004). */
-  async assertTariffWithinRules(serviceId: string, dto: TariffDto) {
-    const rule = await this.prisma.pricingRule.findFirst({ where: { serviceId, zoneId: null, active: true }, orderBy: { effectiveFrom: 'desc' } });
-    if (!rule) return;
-    if (dto.nightSurchargeBps > rule.maxNightSurchargeBps) throw Errors.invalid('SURCHARGE_TOO_HIGH', `Supplément de nuit plafonné à ${rule.maxNightSurchargeBps / 100} %`);
-    if (dto.weekendSurchargeBps > rule.maxWeekendSurchargeBps) throw Errors.invalid('SURCHARGE_TOO_HIGH', `Supplément week-end plafonné à ${rule.maxWeekendSurchargeBps / 100} %`);
-  }
-
   async addArea(u: AuthUser, dto: ServiceAreaDto) {
     const p = await this.profileOf(u);
     if (p.kind === 'COMPANY_MEMBER') throw Errors.forbidden('Les zones sont définies par votre entreprise');
@@ -204,7 +172,7 @@ export class ProvidersService {
   async checklist(providerId: string) {
     const p = await this.prisma.providerProfile.findUniqueOrThrow({
       where: { id: providerId },
-      include: { services: true, tariffs: true, serviceAreas: true, ownedVehicles: true, documents: true, company: { include: { serviceAreas: true, tariffs: true, documents: true } } },
+      include: { services: true, serviceAreas: true, ownedVehicles: true, documents: true, company: { include: { serviceAreas: true, documents: true } } },
     });
     const docs = [...p.documents, ...(p.company?.documents ?? [])].filter((d) => d.status !== 'REJECTED' && (!d.expiresAt || d.expiresAt > new Date()));
     const has = (t: DocumentType) => docs.some((d) => d.type === t);
@@ -214,10 +182,8 @@ export class ProvidersService {
       documents: required.every(has),
       missingDocuments: required.filter((t) => !has(t)),
       services: p.services.length > 0,
-      tariffs: p.kind === 'COMPANY_MEMBER' ? (p.company?.tariffs.length ?? 0) > 0 : p.services.every((s) => p.tariffs.some((t) => t.serviceId === s.serviceId)),
       areas: p.kind === 'COMPANY_MEMBER' ? (p.company?.serviceAreas.length ?? 0) > 0 : p.serviceAreas.length > 0,
       vehicles: p.kind === 'COMPANY_MEMBER' || p.ownedVehicles.length > 0,
-      bankDetails: p.kind === 'COMPANY_MEMBER' || !!p.ibanLast4 || !!p.stripeAccountId,
     };
   }
 
@@ -266,35 +232,25 @@ export class ProvidersService {
     return { ok: true };
   }
 
-  /** Tableau de bord revenus (DEP-008) : CA, commission, net, versements. */
+  /**
+   * Tableau de bord activité (DEP-008). Le client règle le professionnel directement (espèces) :
+   * aucun encaissement, commission ni versement ne transite par la plateforme.
+   */
   async earnings(u: AuthUser, from?: Date, to?: Date) {
     const p = await this.profileOf(u);
     const range = { gte: from ?? new Date(Date.now() - 30 * 86_400_000), lte: to ?? new Date() };
-    const [missions, active, completed, commissions, payments, payoutsPaid, payoutsPending] = await Promise.all([
+    const [missions, active, completed, cash] = await Promise.all([
       this.prisma.serviceRequest.count({ where: { assignedProviderId: p.id, createdAt: range } }),
       this.prisma.serviceRequest.count({ where: { assignedProviderId: p.id, status: { in: ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'] } } }),
-      this.prisma.serviceRequest.count({ where: { assignedProviderId: p.id, status: { in: ['COMPLETED', 'PAYMENT_PENDING', 'PAID'] }, createdAt: range } }),
-      this.prisma.commission.aggregate({ where: { providerId: p.id, createdAt: range }, _sum: { baseCents: true, amountCents: true, reversedCents: true } }),
-      this.prisma.payment.findMany({ where: { request: { assignedProviderId: p.id }, status: { in: ['SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED'] }, paidAt: range }, include: { quote: { include: { items: true } } } }),
-      this.prisma.payout.aggregate({ where: { providerId: p.id, status: 'PAID', createdAt: range }, _sum: { amountCents: true } }),
-      this.prisma.payout.aggregate({ where: { providerId: p.id, status: { in: ['PENDING', 'IN_TRANSIT'] } }, _sum: { amountCents: true } }),
+      this.prisma.serviceRequest.count({ where: { assignedProviderId: p.id, status: 'COMPLETED', createdAt: range } }),
+      this.prisma.intervention.aggregate({ where: { providerId: p.id, completedAt: range, finalPriceCents: { not: null } }, _sum: { finalPriceCents: true }, _avg: { finalPriceCents: true }, _count: true }),
     ]);
-    // TVA collectée pour le compte du professionnel = TVA des lignes hors frais de service plateforme
-    const providerVat = payments.reduce(
-      (s, x) => s + (x.quote?.items ?? []).filter((i) => !i.platformFee).reduce((a, i) => a + Math.round((i.totalHtCents * i.vatRateBps) / 10_000), 0),
-      0,
-    );
-    const commissionHt = (commissions._sum.amountCents ?? 0) - (commissions._sum.reversedCents ?? 0);
     return {
       period: range,
       missions, activeMissions: active, completedMissions: completed,
-      revenueHtCents: commissions._sum.baseCents ?? 0,
-      vatCollectedCents: providerVat,
-      commissionHtCents: commissionHt,
-      commissionVatCents: Math.round(commissionHt * 0.2),
-      refundedCents: payments.reduce((s, x) => s + x.refundedCents, 0),
-      payoutsPaidCents: payoutsPaid._sum.amountCents ?? 0,
-      payoutsPendingCents: payoutsPending._sum.amountCents ?? 0,
+      cashCollectedCents: cash._sum.finalPriceCents ?? 0,
+      averagePriceCents: Math.round(cash._avg.finalPriceCents ?? 0),
+      platformFeesCents: 0,
       rating: { avg: p.ratingAvg, count: p.ratingCount },
     };
   }
@@ -303,18 +259,6 @@ export class ProvidersService {
     return this.profileOf(u).then((p) =>
       this.prisma.review.findMany({ where: { providerId: p.id }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, overall: true, punctuality: true, professionalism: true, quality: true, communication: true, comment: true, createdAt: true } }),
     );
-  }
-
-  async paymentOnboarding(u: AuthUser, gateway: PaymentGateway) {
-    const p = await this.profileOf(u);
-    if (p.kind !== 'INDEPENDENT') throw Errors.forbidden('Le compte de paiement est celui de votre entreprise');
-    let accountId = p.stripeAccountId;
-    if (!accountId) {
-      const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
-      accountId = (await gateway.createConnectedAccount({ email: user.email, businessType: 'individual', providerId: p.id })).accountId;
-      await this.prisma.providerProfile.update({ where: { id: p.id }, data: { stripeAccountId: accountId } });
-    }
-    return gateway.onboardingLink(accountId, `${this.cfg.publicWebUrl}/pro/onboarding?payments=done`, `${this.cfg.publicWebUrl}/pro/onboarding?payments=retry`);
   }
 
   async documentsStatus(u: AuthUser) {

@@ -68,7 +68,7 @@ export class RequestsController {
   }
 
   @Post('requests/:id/cancel') @HttpCode(200)
-  @ApiOperation({ summary: 'Annuler (gratuit avant attribution ; frais annoncés ensuite)' })
+  @ApiOperation({ summary: 'Annuler (gratuit tant que l’intervention n’a pas commencé)' })
   cancel(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelRequestDto) {
     return this.svc.cancel(u, id, dto);
   }

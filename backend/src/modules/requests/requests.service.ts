@@ -16,7 +16,6 @@ import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { MatchingService } from '../matching/matching.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PricingService } from '../pricing/pricing.service';
-import { QuotesService } from '../quotes/quotes.service';
 import { CancelRequestDto, CreateRequestDto, RequestOptionsDto } from './requests.dto';
 
 @Injectable()
@@ -28,7 +27,6 @@ export class RequestsService {
     private routing: RoutingService,
     private pricing: PricingService,
     private matching: MatchingService,
-    private quotes: QuotesService,
     private lifecycle: LifecycleService,
     private files: FilesService,
     private notifications: NotificationsService,
@@ -42,7 +40,7 @@ export class RequestsService {
 
   /**
    * Prestations compatibles avec le véhicule, suggérées par le questionnaire, disponibles autour du client,
-   * avec le prix TTC présenté avant confirmation (CLI-003 étapes 5 à 7, REG-021).
+   * avec l'estimation de prix présentée avant confirmation (CLI-003 étapes 5 à 7, REG-021).
    */
   async options(u: AuthUser, dto: RequestOptionsDto) {
     if (!isValidFrenchishCoordinate(dto.location)) throw Errors.invalid('LOCATION_OUT_OF_AREA', 'Localisation hors zone de service');
@@ -62,7 +60,7 @@ export class RequestsService {
         available: offer.available,
         availableProviders: offer.count,
         bestEtaSeconds: offer.bestEta,
-        quote: offer.quote,
+        estimate: offer.estimate,
         needsDestination: s.requiresDestination && !dto.destination,
       });
     }
@@ -71,32 +69,28 @@ export class RequestsService {
   }
 
   /**
-   * Prix présenté = prix maximum garanti : max(référence plateforme, meilleur prix des pros disponibles),
-   * borné par le plafond. Les pros dont la grille dépasse ce prix ne seront pas sollicités.
+   * Disponibilité et estimation : fourchette TTC calculée à partir des règles tarifaires administrées.
+   * Le prix définitif est annoncé par le dépanneur en acceptant, puis réglé sur place en espèces, sans frais.
    */
   private async priceFor(s: Service, dto: RequestOptionsDto, vehicle: Vehicle, routeMeters: number | null, maxRadius: number) {
-    if (s.requiresDestination && !dto.destination) return { available: false, count: 0, bestEta: null, quote: null };
+    if (s.requiresDestination && !dto.destination) return { available: false, count: 0, bestEta: null, estimate: null };
     const subject = {
       lat: dto.location.lat, lng: dto.location.lng, postalCode: dto.location.postalCode, locationType: dto.location.locationType, service: s,
       vehicle, towDistanceKm: routeMeters != null ? routeMeters / 1000 : undefined,
     };
     const candidates = await this.matching.eligibleCandidates(subject, maxRadius);
-    if (!candidates.length) return { available: false, count: 0, bestEta: null, quote: null };
-    const rule = await this.pricing.platformRule(s.id, dto.location.postalCode);
-    const ref = rule ? this.pricing.quote({ service: s, postalCode: dto.location.postalCode, locationType: dto.location.locationType, towDistanceKm: subject.towDistanceKm }, rule, null) : null;
-    const cheapest = candidates.reduce((m, c) => (c.quote.totalTtcCents < m.quote.totalTtcCents ? c : m));
-    const chosen = ref && ref.totalTtcCents >= cheapest.quote.totalTtcCents ? ref : cheapest.quote;
-    const eligibleAtPrice = candidates.filter((c) => c.quote.totalTtcCents <= chosen.totalTtcCents);
+    if (!candidates.length) return { available: false, count: 0, bestEta: null, estimate: null };
+    const est = await this.pricing.estimate({ service: s, postalCode: dto.location.postalCode, locationType: dto.location.locationType, towDistanceKm: subject.towDistanceKm });
     return {
       available: true,
-      count: eligibleAtPrice.length,
-      bestEta: Math.min(...eligibleAtPrice.map((c) => c.etaSeconds)),
-      quote: {
-        priceType: chosen.priceType,
-        priceTypeLabel: chosen.priceType === 'FIXED' ? 'Prix ferme' : 'Prix estimatif, soumis à diagnostic sur place',
-        isMaximum: true,
-        items: chosen.items, subtotalHtCents: chosen.subtotalHtCents, vatCents: chosen.vatCents, totalTtcCents: chosen.totalTtcCents,
-        flags: chosen.flags,
+      count: candidates.length,
+      bestEta: Math.min(...candidates.map((c) => c.etaSeconds)),
+      estimate: est && {
+        minCents: est.minCents, maxCents: est.maxCents, recommendedCents: est.recommendedCents, regulated: est.regulated,
+        priceType: est.priceType, flags: est.flags, paymentMethod: 'CASH' as const, platformFeesCents: 0,
+        note: est.regulated
+          ? 'Tarif réglementé, à régler directement au dépanneur sur place.'
+          : 'Estimation indicative. Le dépanneur annonce son prix en acceptant ; vous le réglez sur place en espèces, sans frais de service.',
       },
     };
   }
@@ -111,7 +105,7 @@ export class RequestsService {
   async create(u: AuthUser, dto: CreateRequestDto) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
     if (!user.phoneVerifiedAt) throw new DomainError('PHONE_NOT_VERIFIED', 'Vérifiez votre numéro de téléphone avant de commander', HttpStatus.FORBIDDEN);
-    const active = await this.prisma.serviceRequest.findFirst({ where: { customerId: u.id, status: { notIn: [...TERMINAL, 'COMPLETED', 'PAYMENT_PENDING', 'DISPUTED'] as RequestStatus[] } } });
+    const active = await this.prisma.serviceRequest.findFirst({ where: { customerId: u.id, status: { notIn: [...TERMINAL, 'DISPUTED'] as RequestStatus[] } } });
     if (active) throw Errors.conflict('ACTIVE_REQUEST_EXISTS', `Une demande est déjà en cours (${active.reference})`, { requestId: active.id });
     const service = await this.prisma.service.findUnique({ where: { id: dto.serviceId } });
     if (!service || !service.active) throw Errors.invalid('SERVICE_UNAVAILABLE', 'Prestation indisponible');
@@ -119,16 +113,16 @@ export class RequestsService {
     const options = await this.options(u, dto);
     const opt = options.services.find((s) => s.service.id === dto.serviceId);
     if (!opt) throw Errors.invalid('SERVICE_INCOMPATIBLE', 'Prestation incompatible avec ce véhicule');
-    if (!opt.available || !opt.quote) throw Errors.invalid('NO_PROVIDER_AVAILABLE', 'Aucun professionnel disponible pour cette prestation actuellement');
-    if (opt.quote.totalTtcCents !== dto.displayedTotalCents) {
-      throw new DomainError('PRICE_CHANGED', 'Le prix a été mis à jour, veuillez le confirmer à nouveau', HttpStatus.CONFLICT, { quote: opt.quote });
+    if (!opt.available) throw Errors.invalid('NO_PROVIDER_AVAILABLE', 'Aucun professionnel disponible pour cette prestation actuellement');
+    if (dto.displayedEstimateMaxCents != null && (opt.estimate?.maxCents ?? 0) !== dto.displayedEstimateMaxCents) {
+      throw new DomainError('PRICE_CHANGED', 'L’estimation a été mise à jour, veuillez la confirmer à nouveau', HttpStatus.CONFLICT, { estimate: opt.estimate });
     }
     if (dto.photoIds?.length) {
       const owned = await this.prisma.storedFile.count({ where: { id: { in: dto.photoIds }, ownerId: u.id, purpose: 'REQUEST_PHOTO', requestId: null } });
       if (owned !== dto.photoIds.length) throw Errors.invalid('PHOTO_INVALID', 'Photo invalide');
     }
     const reference = `DEP-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`;
-    const quote = opt.quote;
+    const estimate = opt.estimate;
 
     return this.lifecycle.inTx(async (tx, after) => {
       const req = await tx.serviceRequest.create({
@@ -139,24 +133,14 @@ export class RequestsService {
           lat: dto.location.lat, lng: dto.location.lng, address: dto.location.address, city: dto.location.city, postalCode: dto.location.postalCode, addressComplement: dto.location.complement,
           destinationType: dto.destination?.type, destLat: dto.destination?.lat, destLng: dto.destination?.lng, destAddress: dto.destination?.address,
           routeDistanceMeters: options.route?.distanceMeters, status: 'PENDING',
+          estimateMinCents: estimate?.minCents, estimateMaxCents: estimate?.maxCents, recommendedPriceCents: estimate?.recommendedCents,
         },
       });
-      await tx.interventionEvent.create({ data: { requestId: req.id, type: 'request.created', toStatus: 'PENDING', actorId: u.id, actorRole: 'CUSTOMER', payload: { serviceCode: service.code, totalTtcCents: quote.totalTtcCents } } });
+      await tx.interventionEvent.create({ data: { requestId: req.id, type: 'request.created', toStatus: 'PENDING', actorId: u.id, actorRole: 'CUSTOMER', payload: { serviceCode: service.code, estimateMinCents: estimate?.minCents ?? null, estimateMaxCents: estimate?.maxCents ?? null } } });
       if (dto.photoIds?.length) await tx.storedFile.updateMany({ where: { id: { in: dto.photoIds } }, data: { requestId: req.id } });
-      await this.quotes.create(tx, req.id, 'INITIAL', 'ACCEPTED', { ...quote, ...this.split(quote.items) }, { reason: 'Devis confirmé par le client (prix maximum)', proposedById: u.id });
       await this.matching.startSearch(tx, after, req.id);
       return { id: req.id, reference: req.reference, status: 'SEARCHING' };
     });
-  }
-
-  private split(items: Array<{ totalHtCents: number; vatRateBps: number; platformFee: boolean }>) {
-    const r = { providerHtCents: 0, providerVatCents: 0, platformFeeHtCents: 0, platformFeeVatCents: 0 };
-    for (const i of items) {
-      const v = Math.round((i.totalHtCents * i.vatRateBps) / 10_000);
-      if (i.platformFee) { r.platformFeeHtCents += i.totalHtCents; r.platformFeeVatCents += v; }
-      else { r.providerHtCents += i.totalHtCents; r.providerVatCents += v; }
-    }
-    return r;
   }
 
   /** Contrôle d'accès à une demande (client, pro assigné, responsable d'entreprise, staff). */
@@ -171,14 +155,14 @@ export class RequestsService {
 
   async list(u: AuthUser, scope: 'active' | 'completed' | 'cancelled' | 'all' = 'all') {
     const statusFilter: Record<string, RequestStatus[] | undefined> = {
-      active: ['PENDING', 'SEARCHING', 'OFFERED', ...ACTIVE_MISSION, 'COMPLETED', 'PAYMENT_PENDING', 'DISPUTED'],
-      completed: ['PAID'],
+      active: ['PENDING', 'SEARCHING', 'OFFERED', ...ACTIVE_MISSION, 'DISPUTED'],
+      completed: ['COMPLETED'],
       cancelled: ['CANCELLED', 'FAILED'],
       all: undefined,
     };
     return this.prisma.serviceRequest.findMany({
       where: { customerId: u.id, ...(statusFilter[scope] ? { status: { in: statusFilter[scope] } } : {}) },
-      include: { service: { select: { name: true, code: true } }, vehicle: { select: { brand: true, model: true, plate: true } }, quotes: { where: { status: 'ACCEPTED' }, select: { totalTtcCents: true } } },
+      include: { service: { select: { name: true, code: true } }, vehicle: { select: { brand: true, model: true, plate: true } }, quotes: { where: { status: 'ACCEPTED' }, select: { totalTtcCents: true } }, intervention: { select: { finalPriceCents: true } } },
       orderBy: { createdAt: 'desc' }, take: 100,
     });
   }
@@ -191,8 +175,6 @@ export class RequestsService {
         service: true, vehicle: true, photos: { select: { id: true, mimeType: true } },
         intervention: { include: { providerVehicle: { select: { type: true, plate: true, brand: true, model: true } } } },
         quotes: { include: { items: true }, orderBy: { version: 'asc' } },
-        payments: { select: { id: true, amountCents: true, currency: true, status: true, paidAt: true, refundedCents: true } },
-        invoices: { select: { id: true, number: true, kind: true, totalTtcCents: true, issuedAt: true } },
         review: true,
       },
     });
@@ -208,10 +190,14 @@ export class RequestsService {
       };
     }
     const tracking = await this.redis.getJson<{ lat: number; lng: number; at: string; etaSeconds?: number }>(`track:${id}`);
-    const cancellationFeeCents = await this.cancellationFee(r.status);
-    // Le client ne voit que ses factures et avoirs ; la facture de commission concerne le professionnel (REG-036)
-    const invoices = r.customerId === u.id && !isStaff(u) ? r.invoices.filter((i) => i.kind !== 'COMMISSION') : r.invoices;
-    return { ...r, invoices, provider, tracking, cancellationPreview: { feeCents: cancellationFeeCents, allowed: ['PENDING', 'SEARCHING', 'OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL'].includes(r.status) } };
+    const agreed = r.quotes.filter((q) => q.status === 'ACCEPTED').at(-1) ?? null;
+    return {
+      ...r, provider, tracking,
+      // Règlement en espèces au dépanneur, sans frais de plateforme
+      payment: { method: 'CASH', platformFeesCents: 0, agreedPriceCents: agreed?.totalTtcCents ?? null, finalPriceCents: r.intervention?.finalPriceCents ?? null },
+      // Annulation gratuite tant que l'intervention n'a pas commencé
+      cancellationPreview: { feeCents: 0, allowed: ['PENDING', 'SEARCHING', 'OFFERED', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL'].includes(r.status) },
+    };
   }
 
   async events(u: AuthUser, id: string) {
@@ -227,32 +213,23 @@ export class RequestsService {
     return { requestStatus: r.status, contacted: offers.length, round: r.searchRound, radiusKm: r.searchRadiusKm };
   }
 
-  /** Frais d'annulation selon l'avancement (REG-033/047) — communiqués avant confirmation. */
-  async cancellationFee(status: RequestStatus): Promise<number> {
-    if (['DRAFT', 'PENDING', 'SEARCHING', 'OFFERED', 'ACCEPTED'].includes(status)) return 0;
-    if (status === 'EN_ROUTE') return this.settings.get('cancellation.feeCents');
-    return this.settings.get('cancellation.feeAfterArrivalCents');
-  }
-
   async cancel(u: AuthUser, id: string, dto: CancelRequestDto) {
     const r = await this.assertAccess(u, id);
     const staff = isStaff(u) && r.customerId !== u.id;
     if (!staff && r.customerId !== u.id) throw Errors.forbidden();
-    const fee = staff ? 0 : await this.cancellationFee(r.status);
-    if (fee > 0 && !dto.acceptFee) throw new DomainError('CANCELLATION_FEE_NOT_ACCEPTED', 'Des frais d’annulation s’appliquent', HttpStatus.CONFLICT, { feeCents: fee });
     return this.lifecycle.inTx(async (tx, after) => {
       await this.matching.cancelPendingOffers(tx, id);
       await this.lifecycle.transition(tx, after, id, 'CANCELLED', { type: staff ? 'ADMIN' : 'CUSTOMER', userId: u.id }, {
         type: staff ? 'admin.cancelled' : 'request.cancelled',
-        payload: { reason: dto.reason, feeCents: fee, previousStatus: r.status },
-        data: { cancelledAt: new Date(), cancelledBy: u.id, cancellationReason: dto.reason, cancellationFeeCents: fee },
+        payload: { reason: dto.reason, previousStatus: r.status },
+        data: { cancelledAt: new Date(), cancelledBy: u.id, cancellationReason: dto.reason },
       });
       if (r.assignedProviderId) {
         await tx.providerProfile.updateMany({ where: { id: r.assignedProviderId, availability: 'OCCUPE' }, data: { availability: 'EN_LIGNE' } });
         const p = await tx.providerProfile.findUniqueOrThrow({ where: { id: r.assignedProviderId } });
-        after(() => this.notifications.notify(p.userId, 'MISSION_CANCELLED', 'Mission annulée', `La mission ${r.reference} a été annulée. ${fee > 0 ? 'Des frais d’annulation sont facturés au client.' : ''}`, { requestId: id }));
+        after(() => this.notifications.notify(p.userId, 'MISSION_CANCELLED', 'Mission annulée', `La mission ${r.reference} a été annulée par ${staff ? 'le support' : 'le client'}.`, { requestId: id }));
       }
-      return { status: 'CANCELLED', cancellationFeeCents: fee };
+      return { status: 'CANCELLED', cancellationFeeCents: 0 };
     });
   }
 

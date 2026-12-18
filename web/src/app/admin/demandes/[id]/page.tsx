@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { DynamicMap } from '@/components/DynamicMap';
 import { Guard } from '@/components/Guard';
 import { PriceBreakdown } from '@/components/PriceBreakdown';
-import { Alert, Badge, Button, Card, Field, Modal, MoneyBadge, PageHeader, Select, Spinner, StatusBadge, Table, Textarea } from '@/components/ui';
-import { api, download } from '@/lib/api';
+import { Alert, Badge, Button, Card, Field, Modal, PageHeader, Select, Spinner, StatusBadge, Table, Textarea } from '@/components/ui';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, eur, km, minutes } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
@@ -16,15 +16,13 @@ import { useRealtime } from '@/lib/realtime';
 interface R {
   id: string; reference: string; status: string; category: string; lat: number; lng: number; address: string; locationType: string; destAddress?: string; description?: string; dangerReported: boolean; createdAt: string;
   cancellationReason?: string; failureReason?: string; searchRound: number; searchRadiusKm?: number;
+  estimateMinCents?: number | null; estimateMaxCents?: number | null; recommendedPriceCents?: number | null; intervention?: { finalPriceCents: number | null; completedAt?: string | null } | null;
   service: { name: string }; vehicle: { brand: string; model: string; plate?: string }; customer: { id: string; firstName: string; lastName: string; phone: string; email?: string };
   offers: Array<{ id: string; status: string; distanceMeters: number; etaSeconds: number; createdAt: string; respondedAt?: string; rejectReason?: string; provider: { id: string; user: { firstName: string; lastName: string } } }>;
   events: Array<{ id: string; type: string; fromStatus?: string; toStatus?: string; actorType: string; payload?: unknown; createdAt: string }>;
   quotes: Array<{ id: string; version: number; kind: string; status: string; reason?: string; subtotalHtCents: number; vatCents: number; totalTtcCents: number; items: Array<{ label: string; totalHtCents: number }> }>;
-  payments: Array<{ id: string; amountCents: number; status: string; refundedCents: number; paidAt?: string; refunds: Array<{ id: string; amountCents: number; reason: string }> }>;
   messages: Array<{ id: string; body: string; senderId?: string; createdAt: string }>;
-  invoices: Array<{ id: string; number: string; kind: string; totalTtcCents: number }>;
   tickets: Array<{ id: string; reference: string; reason: string; status: string }>;
-  commission?: { rateBps: number; amountCents: number; baseCents: number };
   review?: { overall: number; comment?: string };
 }
 
@@ -62,7 +60,7 @@ function Inner() {
         subtitle={<><StatusBadge status={r.status} /> · créée {dateTime(r.createdAt)}{r.dangerReported && <> · <Badge tone="red">Danger signalé</Badge></>}</>}
         actions={has('ADMIN') ? (
           <div className="flex gap-2">
-            {!['PAID', 'CANCELLED', 'FAILED'].includes(r.status) && <Button variant="danger" onClick={() => setAction('cancel')}>Annuler la demande</Button>}
+            {!['COMPLETED', 'CANCELLED', 'FAILED'].includes(r.status) && <Button variant="danger" onClick={() => setAction('cancel')}>Annuler la demande</Button>}
             <Button variant="secondary" onClick={() => setAction('status')}>Changer le statut</Button>
           </div>
         ) : undefined}
@@ -100,10 +98,11 @@ function Inner() {
             {r.failureReason && <div className="text-red-600">Échec : {r.failureReason}</div>}
           </Card>
           <Card className="space-y-2 text-sm">
-            <div className="font-semibold">Paiements</div>
-            {r.payments.map((p) => <div key={p.id} className="flex justify-between"><span>{eur(p.amountCents)} {p.refundedCents > 0 && `(remb. ${eur(p.refundedCents)})`}</span><MoneyBadge status={p.status} /></div>)}
-            {r.commission && <div>Commission : {eur(r.commission.amountCents)} HT ({r.commission.rateBps / 100} % de {eur(r.commission.baseCents)})</div>}
-            {r.invoices.map((i) => <button key={i.id} className="block text-brand-700 hover:underline" onClick={() => download(`/invoices/${i.id}/pdf`, `${i.number}.pdf`)}>{i.number} — {eur(i.totalTtcCents)}</button>)}
+            <div className="font-semibold">Prix (règlement en espèces, sans frais)</div>
+            <div className="flex justify-between"><span>Estimation affichée</span><span>{r.estimateMinCents != null ? `${eur(r.estimateMinCents)} – ${eur(r.estimateMaxCents)}` : '—'}</span></div>
+            <div className="flex justify-between"><span>Prix recommandé</span><span>{eur(r.recommendedPriceCents)}</span></div>
+            <div className="flex justify-between"><span>Prix convenu</span><span>{eur([...r.quotes].reverse().find((q) => q.status === 'ACCEPTED')?.totalTtcCents)}</span></div>
+            <div className="flex justify-between font-semibold"><span>Encaissé (déclaré)</span><span>{eur(r.intervention?.finalPriceCents)}</span></div>
           </Card>
           <Card className="space-y-2 text-sm">
             <div className="font-semibold">Messages ({r.messages.length})</div>
@@ -115,9 +114,9 @@ function Inner() {
       </div>
       <Modal open={!!action} onClose={() => setAction(null)} title={action === 'cancel' ? 'Annulation administrative' : 'Changement de statut'}>
         <div className="space-y-3">
-          {action === 'status' && <Field label="Nouveau statut"><Select value={status} options={{ FAILED: 'Échec', DISPUTED: 'Litige', PAYMENT_PENDING: 'Paiement en attente', PAID: 'Payée (résolution de litige)', CANCELLED: 'Annulée' }} onChange={(e) => setStatus(e.target.value)} /></Field>}
+          {action === 'status' && <Field label="Nouveau statut"><Select value={status} options={{ FAILED: 'Échec', DISPUTED: 'Litige', COMPLETED: 'Terminée (résolution de litige)', CANCELLED: 'Annulée' }} onChange={(e) => setStatus(e.target.value)} /></Field>}
           <Field label="Motif (tracé dans le journal d’audit)"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-          <Alert tone="amber">Seules les transitions autorisées par le cycle de vie sont acceptées (ex. : une demande en recherche ne peut pas passer directement à « payée »).</Alert>
+          <Alert tone="amber">Seules les transitions autorisées par le cycle de vie sont acceptées (ex. : une demande en recherche ne peut pas passer directement à « terminée »).</Alert>
           <Alert>{error}</Alert>
           <Button variant="danger" className="w-full" disabled={reason.length < 3} onClick={submit}>Confirmer</Button>
         </div>

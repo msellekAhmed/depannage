@@ -1,10 +1,10 @@
 /**
  * Recette automatisée — scénarios obligatoires du cahier des charges (§28, T01 → T20)
- * sur PostgreSQL/PostGIS + Redis réels, passerelle de paiement simulée (webhooks signés).
+ * sur PostgreSQL/PostGIS + Redis réels. Modèle sans frais : estimation au client, prix recommandé au pro,
+ * prix libre annoncé à l'acceptation et règlement en espèces sur place.
  */
 import { authenticator } from 'otplib';
 import { DEV_ADMIN_TOTP_SECRET } from '../prisma/seed-data';
-import { FakeGateway } from '../src/modules/payments/payment-test-exports';
 import { JobsService } from '../src/modules/jobs/jobs.service';
 import { MatchingService } from '../src/modules/matching/matching.service';
 import { auth, Ctx, JPEG, PDF } from './helpers';
@@ -80,22 +80,16 @@ describe('Marketplace de dépannage — recette e2e', () => {
     const incomplete = await ctx.http.post('/providers/submit').set(auth(newProToken)).expect(422);
     expect(incomplete.body.details.missing).toEqual(expect.arrayContaining(['services', 'areas', 'vehicles']));
     await ctx.http.put('/providers/services').set(auth(newProToken)).send({ serviceIds: [tire.id] }).expect(200);
-    // Supplément de nuit au-delà du plafond plateforme refusé
-    await ctx.http.put(`/providers/tariffs/${tire.id}`).set(auth(newProToken)).send({ basePriceCents: 5000, travelFeeCents: 1000, perKmCents: 0, includedKm: 0, minimumCents: 0, nightSurchargeBps: 9000, weekendSurchargeBps: 0, priceType: 'FIXED' }).expect(422);
-    await ctx.http.put(`/providers/tariffs/${tire.id}`).set(auth(newProToken)).send({ basePriceCents: 5000, travelFeeCents: 1000, perKmCents: 0, includedKm: 0, minimumCents: 0, nightSurchargeBps: 3000, weekendSurchargeBps: 0, priceType: 'FIXED' }).expect(200);
     await ctx.http.post('/providers/areas').set(auth(newProToken)).send({ name: 'Paris', centerLat: 48.86, centerLng: 2.35, radiusKm: 20 }).expect(201);
     const veh = await ctx.http.post('/providers/vehicles').set(auth(newProToken)).send({ type: 'SERVICE_VAN', plate: 'NN111NN', supportedVehicleTypes: [], equipment: ['JACK', 'TIRE_KIT'] }).expect(201);
     for (const type of ['VEHICLE_REGISTRATION', 'INSURANCE_VEHICLE']) {
       await ctx.http.post('/providers/documents').set(auth(newProToken)).field('type', type).field('providerVehicleId', veh.body.id).attach('file', PDF, `${type}.pdf`).expect(201);
     }
-    await ctx.http.patch('/providers/me').set(auth(newProToken)).send({ iban: 'FR7630006000011234567890189' }).expect(200);
     const sub = await ctx.http.post('/providers/submit').set(auth(newProToken)).expect(200);
     expect(sub.body.status).toBe('SOUMIS');
-    // IBAN chiffré au repos, jamais renvoyé
-    const row = await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: newProId } });
-    expect(row.ibanEncrypted).toMatch(/^v1\./);
+    // Plus de grille tarifaire ni de coordonnées bancaires à fournir : paiement en espèces sur place
     const me = await ctx.http.get('/providers/me').set(auth(newProToken)).expect(200);
-    expect(me.body.ibanEncrypted).toBeUndefined();
+    expect(me.body.tariffs).toBeUndefined();
     // Non validé : impossible de passer en ligne (REG-011)
     const off = await ctx.http.patch('/providers/availability').set(auth(newProToken)).send({ status: 'EN_LIGNE', lat: 48.86, lng: 2.35 }).expect(422);
     expect(off.body.details.blockers).toContain('PROFILE_SOUMIS');
@@ -170,26 +164,31 @@ describe('Marketplace de dépannage — recette e2e', () => {
     const battery = opts.body.services.find((s: { service: { code: string } }) => s.service.code === 'BATTERY_START');
     expect(battery).toMatchObject({ suggested: true, available: true });
     expect(battery.availableProviders).toBeGreaterThanOrEqual(2); // Paul + Tom
-    expect(battery.quote.totalTtcCents).toBe(battery.quote.subtotalHtCents + battery.quote.vatCents);
-    expect(battery.quote.items.map((i: { kind: string }) => i.kind)).toEqual(expect.arrayContaining(['SERVICE', 'SERVICE_FEE']));
+    // Estimation seulement (fourchette autour du prix recommandé), aucun frais de service, espèces
+    expect(battery.estimate).toMatchObject({ paymentMethod: 'CASH', platformFeesCents: 0, regulated: false });
+    expect(battery.estimate.minCents).toBeLessThan(battery.estimate.recommendedCents);
+    expect(battery.estimate.maxCents).toBeGreaterThan(battery.estimate.recommendedCents);
+    expect(battery.quote).toBeUndefined();
     // Remorquage indisponible sans destination
     expect(opts.body.services.find((s: { service: { code: string } }) => s.service.code === 'TOWING').needsDestination).toBe(true);
     // Prix modifié entre affichage et confirmation → refus explicite
-    const conflict = await ctx.http.post('/requests').set(auth(c.token)).send({ location: { lat: 48.8566, lng: 2.3522, address: 'Paris', postalCode: '75004', locationType: 'PUBLIC_ROAD', vehicleAccessible: true }, vehicleId: c.vehicleId, category: 'BATTERY', serviceId: battery.service.id, displayedTotalCents: battery.quote.totalTtcCents - 100 }).expect(409);
+    const conflict = await ctx.http.post('/requests').set(auth(c.token)).send({ location: { lat: 48.8566, lng: 2.3522, address: 'Paris', postalCode: '75004', locationType: 'PUBLIC_ROAD', vehicleAccessible: true }, vehicleId: c.vehicleId, category: 'BATTERY', serviceId: battery.service.id, displayedEstimateMaxCents: battery.estimate.maxCents - 100 }).expect(409);
     expect(conflict.body.code).toBe('PRICE_CHANGED');
-    const { requestId } = await ctx.order(c.token, c.vehicleId, 'BATTERY_START', { photoIds: [photo.body.id] });
+    const { requestId, estimate } = await ctx.order(c.token, c.vehicleId, 'BATTERY_START', { photoIds: [photo.body.id] });
     const detail = await ctx.http.get(`/requests/${requestId}`).set(auth(c.token)).expect(200);
-    expect(detail.body).toMatchObject({ status: 'OFFERED', lat: 48.8566, lng: 2.3522 });
+    expect(detail.body).toMatchObject({ status: 'OFFERED', lat: 48.8566, lng: 2.3522, estimateMinCents: estimate.minCents, estimateMaxCents: estimate.maxCents });
     expect(detail.body.reference).toMatch(/^DEP-/);
     expect(detail.body.photos).toHaveLength(1);
-    expect(detail.body.quotes[0]).toMatchObject({ kind: 'INITIAL', status: 'ACCEPTED', version: 1 });
+    expect(detail.body.quotes).toHaveLength(0); // aucun prix tant qu'aucun dépanneur ne l'a annoncé
+    expect(detail.body.payment).toMatchObject({ method: 'CASH', platformFeesCents: 0, agreedPriceCents: null });
     const offer = await ctx.pendingOffer(requestId);
     expect(offer!.provider.user.email).toBe('pro@demo.local'); // le plus proche/mieux classé
     // Le pro sollicité ne voit qu'une position approximative (REG-044)
     const offers = await ctx.http.get('/providers/missions').query({ scope: 'offers' }).set(auth(pro)).expect(200);
     const view = offers.body.find((o: { requestId: string }) => o.requestId === requestId);
     expect(view.approxLocation.lat).not.toBe(48.8566);
-    expect(view.estimatedPayoutCents).toBeLessThan(view.estimatedTotalCents);
+    // Le pro voit le prix recommandé et l'estimation communiquée au client, règlement en espèces
+    expect(view).toMatchObject({ recommendedPriceCents: estimate.recommendedCents, paymentMethod: 'CASH', estimate: { minCents: estimate.minCents, maxCents: estimate.maxCents } });
     // Une seule demande active par client
     await expect(ctx.order(c.token, c.vehicleId, 'BATTERY_START')).rejects.toThrow(/ACTIVE_REQUEST_EXISTS/);
     // Annulation avant attribution : gratuite (REG-046)
@@ -236,39 +235,47 @@ describe('Marketplace de dépannage — recette e2e', () => {
     const second = await ctx.order(c2.token, c2.vehicleId, 'BATTERY_START');
     expect((await ctx.pendingOffer(second.requestId))!.provider.user.email).toBe('tech@demo.local');
     await ctx.http.post(`/requests/${second.requestId}/cancel`).set(auth(c2.token)).send({ reason: 'test' }).expect(200);
-    // Annulation après départ : frais annoncés et acceptation explicite requise (REG-047/033)
+    // Annulation après départ : toujours gratuite (aucun frais tant que l'application se fait connaître)
     await ctx.http.post(`/interventions/${requestId}/departure`).set(auth(pro)).expect(200);
-    const refused = await ctx.http.post(`/requests/${requestId}/cancel`).set(auth(c.token)).send({ reason: 'Plus besoin' }).expect(409);
-    expect(refused.body.details.feeCents).toBeGreaterThan(0);
-    const ok = await ctx.http.post(`/requests/${requestId}/cancel`).set(auth(c.token)).send({ reason: 'Plus besoin', acceptFee: true }).expect(200);
-    expect(ok.body.cancellationFeeCents).toBe(refused.body.details.feeCents);
+    const preview = await ctx.http.get(`/requests/${requestId}`).set(auth(c.token)).expect(200);
+    expect(preview.body.cancellationPreview).toEqual({ feeCents: 0, allowed: true });
+    const ok = await ctx.http.post(`/requests/${requestId}/cancel`).set(auth(c.token)).send({ reason: 'Plus besoin' }).expect(200);
+    expect(ok.body.cancellationFeeCents).toBe(0);
     expect((await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: p.id } })).availability).toBe('EN_LIGNE');
-    // Paiement des frais d'annulation : pas de commission automatique (REG-032)
-    const co = await ctx.http.post('/payments/checkout').set(auth(c.token)).send({ requestId }).expect(200);
-    expect(co.body.amountCents).toBe(ok.body.cancellationFeeCents);
-    await ctx.http.post(`/payments/${co.body.paymentId}/dev-simulate`).set(auth(c.token)).send({ outcome: 'succeeded' }).expect(200);
-    expect(await ctx.prisma.commission.count({ where: { requestId } })).toBe(0);
   });
 
-  // ─────────────────────────── Parcours E complet (devis, paiement, commission, remboursement, avis) ───────────────────────────
+  // ─────────────────────────── Parcours E complet (prix annoncé, nouveau devis, espèces, avis) ───────────────────────────
 
-  describe('Parcours E — intervention avec nouveau devis', () => {
+  describe('Parcours E — prix libre annoncé, nouveau devis, règlement en espèces', () => {
     let c: Awaited<ReturnType<Ctx['newCustomer']>>;
     let requestId: string;
     let initialTotal: number;
+    let recommended: number;
 
     beforeAll(async () => {
       c = await ctx.newCustomer();
       const o = await ctx.order(c.token, c.vehicleId, 'BATTERY_START');
       requestId = o.requestId;
+      recommended = o.estimate.recommendedCents;
       const offer = await ctx.pendingOffer(requestId);
-      await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(pro)).expect(200);
-      initialTotal = (await ctx.prisma.quote.findFirstOrThrow({ where: { requestId, status: 'ACCEPTED' } })).totalTtcCents;
-      // Devis ferme du pro ≤ prix maximum confirmé par le client
-      expect(initialTotal).toBeLessThanOrEqual(o.quote.totalTtcCents);
+      expect(offer!.recommendedPriceCents).toBe(recommended);
+      // Le pro choisit librement son prix (ici en dessous de la recommandation)
+      initialTotal = recommended - 1000;
+      const acc = await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(pro)).send({ priceCents: initialTotal }).expect(200);
+      expect(acc.body).toBeDefined();
     });
 
-    it('T11 — suivi GPS : position actualisée, diffusée et historisée', async () => {
+    it('T11 — prix annoncé au client à l’acceptation', async () => {
+      const q = await ctx.prisma.quote.findFirstOrThrow({ where: { requestId, status: 'ACCEPTED' }, include: { items: true } });
+      expect(q).toMatchObject({ kind: 'INITIAL', totalTtcCents: initialTotal });
+      expect(q.subtotalHtCents + q.vatCents).toBe(initialTotal);
+      const d = await ctx.http.get(`/requests/${requestId}`).set(auth(c.token)).expect(200);
+      expect(d.body.payment).toMatchObject({ method: 'CASH', platformFeesCents: 0, agreedPriceCents: initialTotal, finalPriceCents: null });
+      const n = await ctx.prisma.notification.findFirst({ where: { userId: c.userId, type: 'PRICE_ANNOUNCED' } });
+      expect(n?.body).toContain('€');
+    });
+
+    it('T11b — suivi GPS : position actualisée, diffusée et historisée', async () => {
       await ctx.http.post(`/interventions/${requestId}/departure`).set(auth(pro)).expect(200);
       const t = await ctx.http.post(`/interventions/${requestId}/location`).set(auth(pro)).send({ lat: 48.86, lng: 2.354, heading: 180 }).expect(200);
       expect(t.body).toMatchObject({ accepted: true });
@@ -289,13 +296,14 @@ describe('Marketplace de dépannage — recette e2e', () => {
       expect(contact.body.phone).toBe('+33600000004');
     });
 
-    it('T12 — nouveau devis : accord client obligatoire', async () => {
+    it('T12 — nouveau devis sur place : accord client obligatoire', async () => {
       await ctx.http.post(`/interventions/${requestId}/arrival`).set(auth(pro)).expect(200);
       await ctx.http.post(`/interventions/${requestId}/diagnosis`).set(auth(pro)).send({ note: 'Batterie HS' }).expect(200);
       // Justification obligatoire
       await ctx.http.post(`/interventions/${requestId}/quotes`).set(auth(pro)).send({ reason: '', items: [{ kind: 'PARTS', label: 'Batterie', quantity: 1, unitPriceCents: 5000 }] }).expect(400);
+      // Montants saisis TTC : le supplément s'ajoute tel quel au prix convenu
       const q = await ctx.http.post(`/interventions/${requestId}/quotes`).set(auth(pro)).send({ reason: 'Batterie hors d’usage, remplacement nécessaire', items: [{ kind: 'PARTS', label: 'Batterie 70Ah', quantity: 1, unitPriceCents: 5000 }] }).expect(201);
-      expect(q.body.totalTtcCents).toBe(initialTotal + 6000);
+      expect(q.body.totalTtcCents).toBe(initialTotal + 5000);
       expect(q.body.items.filter((i: { isAdditional: boolean }) => i.isAdditional)).toHaveLength(1);
       // Impossible de démarrer tant que le client n'a pas répondu
       await ctx.http.post(`/interventions/${requestId}/start`).set(auth(pro)).send({}).expect(409);
@@ -314,93 +322,60 @@ describe('Marketplace de dépannage — recette e2e', () => {
       expect(start.body.authorizedTotalCents).toBe(initialTotal);
     });
 
-    let paymentId: string;
-
-    it('T14 — fin de mission : intervention clôturée, paiement demandé', async () => {
-      const done = await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(pro)).send({ note: 'Véhicule redémarré' }).expect(200);
-      expect(done.body).toMatchObject({ status: 'PAYMENT_PENDING', amountCents: initialTotal });
-      paymentId = done.body.paymentId;
+    it('T14 — fin de mission : montant encaissé en espèces ≤ prix convenu', async () => {
+      const over = await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(pro)).send({ finalPriceCents: initialTotal + 1 }).expect(422);
+      expect(over.body.code).toBe('PRICE_ABOVE_AGREED');
+      // Geste commercial : le pro encaisse un peu moins que le prix convenu
+      const final = initialTotal - 500;
+      const done = await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(pro)).send({ note: 'Véhicule redémarré', finalPriceCents: final }).expect(200);
+      expect(done.body).toEqual({ status: 'COMPLETED', finalPriceCents: final, paymentMethod: 'CASH' });
       const p = await ctx.prisma.providerProfile.findFirstOrThrow({ where: { user: { email: 'pro@demo.local' } } });
       expect(p.availability).toBe('EN_LIGNE');
+      const d = await ctx.http.get(`/requests/${requestId}`).set(auth(c.token)).expect(200);
+      expect(d.body.status).toBe('COMPLETED');
+      expect(d.body.payment).toMatchObject({ method: 'CASH', platformFeesCents: 0, agreedPriceCents: initialTotal, finalPriceCents: final });
+      expect(await ctx.prisma.notification.findFirst({ where: { userId: c.userId, type: 'INTERVENTION_COMPLETED' } })).not.toBeNull();
+      // Statut final : plus aucune transition de mission possible
+      await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(pro)).send({}).expect((res) => expect([404, 409, 422]).toContain(res.status));
     });
 
-    it('T15 — paiement confirmé uniquement par notification serveur vérifiée', async () => {
-      const co = await ctx.http.post('/payments/checkout').set(auth(c.token)).send({ requestId }).expect(200);
-      expect(co.body).toMatchObject({ paymentId, amountCents: initialTotal, gateway: 'fake' });
-      // Idempotence de l'initialisation (REG-038)
-      const co2 = await ctx.http.post('/payments/checkout').set(auth(c.token)).send({ requestId }).expect(200);
-      expect(co2.body.clientSecret).toBe(co.body.clientSecret);
-      // Le retour de l'application ne suffit pas : statut inchangé
-      expect((await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: requestId } })).status).toBe('PAYMENT_PENDING');
-      // Webhook à signature invalide rejeté (REG-037)
-      const pay = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
-      const forged = JSON.stringify({ id: 'evt_forged', type: 'payment.succeeded', gatewayPaymentId: pay.gatewayPaymentId });
-      await ctx.http.post('/payments/webhook').set('content-type', 'application/json').set('x-fake-signature', 'deadbeef').send(forged).expect(400);
-      expect((await ctx.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('REQUIRES_PAYMENT');
-      // Webhook valide, rejoué deux fois → traité une seule fois
-      const body = JSON.stringify({ id: 'evt_ok_1', type: 'payment.succeeded', gatewayPaymentId: pay.gatewayPaymentId, feeCents: 150 });
-      const sig = FakeGateway.sign('dev-webhook-secret', body);
-      await ctx.http.post('/payments/webhook').set('content-type', 'application/json').set('x-fake-signature', sig).send(body).expect(200);
-      const dup = await ctx.http.post('/payments/webhook').set('content-type', 'application/json').set('x-fake-signature', sig).send(body).expect(200);
-      expect(dup.body.duplicate).toBe(true);
-      const r = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: requestId } });
-      expect(r.status).toBe('PAID');
-      expect(await ctx.prisma.commission.count({ where: { requestId } })).toBe(1);
-      expect(await ctx.prisma.payout.count({ where: { paymentId } })).toBe(1);
-      // Factures générées et téléchargeables
-      const inv = await ctx.http.get('/invoices').query({ requestId }).set(auth(c.token)).expect(200);
-      expect(inv.body.map((i: { kind: string }) => i.kind)).not.toContain('COMMISSION'); // la facture de commission est réservée au pro
-      expect(inv.body.length).toBeGreaterThanOrEqual(1);
-      const pdf = await ctx.http.get(`/invoices/${inv.body[0].id}/pdf`).set(auth(c.token)).buffer(true).parse((res, cb) => { const ch: Buffer[] = []; res.on('data', (d: Buffer) => ch.push(d)); res.on('end', () => cb(null, Buffer.concat(ch))); }).expect(200);
-      expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
-      expect(inv.body[0].number).toMatch(/^F-\d{4}-\d{6}$/);
-      const proInv = await ctx.http.get('/invoices').query({ requestId }).set(auth(pro)).expect(200);
-      expect(proInv.body.map((i: { kind: string }) => i.kind)).toContain('COMMISSION');
-    });
-
-    it('T16/T17 — commission exacte et reversement correct', async () => {
-      const pay = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { quote: { include: { items: true } }, commission: true, payouts: true } });
-      const providerHt = pay.quote!.items.filter((i) => !i.platformFee).reduce((s, i) => s + i.totalHtCents, 0);
-      const providerTtc = pay.quote!.items.filter((i) => !i.platformFee).reduce((s, i) => s + i.totalHtCents + Math.round((i.totalHtCents * i.vatRateBps) / 10_000), 0);
-      const expectedCommission = Math.round((providerHt * 1500) / 10_000);
-      expect(pay.commission).toMatchObject({ baseCents: providerHt, rateBps: 1500, amountCents: expectedCommission });
-      const expectedPayout = providerTtc - expectedCommission - Math.round(expectedCommission * 0.2);
-      expect(pay.payouts[0].amountCents).toBe(expectedPayout);
-      // Conservation : encaissé = reversé + prélevé plateforme
-      expect(pay.payouts[0].amountCents + pay.applicationFeeCents).toBe(pay.amountCents);
-      expect(pay.gatewayFeeCents).toBe(150); // frais du prestataire identifiés séparément (REG-031)
-      // Le taux est figé : une nouvelle règle ne change pas l'historique (REG-030)
-      await ctx.http.post('/admin/commission-rules').set(auth(admin)).send({ scope: 'DEFAULT', rateBps: 2000, fixedCents: 0, effectiveFrom: new Date(Date.now() + 1000).toISOString() }).expect(201);
-      expect((await ctx.prisma.commission.findUniqueOrThrow({ where: { paymentId } })).rateBps).toBe(1500);
-      // Rétroactivité interdite
-      await ctx.http.post('/admin/commission-rules').set(auth(admin)).send({ scope: 'DEFAULT', rateBps: 100, fixedCents: 0, effectiveFrom: '2025-01-01T00:00:00Z' }).expect(422);
+    it('T15/T16 — aucun frais plateforme : revenus du pro et tableau de bord admin', async () => {
       const earnings = await ctx.http.get('/providers/earnings').set(auth(pro)).expect(200);
-      expect(earnings.body.commissionHtCents).toBeGreaterThanOrEqual(expectedCommission);
+      expect(earnings.body.platformFeesCents).toBe(0);
+      expect(earnings.body.cashCollectedCents).toBeGreaterThanOrEqual(initialTotal - 500);
+      expect(earnings.body.completedMissions).toBeGreaterThanOrEqual(1);
+      const dash = await ctx.http.get('/admin/dashboard').set(auth(admin)).expect(200);
+      expect(dash.body.completedWithPriceCount).toBeGreaterThanOrEqual(1);
+      expect(dash.body.declaredCashCents).toBeGreaterThanOrEqual(initialTotal - 500);
+      expect(typeof dash.body.averageGapToRecommendedBps).toBe('number');
+      expect(dash.body.paymentsCents).toBeUndefined();
     });
 
-    it('T18 — remboursement partiel : régularisation financière correcte', async () => {
+    it('T17/T18 — prix recommandé piloté par les règles admin (MFA obligatoire)', async () => {
       const support = await ctx.login('support@demo.local');
-      await ctx.http.post(`/admin/payments/${paymentId}/refunds`).set(auth(support)).send({ amountCents: 100, reason: 'x' }).expect(403);
+      const rules = await ctx.http.get('/admin/pricing-rules').set(auth(admin)).expect(200);
+      const svc = await ctx.prisma.service.findUniqueOrThrow({ where: { code: 'BATTERY_START' } });
+      const rule = rules.body.find((r: { serviceId: string; zoneId: string | null }) => r.serviceId === svc.id && !r.zoneId);
+      await ctx.http.patch(`/admin/pricing-rules/${rule.id}`).set(auth(support)).send({ refBasePriceCents: 1 }).expect(403);
       // Admin sans second facteur sur la session → refusé
       const adminNoMfaToken = await (async () => {
         const res = await ctx.http.post('/auth/refresh').send({ refreshToken: (await ctx.http.post('/auth/login').send({ identifier: 'admin@demo.local', password: 'Demo-Password-2026', mfaCode: authenticator.generate(DEV_ADMIN_TOTP_SECRET) })).body.refreshToken });
         return res.body.accessToken as string;
       })();
-      expect((await ctx.http.post(`/admin/payments/${paymentId}/refunds`).set(auth(adminNoMfaToken)).send({ amountCents: 100, reason: 'Geste commercial' }).expect(403)).body.code).toBe('MFA_REQUIRED');
-      const before = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { commission: true, payouts: true } });
-      const half = Math.floor(before.amountCents / 2);
-      await ctx.http.post(`/admin/payments/${paymentId}/refunds`).set(auth(admin)).send({ amountCents: before.amountCents + 1, reason: 'trop' }).expect(422);
-      await ctx.http.post(`/admin/payments/${paymentId}/refunds`).set(auth(admin)).send({ amountCents: half, reason: 'Retard important' }).expect(201);
-      const after = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { commission: true, payouts: true, refunds: true } });
-      expect(after.status).toBe('PARTIALLY_REFUNDED');
-      expect(after.refundedCents).toBe(half);
-      expect(after.commission!.reversedCents).toBe(Math.round((before.commission!.amountCents * half) / before.amountCents));
-      expect(after.commission!.status).toBe('PARTIALLY_REVERSED');
-      const reversal = after.payouts.find((p) => p.amountCents < 0)!;
-      expect(reversal.amountCents).toBe(-Math.round((before.payouts[0].amountCents * half) / before.amountCents));
-      expect(await ctx.prisma.invoice.count({ where: { requestId, kind: 'CREDIT_NOTE' } })).toBe(1);
-      const recon = await ctx.http.get('/admin/reconciliation').set(auth(admin)).expect(200);
-      expect(recon.body.anomalies).toHaveLength(0);
+      expect((await ctx.http.patch(`/admin/pricing-rules/${rule.id}`).set(auth(adminNoMfaToken)).send({ refBasePriceCents: 1 }).expect(403)).body.code).toBe('MFA_REQUIRED');
+      // Hausse du prix de référence de 20 € → la recommandation suit, l'historique est figé
+      await ctx.http.patch(`/admin/pricing-rules/${rule.id}`).set(auth(admin)).send({ refBasePriceCents: rule.refBasePriceCents + 2000 }).expect(200);
+      const other = await ctx.newCustomer();
+      const o = await ctx.order(other.token, other.vehicleId, 'BATTERY_START');
+      expect(o.estimate.recommendedCents).toBeGreaterThan(recommended);
+      expect((await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: requestId } })).recommendedPriceCents).toBe(recommended);
+      await ctx.http.post(`/requests/${o.requestId}/cancel`).set(auth(other.token)).send({ reason: 'test' }).expect(200);
+      await ctx.http.patch(`/admin/pricing-rules/${rule.id}`).set(auth(admin)).send({ refBasePriceCents: rule.refBasePriceCents }).expect(200);
+      // Paramètre d'amplitude de l'estimation configurable
+      await ctx.http.patch('/admin/settings').set(auth(admin)).send({ values: { 'pricing.estimateSpreadBps': 1000 } }).expect(200);
+      const s = await ctx.http.get('/admin/settings').set(auth(admin)).expect(200);
+      expect(s.body['pricing.estimateSpreadBps']).toBe(1000);
+      await ctx.http.patch('/admin/settings').set(auth(admin)).send({ values: { 'pricing.estimateSpreadBps': 1500 } }).expect(200);
     });
 
     it('T19 — une seule évaluation par intervention réalisée', async () => {
@@ -423,13 +398,13 @@ describe('Marketplace de dépannage — recette e2e', () => {
       const d = await ctx.http.get(`/admin/requests/${requestId}`).set(auth(admin)).expect(200);
       const types = d.body.events.map((e: { type: string }) => e.type);
       expect(types).toEqual(expect.arrayContaining([
-        'request.created', 'search.started', 'offer.sent', 'offer.accepted', 'provider.departed', 'provider.arrived', 'diagnosis.started',
-        'quote.proposed', 'quote.rejected', 'work.started', 'work.completed', 'payment.requested', 'payment.confirmed', 'payment.refunded',
+        'request.created', 'search.started', 'offer.sent', 'offer.accepted', 'price.announced', 'provider.departed', 'provider.arrived', 'diagnosis.started',
+        'quote.proposed', 'quote.rejected', 'work.started', 'work.completed',
       ]));
+      expect(types.some((t: string) => t.startsWith('payment.'))).toBe(false);
       expect(d.body.quotes.map((q: { status: string }) => q.status)).toEqual(expect.arrayContaining(['ACCEPTED', 'REJECTED']));
       const dash = await ctx.http.get('/admin/dashboard').set(auth(admin)).expect(200);
       expect(dash.body.requests).toBeGreaterThan(0);
-      expect(dash.body.paymentsCents).toBeGreaterThan(0);
       // Le client n'accède pas au back-office
       await ctx.http.get('/admin/dashboard').set(auth(c.token)).expect(403);
       // Un autre client ne voit pas la demande
@@ -438,35 +413,65 @@ describe('Marketplace de dépannage — recette e2e', () => {
     });
   });
 
+  it('Nouveau devis accepté : le prix convenu devient le nouveau total', async () => {
+    const c = await ctx.newCustomer();
+    const { requestId, estimate } = await ctx.order(c.token, c.vehicleId, 'BATTERY_START');
+    const offer = await ctx.pendingOffer(requestId);
+    const token = offer!.provider.user.email === 'pro@demo.local' ? pro : tech;
+    // Sans prix explicite : le prix recommandé est annoncé
+    await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(token)).send({}).expect(200);
+    const agreed = await ctx.prisma.quote.findFirstOrThrow({ where: { requestId, status: 'ACCEPTED' } });
+    expect(agreed.totalTtcCents).toBe(estimate.recommendedCents);
+    for (const s of ['departure', 'arrival', 'diagnosis']) await ctx.http.post(`/interventions/${requestId}/${s}`).set(auth(token)).send({}).expect(200);
+    const q = await ctx.http.post(`/interventions/${requestId}/quotes`).set(auth(token)).send({ reason: 'Cosse oxydée', items: [{ kind: 'EXTRA', label: 'Nettoyage cosses', quantity: 1, unitPriceCents: 2000 }] }).expect(201);
+    await ctx.http.post(`/quotes/${q.body.id}/approve`).set(auth(c.token)).expect(200);
+    await ctx.http.post(`/interventions/${requestId}/start`).set(auth(token)).send({}).expect(200);
+    const done = await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(token)).send({}).expect(200);
+    expect(done.body.finalPriceCents).toBe(estimate.recommendedCents + 2000);
+  });
+
   // ─────────────────────────── Parcours B : remorquage ───────────────────────────
 
   it('Parcours B — remorquage avec destination, équipement adapté et preuve de livraison', async () => {
     const c = await ctx.newCustomer({ type: 'SUV', brand: 'Peugeot', model: '3008', motorisation: 'DIESEL', plate: 'KL-789-MN' });
     const destination = { type: 'GARAGE', lat: 48.8925, lng: 2.2369, address: 'Garage Central, 92400 Courbevoie' };
-    const { requestId } = await ctx.order(c.token, c.vehicleId, 'TOWING', { category: 'ENGINE', destination, answers: { can_drive: false } });
+    const { requestId, estimate } = await ctx.order(c.token, c.vehicleId, 'TOWING', { category: 'ENGINE', destination, answers: { can_drive: false } });
     const r = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: requestId } });
     expect(r.routeDistanceMeters).toBeGreaterThan(5000);
     const offer = await ctx.pendingOffer(requestId);
     expect(offer!.provider.user.email).toBe('tech@demo.local'); // seul à disposer d'un plateau + certificat
-    await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(tech)).expect(200);
+    // Prix au-delà du plafond configuré par l'admin refusé
+    const tooHigh = await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(tech)).send({ priceCents: 999_999 }).expect(422);
+    expect(tooHigh.body.code).toBe('PRICE_ABOVE_MAXIMUM');
+    const price = estimate.maxCents;
+    await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(tech)).send({ priceCents: price }).expect(200);
     for (const step of ['departure', 'arrival']) await ctx.http.post(`/interventions/${requestId}/${step}`).set(auth(tech)).expect(200);
     await ctx.http.post(`/interventions/${requestId}/diagnosis`).set(auth(tech)).send({ note: 'Transport compatible' }).expect(200);
     const proof = await ctx.http.post('/interventions/proof-photos').set(auth(tech)).attach('file', JPEG, 'chargement.jpg').expect(201);
     await ctx.http.post(`/interventions/${requestId}/start`).set(auth(tech)).send({ pickup: { photoIds: [proof.body.id], address: 'Paris 4e' } }).expect(200);
     await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(tech)).send({}).expect(422); // preuve de livraison requise
     const done = await ctx.http.post(`/interventions/${requestId}/complete`).set(auth(tech)).send({ delivery: { photoIds: [proof.body.id], lat: destination.lat, lng: destination.lng, address: destination.address } }).expect(200);
+    expect(done.body.finalPriceCents).toBe(price);
     await ctx.http.post(`/interventions/${requestId}/confirm`).set(auth(c.token)).expect(200);
-    const co = await ctx.http.post('/payments/checkout').set(auth(c.token)).send({ requestId }).expect(200);
-    expect(co.body.amountCents).toBe(done.body.amountCents);
-    await ctx.http.post(`/payments/${co.body.paymentId}/dev-simulate`).set(auth(c.token)).send({ outcome: 'succeeded' }).expect(200);
-    const pay = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: co.body.paymentId }, include: { payouts: true } });
-    expect(pay.payouts[0].companyId).not.toBeNull(); // reversement à l'entreprise
-    // Le responsable d'entreprise voit l'intervention de son équipe, le revenu associé
+    // Le responsable d'entreprise voit l'intervention de son équipe et les montants encaissés
     const boss = await ctx.login('patron@demo.local');
     const list = await ctx.http.get('/companies/me/interventions').set(auth(boss)).expect(200);
     expect(list.body.map((x: { id: string }) => x.id)).toContain(requestId);
     const rev = await ctx.http.get('/companies/me/revenue').set(auth(boss)).expect(200);
-    expect(rev.body.payoutsPaidCents).toBeGreaterThan(0);
+    expect(rev.body.cashCollectedCents).toBeGreaterThanOrEqual(price);
+    expect(rev.body.platformFeesCents).toBe(0);
+  });
+
+  it('Tarif réglementé (autoroute) : estimation = prix unique, plafond imposé au dépanneur', async () => {
+    const c = await ctx.newCustomer();
+    const destination = { type: 'GARAGE', lat: 48.8925, lng: 2.2369, address: 'Garage Central, 92400 Courbevoie' };
+    const { requestId, estimate } = await ctx.order(c.token, c.vehicleId, 'TOWING', { category: 'ENGINE', destination, location: { locationType: 'HIGHWAY' } });
+    expect(estimate).toMatchObject({ regulated: true, minCents: 14_950, maxCents: 14_950, recommendedCents: 14_950 });
+    const offer = await ctx.pendingOffer(requestId);
+    const view = (await ctx.http.get('/providers/missions').query({ scope: 'offers' }).set(auth(tech)).expect(200)).body.find((o: { requestId: string }) => o.requestId === requestId);
+    expect(view).toMatchObject({ regulated: true, maxAllowedCents: 14_950, recommendedPriceCents: 14_950 });
+    expect((await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(tech)).send({ priceCents: 15_000 }).expect(422)).body.code).toBe('PRICE_ABOVE_MAXIMUM');
+    await ctx.http.post(`/requests/${requestId}/cancel`).set(auth(c.token)).send({ reason: 'test' }).expect(200);
   });
 
   it('Situation dangereuse : intervention suspendue jusqu’à levée par le support (REG-049)', async () => {

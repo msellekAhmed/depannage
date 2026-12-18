@@ -1,16 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { CompanyRole, Prisma } from '@prisma/client';
-import { AppConfig } from '../../config/app-config';
+import { CompanyRole } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { AuthUser } from '../../common/auth/auth-user';
-import { CryptoService } from '../../common/crypto/crypto.service';
 import { Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { SmsService } from '../auth/sms.service';
-import { PaymentGateway } from '../payments/gateway';
-import { ProviderVehicleDto, ServiceAreaDto, TariffDto } from '../providers/providers.dto';
-import { ProvidersService } from '../providers/providers.service';
+import { ProviderVehicleDto, ServiceAreaDto } from '../providers/providers.dto';
 
 /** Espace entreprise (DEP-009) — séparation stricte des données par entreprise (REG-018, §24). */
 @Injectable()
@@ -19,10 +15,7 @@ export class CompaniesService {
     private prisma: PrismaService,
     private auth: AuthService,
     private sms: SmsService,
-    private crypto: CryptoService,
     private audit: AuditService,
-    private providers: ProvidersService,
-    private cfg: AppConfig,
   ) {}
 
   /** Toutes les opérations sont restreintes à l'entreprise du jeton et à un rôle de gestion. */
@@ -40,19 +33,16 @@ export class CompaniesService {
       include: {
         members: { include: { user: { select: { id: true, firstName: true, lastName: true, phone: true, email: true } } } },
         providers: { select: { id: true, userId: true, availability: true, authorizedByCompany: true, verificationStatus: true, activeVehicleId: true, ratingAvg: true, ratingCount: true, services: { select: { serviceId: true } } } },
-        vehicles: true, tariffs: true, serviceAreas: true, documents: { orderBy: { createdAt: 'desc' } },
+        vehicles: true, serviceAreas: true, documents: { orderBy: { createdAt: 'desc' } },
       },
     });
-    const { ibanEncrypted, ...safe } = c;
-    void ibanEncrypted;
-    return safe;
+    return c;
   }
 
-  async update(u: AuthUser, dto: { tradeName?: string; billingEmail?: string; billingAddress?: string; iban?: string; vatNumber?: string }) {
+  async update(u: AuthUser, dto: { tradeName?: string; billingEmail?: string; billingAddress?: string; vatNumber?: string }) {
     const id = await this.managed(u);
-    const { iban, ...rest } = dto;
-    await this.prisma.company.update({ where: { id }, data: { ...rest, ...(iban ? { ibanEncrypted: this.crypto.encrypt(iban), ibanLast4: iban.slice(-4) } : {}) } });
-    if (iban) await this.audit.log(u, 'company.bank_details_updated', 'company', id, { after: { ibanLast4: iban.slice(-4) } });
+    await this.prisma.company.update({ where: { id }, data: dto });
+    await this.audit.log(u, 'company.updated', 'company', id, { after: dto });
     return this.me(u);
   }
 
@@ -99,9 +89,9 @@ export class CompaniesService {
       if (!v) throw Errors.notFound('Véhicule');
     }
     if (dto.serviceIds) {
-      // Compétences attribuées par l'entreprise, limitées aux prestations tarifées par l'entreprise
-      const tariffs = await this.prisma.providerTariff.findMany({ where: { companyId, serviceId: { in: dto.serviceIds } } });
-      if (tariffs.length !== new Set(dto.serviceIds).size) throw Errors.invalid('TARIFF_MISSING', 'Définissez d’abord le tarif entreprise de chaque prestation');
+      // Compétences attribuées par l'entreprise, parmi les prestations actives du catalogue
+      const n = await this.prisma.service.count({ where: { id: { in: dto.serviceIds }, active: true } });
+      if (n !== new Set(dto.serviceIds).size) throw Errors.invalid('SERVICE_INVALID', 'Prestation inconnue ou inactive');
     }
     await this.prisma.$transaction(async (tx) => {
       if (dto.active !== undefined) {
@@ -137,13 +127,6 @@ export class CompaniesService {
     return this.prisma.providerVehicle.update({ where: { id }, data: { ...dto, plate: dto.plate.toUpperCase() } });
   }
 
-  async setTariff(u: AuthUser, serviceId: string, dto: TariffDto) {
-    const companyId = await this.managed(u);
-    await this.providers.assertTariffWithinRules(serviceId, dto);
-    const data = { ...dto, extraFees: (dto.extraFees ?? []) as unknown as Prisma.InputJsonValue };
-    return this.prisma.providerTariff.upsert({ where: { companyId_serviceId: { companyId, serviceId } }, create: { ...data, companyId, serviceId }, update: data });
-  }
-
   async addArea(u: AuthUser, dto: ServiceAreaDto) {
     const companyId = await this.managed(u);
     return this.prisma.serviceArea.create({ data: { ...dto, companyId } });
@@ -158,13 +141,11 @@ export class CompaniesService {
 
   async submit(u: AuthUser) {
     const companyId = await this.managed(u);
-    const c = await this.prisma.company.findUniqueOrThrow({ where: { id: companyId }, include: { documents: true, vehicles: true, tariffs: true, serviceAreas: true } });
+    const c = await this.prisma.company.findUniqueOrThrow({ where: { id: companyId }, include: { documents: true, vehicles: true, serviceAreas: true } });
     const missing: string[] = [];
     for (const t of ['KBIS', 'INSURANCE_RC_PRO'] as const) if (!c.documents.some((d) => d.type === t && d.status !== 'REJECTED')) missing.push(`DOC_${t}`);
     if (!c.vehicles.length) missing.push('VEHICLES');
-    if (!c.tariffs.length) missing.push('TARIFFS');
     if (!c.serviceAreas.length) missing.push('AREAS');
-    if (!c.ibanLast4 && !c.stripeAccountId) missing.push('BANK_DETAILS');
     if (missing.length) throw Errors.invalid('COMPANY_INCOMPLETE', 'Dossier entreprise incomplet', { missing });
     await this.prisma.company.update({ where: { id: companyId }, data: { verificationStatus: 'SOUMIS', submittedAt: new Date() } });
     await this.audit.log(u, 'company.submitted', 'company', companyId);
@@ -175,38 +156,26 @@ export class CompaniesService {
     const companyId = await this.managed(u);
     return this.prisma.serviceRequest.findMany({
       where: { intervention: { companyId }, ...(scope === 'active' ? { status: { in: ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'] } } : {}) },
-      include: { service: { select: { name: true } }, intervention: { select: { providerId: true, providerVehicleId: true, acceptedAt: true, completedAt: true } }, quotes: { where: { status: 'ACCEPTED' }, select: { totalTtcCents: true } } },
+      include: { service: { select: { name: true } }, intervention: { select: { providerId: true, providerVehicleId: true, acceptedAt: true, completedAt: true, finalPriceCents: true } }, quotes: { where: { status: 'ACCEPTED' }, select: { totalTtcCents: true } } },
       orderBy: { createdAt: 'desc' }, take: 200,
     });
   }
 
+  /** Activité de l'entreprise : montants réglés en espèces aux collaborateurs (aucune commission plateforme). */
   async revenue(u: AuthUser, from?: Date, to?: Date) {
     const companyId = await this.managed(u);
     const range = { gte: from ?? new Date(Date.now() - 30 * 86_400_000), lte: to ?? new Date() };
-    const [commissions, payoutsPaid, payoutsPending, missions] = await Promise.all([
-      this.prisma.commission.aggregate({ where: { companyId, createdAt: range }, _sum: { baseCents: true, amountCents: true, reversedCents: true } }),
-      this.prisma.payout.aggregate({ where: { companyId, status: 'PAID', createdAt: range }, _sum: { amountCents: true } }),
-      this.prisma.payout.aggregate({ where: { companyId, status: { in: ['PENDING', 'IN_TRANSIT'] } }, _sum: { amountCents: true } }),
-      this.prisma.intervention.groupBy({ by: ['providerId'], where: { companyId, createdAt: range }, _count: true }),
+    const [cash, missions] = await Promise.all([
+      this.prisma.intervention.aggregate({ where: { companyId, completedAt: range, finalPriceCents: { not: null } }, _sum: { finalPriceCents: true }, _avg: { finalPriceCents: true }, _count: true }),
+      this.prisma.intervention.groupBy({ by: ['providerId'], where: { companyId, createdAt: range }, _count: true, _sum: { finalPriceCents: true } }),
     ]);
     return {
       period: range,
-      revenueHtCents: commissions._sum.baseCents ?? 0,
-      commissionHtCents: (commissions._sum.amountCents ?? 0) - (commissions._sum.reversedCents ?? 0),
-      payoutsPaidCents: payoutsPaid._sum.amountCents ?? 0,
-      payoutsPendingCents: payoutsPending._sum.amountCents ?? 0,
-      missionsByMember: missions.map((m) => ({ providerId: m.providerId, count: m._count })),
+      completedMissions: cash._count,
+      cashCollectedCents: cash._sum.finalPriceCents ?? 0,
+      averagePriceCents: Math.round(cash._avg.finalPriceCents ?? 0),
+      platformFeesCents: 0,
+      missionsByMember: missions.map((m) => ({ providerId: m.providerId, count: m._count, cashCollectedCents: m._sum.finalPriceCents ?? 0 })),
     };
-  }
-
-  async paymentOnboarding(u: AuthUser, gateway: PaymentGateway) {
-    const companyId = await this.managed(u);
-    const c = await this.prisma.company.findUniqueOrThrow({ where: { id: companyId } });
-    let accountId = c.stripeAccountId;
-    if (!accountId) {
-      accountId = (await gateway.createConnectedAccount({ email: c.billingEmail, businessType: 'company', providerId: companyId })).accountId;
-      await this.prisma.company.update({ where: { id: companyId }, data: { stripeAccountId: accountId } });
-    }
-    return gateway.onboardingLink(accountId, `${this.cfg.publicWebUrl}/pro/entreprise?payments=done`, `${this.cfg.publicWebUrl}/pro/entreprise?payments=retry`);
   }
 }

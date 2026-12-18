@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
+import '../core/theme.dart';
 import '../core/realtime.dart';
 
 /// Messagerie client ⇄ dépanneur avec messages prédéfinis.
@@ -69,7 +70,7 @@ class _ChatPanelState extends State<ChatPanel> {
             margin: const EdgeInsets.symmetric(vertical: 3),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             constraints: const BoxConstraints(maxWidth: 280),
-            decoration: BoxDecoration(color: m['senderId'] == me ? const Color(0xFF1F45D1) : Colors.grey.shade200, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: m['senderId'] == me ? Brand.teal : Colors.grey.shade200, borderRadius: BorderRadius.circular(16)),
             child: Text(m['body'] ?? '', style: TextStyle(color: m['senderId'] == me ? Colors.white : Colors.black87)),
           ),
         ),

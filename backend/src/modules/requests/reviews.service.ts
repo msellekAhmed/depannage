@@ -13,7 +13,7 @@ export class ReviewsService {
   async create(u: AuthUser, requestId: string, dto: { punctuality: number; professionalism: number; quality: number; communication: number; comment?: string }) {
     const r = await this.prisma.serviceRequest.findUnique({ where: { id: requestId }, include: { intervention: true } });
     if (!r || r.customerId !== u.id) throw Errors.notFound('Demande');
-    if (!['COMPLETED', 'PAYMENT_PENDING', 'PAID'].includes(r.status) || !r.intervention?.completedAt || !r.assignedProviderId) {
+    if (r.status !== 'COMPLETED' || !r.intervention?.completedAt || !r.assignedProviderId) {
       throw Errors.invalid('NOT_REVIEWABLE', 'Seule une intervention réalisée peut être évaluée');
     }
     const windowDays = await this.settings.get('reviews.windowDays');

@@ -6,7 +6,7 @@ class StatusInfo {
   const StatusInfo(this.label, this.color);
 }
 
-const _blue = Color(0xFF1F45D1), _amber = Color(0xFFD97706), _green = Color(0xFF059669), _red = Color(0xFFDC2626), _gray = Color(0xFF64748B);
+const _blue = Color(0xFF1F6F6A), _amber = Color(0xFFE8431F), _green = Color(0xFF059669), _red = Color(0xFFDC2626), _gray = Color(0xFF64748B);
 
 const statusInfo = <String, StatusInfo>{
   'PENDING': StatusInfo('Enregistrée', _gray),
@@ -20,8 +20,6 @@ const statusInfo = <String, StatusInfo>{
   'APPROVED': StatusInfo('Devis accepté', _blue),
   'IN_PROGRESS': StatusInfo('Intervention en cours', _blue),
   'COMPLETED': StatusInfo('Terminée', _green),
-  'PAYMENT_PENDING': StatusInfo('Paiement en attente', _amber),
-  'PAID': StatusInfo('Payée', _green),
   'CANCELLED': StatusInfo('Annulée', _gray),
   'FAILED': StatusInfo('Intervention impossible', _red),
   'DISPUTED': StatusInfo('Litige', _red),

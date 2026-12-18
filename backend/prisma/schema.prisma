@@ -162,8 +162,6 @@ enum RequestStatus {
   APPROVED
   IN_PROGRESS
   COMPLETED
-  PAYMENT_PENDING
-  PAID
   CANCELLED
   FAILED
   DISPUTED
@@ -202,50 +200,6 @@ enum QuoteItemKind {
   WEEKEND_SURCHARGE
   EXTRA
   PARTS
-  SERVICE_FEE
-}
-
-enum PaymentStatus {
-  REQUIRES_PAYMENT
-  PROCESSING
-  SUCCEEDED
-  FAILED
-  CANCELLED
-  PARTIALLY_REFUNDED
-  REFUNDED
-}
-
-enum RefundStatus {
-  PENDING
-  SUCCEEDED
-  FAILED
-}
-
-enum PayoutStatus {
-  PENDING
-  IN_TRANSIT
-  PAID
-  FAILED
-  REVERSED
-}
-
-enum CommissionStatus {
-  ACCRUED
-  PARTIALLY_REVERSED
-  REVERSED
-}
-
-enum CommissionScope {
-  DEFAULT
-  CATEGORY
-  COMPANY
-  PROVIDER
-}
-
-enum InvoiceKind {
-  CUSTOMER_SERVICE
-  COMMISSION
-  CREDIT_NOTE
 }
 
 enum MessageKind {
@@ -269,7 +223,6 @@ enum FilePurpose {
   AVATAR
   TICKET_ATTACHMENT
   DELIVERY_PROOF
-  INVOICE
 }
 
 // ───────────────────────────── Comptes ─────────────────────────────
@@ -382,9 +335,6 @@ model Company {
   legalRepresentative String
   billingEmail        String
   billingAddress      String
-  ibanEncrypted       String?
-  ibanLast4           String?
-  stripeAccountId     String?            @unique
   verificationStatus  VerificationStatus @default(BROUILLON)
   rejectionReason     String?
   submittedAt         DateTime?
@@ -396,11 +346,8 @@ model Company {
   providers    ProviderProfile[]
   vehicles     ProviderVehicle[]
   documents    ProviderDocument[]
-  tariffs      ProviderTariff[]
   serviceAreas ServiceArea[]
   interventions Intervention[]
-  commissionRules CommissionRule[]
-  payouts      Payout[]
 
   @@map("companies")
 }
@@ -433,9 +380,6 @@ model ProviderProfile {
   legalStatus         String?
   siret               String?
   address             String?
-  ibanEncrypted       String?
-  ibanLast4           String?
-  stripeAccountId     String?            @unique
   bio                 String?
   availability        Availability       @default(HORS_LIGNE)
   currentLat          Float?
@@ -460,14 +404,10 @@ model ProviderProfile {
   services      ProviderService[]
   ownedVehicles ProviderVehicle[]  @relation("OwnedVehicles")
   documents     ProviderDocument[]
-  tariffs       ProviderTariff[]
   serviceAreas  ServiceArea[]
   offers        MissionOffer[]
   interventions Intervention[]
   reviews       Review[]
-  commissions   Commission[]
-  commissionRules CommissionRule[]
-  payouts       Payout[]
 
   @@index([availability, verificationStatus])
   @@map("provider_profiles")
@@ -546,10 +486,8 @@ model Service {
   updatedAt              DateTime            @updatedAt
 
   providerServices ProviderService[]
-  tariffs          ProviderTariff[]
   pricingRules     PricingRule[]
   requests         ServiceRequest[]
-  commissionRules  CommissionRule[]
 
   @@map("services")
 }
@@ -566,33 +504,6 @@ model ProviderService {
   @@map("provider_services")
 }
 
-/// Grille tarifaire professionnelle (DEP-007) — niveau collaborateur/indépendant ou entreprise
-model ProviderTariff {
-  id                   String           @id @default(uuid()) @db.Uuid
-  providerId           String?          @db.Uuid
-  provider             ProviderProfile? @relation(fields: [providerId], references: [id])
-  companyId            String?          @db.Uuid
-  company              Company?         @relation(fields: [companyId], references: [id])
-  serviceId            String           @db.Uuid
-  service              Service          @relation(fields: [serviceId], references: [id])
-  basePriceCents       Int
-  travelFeeCents       Int              @default(0)
-  perKmCents           Int              @default(0)
-  includedKm           Int              @default(0)
-  minimumCents         Int              @default(0)
-  nightSurchargeBps    Int              @default(0)
-  weekendSurchargeBps  Int              @default(0)
-  /// Frais spécifiques annoncés : [{ code, label, amountCents }]
-  extraFees            Json?
-  priceType            PriceType        @default(FIXED)
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
-
-  @@unique([providerId, serviceId])
-  @@unique([companyId, serviceId])
-  @@map("provider_tariffs")
-}
-
 model PricingZone {
   id           String        @id @default(uuid()) @db.Uuid
   name         String
@@ -604,7 +515,7 @@ model PricingZone {
   @@map("pricing_zones")
 }
 
-/// Règles tarifaires plateforme (ADM-004) : référence, plafonds, tarifs réglementés, frais de service
+/// Règles tarifaires plateforme (ADM-004) : base de l'estimation client et du prix recommandé aux professionnels, plafonds, tarifs réglementés
 model PricingRule {
   id                    String       @id @default(uuid()) @db.Uuid
   serviceId             String       @db.Uuid
@@ -621,7 +532,6 @@ model PricingRule {
   /// Tarif réglementé (ex. dépannage sur autoroute) — prioritaire (REG-025)
   regulatedPriceCents   Int?
   regulatedLocationTypes LocationType[]
-  serviceFeeCents       Int          @default(0)
   nightStartHour        Int          @default(20)
   nightEndHour          Int          @default(7)
   effectiveFrom         DateTime     @default(now())
@@ -648,28 +558,6 @@ model ServiceArea {
   createdAt  DateTime         @default(now())
 
   @@map("service_areas")
-}
-
-/// Commission (ADM-005). Résolution : PROVIDER > COMPANY > CATEGORY > DEFAULT, à date d'effet.
-model CommissionRule {
-  id            String           @id @default(uuid()) @db.Uuid
-  scope         CommissionScope
-  providerId    String?          @db.Uuid
-  provider      ProviderProfile? @relation(fields: [providerId], references: [id])
-  companyId     String?          @db.Uuid
-  company       Company?         @relation(fields: [companyId], references: [id])
-  serviceId     String?          @db.Uuid
-  service       Service?         @relation(fields: [serviceId], references: [id])
-  rateBps       Int
-  fixedCents    Int              @default(0)
-  effectiveFrom DateTime
-  effectiveTo   DateTime?
-  conditions    Json?
-  createdById   String?          @db.Uuid
-  createdAt     DateTime         @default(now())
-
-  @@index([scope, effectiveFrom])
-  @@map("commission_rules")
 }
 
 /// Paramètres administrables (ADM-008) — clé/valeur typée
@@ -711,6 +599,10 @@ model ServiceRequest {
   destLng            Float?
   destAddress        String?
   routeDistanceMeters Int?
+  /// Estimation présentée au client (fourchette TTC) et prix recommandé au professionnel
+  estimateMinCents   Int?
+  estimateMaxCents   Int?
+  recommendedPriceCents Int?
   status             RequestStatus     @default(PENDING)
   searchRound        Int               @default(0)
   searchRadiusKm     Float?
@@ -719,7 +611,6 @@ model ServiceRequest {
   cancelledAt        DateTime?
   cancelledBy        String?           @db.Uuid
   cancellationReason String?
-  cancellationFeeCents Int             @default(0)
   failureReason      String?
   /// Verrou optimiste
   version            Int               @default(0)
@@ -731,12 +622,9 @@ model ServiceRequest {
   intervention  Intervention?
   events        InterventionEvent[]
   quotes        Quote[]
-  payments      Payment[]
   messages      Message[]
   review        Review?
   tickets       SupportTicket[]
-  invoices      Invoice[]
-  commission    Commission?
   locationPings LocationPing[]
 
   @@index([status, createdAt])
@@ -756,8 +644,8 @@ model MissionOffer {
   distanceMeters       Int
   etaSeconds           Int
   score                Float
-  estimatedTotalCents  Int
-  estimatedPayoutCents Int
+  /// Prix recommandé par la plateforme (règles tarifaires administrées) — le professionnel fixe librement son prix
+  recommendedPriceCents Int?
   status               OfferStatus     @default(PENDING)
   expiresAt            DateTime
   respondedAt          DateTime?
@@ -787,6 +675,8 @@ model Intervention {
   startedAt         DateTime?
   completedAt       DateTime?
   customerConfirmedAt DateTime?
+  /// Montant réglé en espèces au professionnel, déclaré à la clôture
+  finalPriceCents   Int?
   etaSeconds        Int?
   /// Preuves de prise en charge / livraison (photos, adresse, heure)
   pickupProof       Json?
@@ -835,7 +725,6 @@ model Quote {
   responseById     String?        @db.Uuid
 
   items    QuoteItem[]
-  payments Payment[]
 
   @@unique([requestId, version])
   @@map("quotes")
@@ -852,8 +741,6 @@ model QuoteItem {
   totalHtCents   Int
   vatRateBps     Int
   isAdditional   Boolean       @default(false)
-  /// Frais encaissés par la plateforme (frais de service) vs prestation du professionnel
-  platformFee    Boolean       @default(false)
 
   @@map("quote_items")
 }
@@ -872,141 +759,6 @@ model LocationPing {
   @@index([requestId, recordedAt])
   @@index([recordedAt])
   @@map("location_pings")
-}
-
-// ───────────────────────────── Finances ─────────────────────────────
-
-model Payment {
-  id                  String         @id @default(uuid()) @db.Uuid
-  requestId           String         @db.Uuid
-  request             ServiceRequest @relation(fields: [requestId], references: [id])
-  quoteId             String?        @db.Uuid
-  quote               Quote?         @relation(fields: [quoteId], references: [id])
-  amountCents         Int
-  currency            String         @default("EUR")
-  status              PaymentStatus  @default(REQUIRES_PAYMENT)
-  gateway             String
-  gatewayPaymentId    String?        @unique
-  idempotencyKey      String         @unique
-  applicationFeeCents Int            @default(0)
-  /// Taux et ventilation figés au moment de la transaction (REG-030) : { ruleId, rateBps, fixedCents, commissionHtCents, commissionVatCents, payoutCents, kind }
-  settlementSnapshot  Json?
-  destinationAccount  String?
-  gatewayFeeCents     Int?
-  refundedCents       Int            @default(0)
-  failureReason       String?
-  paidAt              DateTime?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
-
-  refunds    Refund[]
-  commission Commission?
-  payouts    Payout[]
-
-  @@index([status, createdAt])
-  @@map("payments")
-}
-
-/// Journal des notifications du prestataire de paiement (idempotence REG-038)
-model PaymentWebhookEvent {
-  id          String    @id
-  gateway     String
-  type        String
-  payload     Json
-  processedAt DateTime?
-  error       String?
-  createdAt   DateTime  @default(now())
-
-  @@map("payment_webhook_events")
-}
-
-model Refund {
-  id                     String       @id @default(uuid()) @db.Uuid
-  paymentId              String       @db.Uuid
-  payment                Payment      @relation(fields: [paymentId], references: [id])
-  amountCents            Int
-  reason                 String
-  status                 RefundStatus @default(PENDING)
-  gatewayRefundId        String?      @unique
-  commissionReversalCents Int         @default(0)
-  requestedById          String       @db.Uuid
-  createdAt              DateTime     @default(now())
-  updatedAt              DateTime     @updatedAt
-
-  @@map("refunds")
-}
-
-model Commission {
-  id          String           @id @default(uuid()) @db.Uuid
-  requestId   String           @unique @db.Uuid
-  request     ServiceRequest   @relation(fields: [requestId], references: [id])
-  paymentId   String           @unique @db.Uuid
-  payment     Payment          @relation(fields: [paymentId], references: [id])
-  providerId  String           @db.Uuid
-  provider    ProviderProfile  @relation(fields: [providerId], references: [id])
-  companyId   String?          @db.Uuid
-  ruleId      String?          @db.Uuid
-  /// Assiette : HT de la prestation professionnelle (hors frais de service plateforme)
-  baseCents   Int
-  rateBps     Int
-  fixedCents  Int
-  amountCents Int
-  reversedCents Int            @default(0)
-  status      CommissionStatus @default(ACCRUED)
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-
-  @@index([providerId, createdAt])
-  @@map("commissions")
-}
-
-model Payout {
-  id                 String           @id @default(uuid()) @db.Uuid
-  providerId         String?          @db.Uuid
-  provider           ProviderProfile? @relation(fields: [providerId], references: [id])
-  companyId          String?          @db.Uuid
-  company            Company?         @relation(fields: [companyId], references: [id])
-  paymentId          String?          @db.Uuid
-  payment            Payment?         @relation(fields: [paymentId], references: [id])
-  amountCents        Int
-  currency           String           @default("EUR")
-  status             PayoutStatus     @default(PENDING)
-  gatewayTransferId  String?          @unique
-  paidAt             DateTime?
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
-
-  @@index([providerId, status])
-  @@index([companyId, status])
-  @@map("payouts")
-}
-
-model Invoice {
-  id             String         @id @default(uuid()) @db.Uuid
-  number         String         @unique
-  kind           InvoiceKind
-  requestId      String         @db.Uuid
-  request        ServiceRequest @relation(fields: [requestId], references: [id])
-  issuerName     String
-  issuerSiret    String?
-  recipientName  String
-  totalHtCents   Int
-  vatCents       Int
-  totalTtcCents  Int
-  currency       String         @default("EUR")
-  lines          Json
-  storageKey     String?
-  issuedAt       DateTime       @default(now())
-
-  @@index([requestId])
-  @@map("invoices")
-}
-
-model InvoiceSequence {
-  key        String @id
-  lastNumber Int    @default(0)
-
-  @@map("invoice_sequences")
 }
 
 // ───────────────────────────── Échanges, avis, support ─────────────────────────────

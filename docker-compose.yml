@@ -1,5 +1,5 @@
-# Environnement de démonstration local (paiement simulé, OTP affichés).
-# Production : NODE_ENV=production + clés Stripe + DATA_ENCRYPTION_KEY + secrets JWT forts.
+# Environnement de démonstration local (OTP affichés, paiement en espèces sur place : aucune passerelle).
+# Production : NODE_ENV=production + DATA_ENCRYPTION_KEY + secrets JWT forts.
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -33,9 +33,6 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-please-change-0000000000}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-please-change-000000000}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
-      FAKE_PAYMENT_WEBHOOK_SECRET: dev-webhook-secret
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STORAGE_DIR: /app/storage
       # Comptes de démonstration chargés au démarrage (mot de passe Demo-Password-2026)
       SEED_DEMO: "true"
@@ -47,7 +44,6 @@ services:
       context: ./web
       args:
         NEXT_PUBLIC_API_URL: http://localhost:4000
-        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
     depends_on: [api]
     ports: ["3000:3000"]
 

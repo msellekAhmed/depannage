@@ -4,11 +4,10 @@ import { useCallback, useState } from 'react';
 import { Chat } from '@/components/Chat';
 import { DynamicMap } from '@/components/DynamicMap';
 import { Guard } from '@/components/Guard';
-import { PaymentPanel } from '@/components/Payment';
 import { PriceBreakdown } from '@/components/PriceBreakdown';
 import { Stars } from '@/components/Stars';
 import { Alert, Badge, Button, Card, Field, Modal, Spinner, StatusBadge, Textarea } from '@/components/ui';
-import { api, ApiError, download } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { dateTime, eur, minutes } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { CATEGORY_ICONS, eventLabel, LOCATION_TYPES, STATUS } from '@/lib/labels';
@@ -18,34 +17,33 @@ interface QuoteItem { label: string; totalHtCents: number; quantity: number; uni
 interface Quote { id: string; version: number; kind: string; status: string; priceType: string; reason?: string; subtotalHtCents: number; vatCents: number; totalTtcCents: number; items: QuoteItem[]; proposedAt: string }
 interface Detail {
   id: string; reference: string; status: string; category: string; address: string; locationType: string; lat: number; lng: number; destAddress?: string; destLat?: number; destLng?: number;
-  description?: string; dangerReported: boolean; createdAt: string; cancellationFeeCents: number; cancellationReason?: string; failureReason?: string;
+  description?: string; dangerReported: boolean; createdAt: string; cancellationReason?: string; failureReason?: string;
+  estimateMinCents: number | null; estimateMaxCents: number | null; recommendedPriceCents: number | null;
   service: { name: string; code: string }; vehicle: { brand: string; model: string; plate?: string };
   provider: null | { firstName: string; lastName: string; company: string | null; ratingAvg: number; ratingCount: number };
   intervention: null | { etaSeconds?: number; providerVehicle?: { type: string; plate: string; brand?: string; model?: string }; customerConfirmedAt?: string; completedAt?: string };
-  quotes: Quote[]; payments: Array<{ id: string; amountCents: number; status: string; paidAt?: string; refundedCents: number }>;
-  invoices: Array<{ id: string; number: string; kind: string; totalTtcCents: number; issuedAt: string }>;
+  quotes: Quote[];
+  payment: { method: 'CASH'; platformFeesCents: number; agreedPriceCents: number | null; finalPriceCents: number | null };
   review: null | { overall: number; comment?: string };
   tracking: null | { lat: number; lng: number; at: string; etaSeconds?: number };
   cancellationPreview: { feeCents: number; allowed: boolean };
 }
 interface Ev { id: string; type: string; createdAt: string; toStatus?: string; payload?: Record<string, unknown> }
 
-const PROGRESS = ['SEARCHING', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS', 'COMPLETED', 'PAID'];
-const STAGE: Record<string, number> = { PENDING: 0, SEARCHING: 0, OFFERED: 0, ACCEPTED: 1, EN_ROUTE: 2, ARRIVED: 3, DIAGNOSIS: 4, AWAITING_APPROVAL: 4, APPROVED: 4, IN_PROGRESS: 5, COMPLETED: 6, PAYMENT_PENDING: 6, PAID: 7 };
+const PROGRESS = ['SEARCHING', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS', 'COMPLETED'];
+const STAGE: Record<string, number> = { PENDING: 0, SEARCHING: 0, OFFERED: 0, ACCEPTED: 1, EN_ROUTE: 2, ARRIVED: 3, DIAGNOSIS: 4, AWAITING_APPROVAL: 4, APPROVED: 4, IN_PROGRESS: 5, COMPLETED: 6 };
 const MESSAGES: Record<string, string> = {
   PENDING: 'Votre demande est enregistrée.',
   SEARCHING: 'Nous recherchons le dépanneur disponible le plus adapté…',
   OFFERED: 'Un dépanneur examine votre demande…',
-  ACCEPTED: 'Un dépanneur a accepté votre demande et se prépare.',
+  ACCEPTED: 'Un dépanneur a accepté votre demande et vous a annoncé son prix.',
   EN_ROUTE: 'Votre dépanneur est en route.',
   ARRIVED: 'Votre dépanneur est arrivé.',
   DIAGNOSIS: 'Diagnostic en cours.',
   AWAITING_APPROVAL: 'Un nouveau devis attend votre accord.',
   APPROVED: 'Devis accepté — l’intervention va commencer.',
   IN_PROGRESS: 'Intervention en cours.',
-  COMPLETED: 'Intervention terminée.',
-  PAYMENT_PENDING: 'Intervention terminée — paiement à régler.',
-  PAID: 'Paiement reçu. Merci !',
+  COMPLETED: 'Intervention terminée — réglez le dépanneur en espèces.',
   CANCELLED: 'Demande annulée.',
   FAILED: 'L’intervention n’a pas pu aboutir.',
   DISPUTED: 'Litige en cours de traitement par notre support.',
@@ -87,7 +85,6 @@ function Inner() {
   const track = tracking ?? r.tracking;
   const proposed = r.quotes.find((q) => q.status === 'PROPOSED');
   const accepted = [...r.quotes].reverse().find((q) => q.status === 'ACCEPTED');
-  const due = r.payments.find((p) => ['REQUIRES_PAYMENT', 'PROCESSING', 'FAILED'].includes(p.status));
   const isLive = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'].includes(r.status);
   const terminal = ['CANCELLED', 'FAILED'].includes(r.status);
 
@@ -132,7 +129,7 @@ function Inner() {
               {search.data ? `${search.data.contacted} professionnel(s) sollicité(s) · rayon ${search.data.radiusKm ?? '—'} km` : 'Recherche en cours'}
             </div>
           )}
-          {r.status === 'CANCELLED' && <div className="text-sm text-slate-600">{r.cancellationReason === 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel n’était disponible. Aucun montant ne vous est facturé.' : `Motif : ${r.cancellationReason ?? '—'}`}{r.cancellationFeeCents > 0 && ` · Frais d’annulation : ${eur(r.cancellationFeeCents)}`}</div>}
+          {r.status === 'CANCELLED' && <div className="text-sm text-slate-600">{r.cancellationReason === 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel n’était disponible. Vous n’avez rien à régler.' : `Motif : ${r.cancellationReason ?? '—'} · Annulation gratuite`}</div>}
           {r.status === 'FAILED' && <div className="text-sm text-slate-600">{r.failureReason}</div>}
           {isLive && track?.etaSeconds != null && r.status === 'EN_ROUTE' && <div className="text-3xl font-black text-brand-700">Arrivée dans ~{minutes(track.etaSeconds)}</div>}
         </Card>
@@ -154,31 +151,25 @@ function Inner() {
             <div className="flex items-center gap-2"><Badge tone="amber">Nouveau devis</Badge><span className="font-semibold">Votre accord est nécessaire</span></div>
             {proposed.reason && <p className="text-sm text-slate-700">Motif du dépanneur : « {proposed.reason} »</p>}
             <PriceBreakdown quote={proposed} />
-            {accepted && <p className="text-sm text-slate-500">Devis précédent : {eur(accepted.totalTtcCents)} TTC</p>}
+            {accepted && <p className="text-sm text-slate-500">Prix convenu jusqu’ici : {eur(accepted.totalTtcCents)} TTC · à régler en espèces sur place</p>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => act(() => api(`/quotes/${proposed.id}/approve`, { method: 'POST' }))}>Accepter le devis</Button>
               <Button variant="secondary" onClick={() => act(() => api(`/quotes/${proposed.id}/reject`, { method: 'POST' }))}>Refuser</Button>
             </div>
-            <p className="text-xs text-slate-500">En cas de refus, le dépanneur ne réalisera pas les travaux supplémentaires. Vous pourrez annuler la demande (frais de déplacement possibles) ou contacter l’assistance.</p>
+            <p className="text-xs text-slate-500">En cas de refus, le dépanneur ne réalisera pas les travaux supplémentaires et le prix convenu reste inchangé. Vous pouvez aussi annuler gratuitement ou contacter l’assistance.</p>
           </Card>
         )}
 
-        {due && (
-          <Card className="space-y-3">
-            <h2 className="text-lg font-semibold">{r.status === 'CANCELLED' ? 'Frais d’annulation' : 'Règlement de l’intervention'}</h2>
-            {due.status === 'FAILED' && <Alert>Le précédent paiement a échoué. Merci de réessayer.</Alert>}
-            <PaymentPanel requestId={r.id} amountCents={due.amountCents} onDone={reload} />
-          </Card>
-        )}
+        <PriceCard r={r} />
 
-        {['COMPLETED', 'PAYMENT_PENDING', 'PAID'].includes(r.status) && !r.intervention?.customerConfirmedAt && (
+        {r.status === 'COMPLETED' && !r.intervention?.customerConfirmedAt && (
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm">L’intervention s’est bien déroulée ?</span>
             <Button variant="secondary" onClick={() => act(() => api(`/interventions/${r.id}/confirm`, { method: 'POST' }))}>Je confirme la fin de l’intervention</Button>
           </Card>
         )}
 
-        {r.status === 'PAID' && !r.review && <ReviewForm id={r.id} onDone={reload} />}
+        {r.status === 'COMPLETED' && !r.review && <ReviewForm id={r.id} onDone={reload} />}
         {r.review && <Card><div className="text-sm text-slate-500">Votre avis</div><Stars value={r.review.overall} />{r.review.comment && <p className="mt-1 text-sm">{r.review.comment}</p>}</Card>}
 
         <Alert>{actionError}</Alert>
@@ -217,7 +208,7 @@ function Inner() {
         {r.provider && (
           <Card>
             <h2 className="mb-2 font-semibold">Messages</h2>
-            <Chat requestId={r.id} enabled={isLive || ['COMPLETED', 'PAYMENT_PENDING'].includes(r.status)} presets={['WAITING_ENTRANCE', 'IN_PARKING', 'BREAKDOWN_DETAILS', 'CANNOT_FIND_VEHICLE']} />
+            <Chat requestId={r.id} enabled={isLive || r.status === 'COMPLETED'} presets={['WAITING_ENTRANCE', 'IN_PARKING', 'BREAKDOWN_DETAILS', 'CANNOT_FIND_VEHICLE']} />
           </Card>
         )}
         <Card className="space-y-2 text-sm">
@@ -226,43 +217,61 @@ function Inner() {
           {r.destAddress && <div>🏁 {r.destAddress}</div>}
           <div>🚗 {r.vehicle.brand} {r.vehicle.model} {r.vehicle.plate}</div>
           {r.description && <div className="text-slate-600">{r.description}</div>}
-          {accepted && (
-            <div className="border-t pt-2">
-              <div className="flex justify-between"><span>{accepted.priceType === 'FIXED' ? 'Prix ferme' : 'Prix estimatif'}</span><strong>{eur(accepted.totalTtcCents)} TTC</strong></div>
-            </div>
-          )}
         </Card>
-        {r.invoices.length > 0 && (
-          <Card className="space-y-2">
-            <div className="font-semibold">Documents</div>
-            {r.invoices.map((i) => (
-              <button key={i.id} onClick={() => download(`/invoices/${i.id}/pdf`, `${i.number}.pdf`)} className="flex w-full justify-between text-sm text-brand-700 hover:underline">
-                <span>{i.kind === 'CREDIT_NOTE' ? 'Avoir' : 'Facture'} {i.number}</span><span>{eur(i.totalTtcCents)}</span>
-              </button>
-            ))}
-          </Card>
-        )}
         {r.cancellationPreview.allowed && (
           <Button variant="ghost" className="w-full text-red-600" onClick={() => setCancelOpen(true)}>Annuler la demande</Button>
         )}
         <a href={`/compte?tab=support&request=${r.id}`} className="block text-center text-sm text-slate-500 hover:underline">Un problème ? Contacter l’assistance</a>
       </aside>
 
-      <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} id={r.id} feeCents={r.cancellationPreview.feeCents} onDone={reload} />
+      <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} id={r.id} onDone={reload} />
     </div>
   );
 }
 
-function CancelModal({ open, onClose, id, feeCents, onDone }: { open: boolean; onClose: () => void; id: string; feeCents: number; onDone: () => void }) {
+/** Prix : estimation → prix annoncé par le dépanneur → montant réglé en espèces. Aucun frais de service. */
+function PriceCard({ r }: { r: Detail }) {
+  const { agreedPriceCents: agreed, finalPriceCents: final } = r.payment;
+  const searching = ['PENDING', 'SEARCHING', 'OFFERED'].includes(r.status);
+  if (['CANCELLED', 'FAILED'].includes(r.status) && final == null) return null;
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="grid sm:grid-cols-[1fr,auto]">
+        <div className="space-y-1 p-5">
+          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">
+            {final != null ? 'Montant à régler au dépanneur' : agreed != null ? 'Prix annoncé par votre dépanneur' : 'Estimation'}
+          </div>
+          <div className="font-display text-3xl font-bold tabular-nums text-brand-900">
+            {final != null ? eur(final) : agreed != null ? eur(agreed) : r.estimateMinCents != null ? (r.estimateMinCents === r.estimateMaxCents ? eur(r.estimateMinCents) : `${eur(r.estimateMinCents)} – ${eur(r.estimateMaxCents)}`) : '—'}
+          </div>
+          <p className="text-sm text-slate-600">
+            {final != null
+              ? 'Réglez ce montant directement au dépanneur, en espèces. Aucun paiement ne transite par l’application.'
+              : agreed != null
+                ? 'Prix ferme TTC, à régler en espèces à la fin de l’intervention. Tout supplément sur place nécessitera votre accord.'
+                : searching
+                  ? 'Le dépanneur qui accepte vous annoncera son prix ferme avant de partir.'
+                  : 'Fourchette indicative.'}
+          </p>
+          {final != null && agreed != null && final < agreed && <p className="text-xs text-emerald-700">Le dépanneur a appliqué un montant inférieur au prix convenu ({eur(agreed)}).</p>}
+        </div>
+        <div className="flex flex-row gap-2 border-t border-sand-200 bg-sand-50 p-5 text-xs font-semibold text-brand-800 sm:flex-col sm:border-l sm:border-t-0">
+          <span>💶 Espèces</span><span>0 € de frais</span><span>Annulation gratuite</span>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function CancelModal({ open, onClose, id, onDone }: { open: boolean; onClose: () => void; id: string; onDone: () => void }) {
   const [reason, setReason] = useState('');
-  const [accept, setAccept] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api(`/requests/${id}/cancel`, { body: { reason, acceptFee: feeCents > 0 ? accept : undefined } });
+      await api(`/requests/${id}/cancel`, { body: { reason } });
       onClose();
       onDone();
     } catch (e) {
@@ -274,13 +283,12 @@ function CancelModal({ open, onClose, id, feeCents, onDone }: { open: boolean; o
   return (
     <Modal open={open} onClose={onClose} title="Annuler la demande">
       <div className="space-y-4">
-        {feeCents > 0 ? <Alert tone="amber">Le dépanneur s’est déjà déplacé : des frais d’annulation de <strong>{eur(feeCents)}</strong> s’appliquent.</Alert> : <Alert tone="green">L’annulation est gratuite à ce stade.</Alert>}
+        <Alert tone="green">L’annulation est gratuite. Prévenez si possible votre dépanneur via la messagerie.</Alert>
         <Field label="Motif"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : véhicule redémarré, assistance trouvée…" /></Field>
-        {feeCents > 0 && <label className="flex gap-2 text-sm"><input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} /> J’accepte les frais d’annulation</label>}
         <Alert>{error}</Alert>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Retour</Button>
-          <Button variant="danger" busy={busy} disabled={reason.trim().length < 2 || (feeCents > 0 && !accept)} onClick={submit}>Confirmer l’annulation</Button>
+          <Button variant="danger" busy={busy} disabled={reason.trim().length < 2} onClick={submit}>Confirmer l’annulation</Button>
         </div>
       </div>
     </Modal>

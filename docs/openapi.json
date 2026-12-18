@@ -924,44 +924,6 @@
         ]
       }
     },
-    "/providers/tariffs/{serviceId}": {
-      "put": {
-        "operationId": "ProvidersController_tariff",
-        "parameters": [
-          {
-            "name": "serviceId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TariffDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Professionnels"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
     "/providers/areas": {
       "post": {
         "operationId": "ProvidersController_addArea",
@@ -1026,26 +988,6 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Professionnels"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/providers/payment-account/onboarding": {
-      "post": {
-        "operationId": "ProvidersController_onboarding",
-        "summary": "Lien d’onboarding KYC du compte de paiement (Stripe Connect)",
-        "parameters": [],
-        "responses": {
-          "201": {
             "description": ""
           }
         },
@@ -1149,7 +1091,7 @@
     "/providers/missions/{offerId}/accept": {
       "post": {
         "operationId": "ProvidersController_accept",
-        "summary": "Accepter une proposition (confirmation serveur, attribution atomique)",
+        "summary": "Accepter une proposition en annonçant son prix (prix recommandé par défaut) — attribution atomique",
         "parameters": [
           {
             "name": "offerId",
@@ -1160,6 +1102,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptOfferDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -1249,25 +1201,6 @@
         ]
       }
     },
-    "/providers/payouts": {
-      "get": {
-        "operationId": "ProvidersController_payouts",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Professionnels"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
     "/providers/reviews": {
       "get": {
         "operationId": "ProvidersController_reviews",
@@ -1279,152 +1212,6 @@
         },
         "tags": [
           "Professionnels"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/payments/checkout": {
-      "post": {
-        "operationId": "PaymentsController_checkout",
-        "summary": "Initialiser le paiement de l’intervention (ou des frais d’annulation)",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckoutDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Paiements"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/payments/{id}": {
-      "get": {
-        "operationId": "PaymentsController_get",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Paiements"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/payments/webhook": {
-      "post": {
-        "operationId": "PaymentsController_webhook",
-        "summary": "Notification serveur du prestataire (signature vérifiée, traitement idempotent)",
-        "parameters": [
-          {
-            "name": "stripe-signature",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-fake-signature",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Paiements"
-        ]
-      }
-    },
-    "/invoices": {
-      "get": {
-        "operationId": "InvoicesController_list",
-        "parameters": [
-          {
-            "name": "requestId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Factures"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/invoices/{id}/pdf": {
-      "get": {
-        "operationId": "InvoicesController_pdf",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Factures"
         ],
         "security": [
           {
@@ -1613,44 +1400,6 @@
         ]
       }
     },
-    "/companies/me/tariffs/{serviceId}": {
-      "put": {
-        "operationId": "CompaniesController_tariff",
-        "parameters": [
-          {
-            "name": "serviceId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TariffDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Entreprises"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
     "/companies/me/areas": {
       "post": {
         "operationId": "CompaniesController_addArea",
@@ -1778,25 +1527,6 @@
         ],
         "responses": {
           "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Entreprises"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/companies/me/payment-account/onboarding": {
-      "post": {
-        "operationId": "CompaniesController_onboarding",
-        "parameters": [],
-        "responses": {
-          "201": {
             "description": ""
           }
         },
@@ -2037,7 +1767,7 @@
     "/requests/{id}/cancel": {
       "post": {
         "operationId": "RequestsController_cancel",
-        "summary": "Annuler (gratuit avant attribution ; frais annoncés ensuite)",
+        "summary": "Annuler (gratuit tant que l’intervention n’a pas commencé)",
         "parameters": [
           {
             "name": "id",
@@ -2408,7 +2138,7 @@
     "/interventions/{id}/complete": {
       "post": {
         "operationId": "InterventionsController_complete",
-        "summary": "Clôturer et déclencher le paiement",
+        "summary": "Clôturer : le client règle le prix convenu en espèces au dépanneur",
         "parameters": [
           {
             "name": "id",
@@ -2813,8 +2543,6 @@
                 "APPROVED",
                 "IN_PROGRESS",
                 "COMPLETED",
-                "PAYMENT_PENDING",
-                "PAID",
                 "CANCELLED",
                 "FAILED",
                 "DISPUTED"
@@ -3458,260 +3186,6 @@
         ]
       }
     },
-    "/admin/commission-rules": {
-      "get": {
-        "operationId": "AdminController_commissionRules",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "AdminController_createCommission",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CommissionRuleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/commission-rules/{id}": {
-      "patch": {
-        "operationId": "AdminController_endCommission",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EndRuleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/payments": {
-      "get": {
-        "operationId": "AdminController_paymentsList",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/payments/{id}/refunds": {
-      "post": {
-        "operationId": "AdminController_refund",
-        "summary": "Rembourser (total/partiel) avec régularisation des commissions et reversements",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefundDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/refunds": {
-      "get": {
-        "operationId": "AdminController_refunds",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/payouts": {
-      "get": {
-        "operationId": "AdminController_payouts",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/commissions": {
-      "get": {
-        "operationId": "AdminController_commissions",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/reconciliation": {
-      "get": {
-        "operationId": "AdminController_reconciliation",
-        "parameters": [
-          {
-            "name": "from",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/admin/webhook-events": {
-      "get": {
-        "operationId": "AdminController_webhooks",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Administration"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
     "/admin/settings": {
       "get": {
         "operationId": "AdminController_settings",
@@ -4234,10 +3708,6 @@
           "bio": {
             "type": "string"
           },
-          "iban": {
-            "type": "string",
-            "description": "IBAN (chiffré au repos, jamais renvoyé en clair)"
-          },
           "schedule": {
             "type": "object",
             "description": "Horaires { \"1\": [[\"08:00\",\"20:00\"]] } — 1 = lundi … 7 = dimanche"
@@ -4366,78 +3836,6 @@
           "equipment"
         ]
       },
-      "ExtraFeeDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "amountCents": {
-            "type": "number"
-          },
-          "always": {
-            "type": "boolean",
-            "description": "Toujours facturé (sinon : frais annoncé, ajouté seulement via devis)"
-          }
-        },
-        "required": [
-          "code",
-          "label",
-          "amountCents"
-        ]
-      },
-      "TariffDto": {
-        "type": "object",
-        "properties": {
-          "basePriceCents": {
-            "type": "number"
-          },
-          "travelFeeCents": {
-            "type": "number"
-          },
-          "perKmCents": {
-            "type": "number"
-          },
-          "includedKm": {
-            "type": "number"
-          },
-          "minimumCents": {
-            "type": "number"
-          },
-          "nightSurchargeBps": {
-            "type": "number"
-          },
-          "weekendSurchargeBps": {
-            "type": "number"
-          },
-          "priceType": {
-            "type": "string",
-            "enum": [
-              "FIXED",
-              "ESTIMATE"
-            ]
-          },
-          "extraFees": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtraFeeDto"
-            }
-          }
-        },
-        "required": [
-          "basePriceCents",
-          "travelFeeCents",
-          "perKmCents",
-          "includedKm",
-          "minimumCents",
-          "nightSurchargeBps",
-          "weekendSurchargeBps",
-          "priceType"
-        ]
-      },
       "ServiceAreaDto": {
         "type": "object",
         "properties": {
@@ -4510,6 +3908,15 @@
           "lng"
         ]
       },
+      "AcceptOfferDto": {
+        "type": "object",
+        "properties": {
+          "priceCents": {
+            "type": "number",
+            "description": "Prix TTC annoncé au client, en centimes, réglé sur place. Par défaut : prix recommandé."
+          }
+        }
+      },
       "RejectOfferDto": {
         "type": "object",
         "properties": {
@@ -4517,10 +3924,6 @@
             "type": "string"
           }
         }
-      },
-      "CheckoutDto": {
-        "type": "object",
-        "properties": {}
       },
       "UpdateCompanyDto": {
         "type": "object",
@@ -4691,17 +4094,16 @@
               "type": "string"
             }
           },
-          "displayedTotalCents": {
+          "displayedEstimateMaxCents": {
             "type": "number",
-            "description": "Total TTC affiché au client (centimes) — protège contre un changement de prix non vu"
+            "description": "Haut de la fourchette d’estimation affichée au client (centimes) — protège contre une estimation périmée"
           }
         },
         "required": [
           "location",
           "vehicleId",
           "category",
-          "serviceId",
-          "displayedTotalCents"
+          "serviceId"
         ]
       },
       "CancelRequestDto": {
@@ -4709,10 +4111,6 @@
         "properties": {
           "reason": {
             "type": "string"
-          },
-          "acceptFee": {
-            "type": "boolean",
-            "description": "Le client confirme avoir pris connaissance des frais d’annulation"
           }
         },
         "required": [
@@ -4756,7 +4154,7 @@
           },
           "unitPriceCents": {
             "type": "number",
-            "description": "Prix unitaire HT en centimes"
+            "description": "Prix unitaire TTC en centimes (réglé sur place)"
           }
         },
         "required": [
@@ -4832,6 +4230,10 @@
                 "$ref": "#/components/schemas/ProofDto"
               }
             ]
+          },
+          "finalPriceCents": {
+            "type": "number",
+            "description": "Montant TTC réglé en espèces par le client (centimes). Par défaut : prix convenu. Jamais supérieur au prix convenu."
           }
         }
       },
@@ -4915,18 +4317,6 @@
         "properties": {}
       },
       "ZoneDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "CommissionRuleDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "EndRuleDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "RefundDto": {
         "type": "object",
         "properties": {}
       },

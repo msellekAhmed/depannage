@@ -40,12 +40,11 @@ export class CreateRequestDto extends RequestOptionsDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() dangerReported?: boolean;
   @ApiPropertyOptional({ type: [String], description: 'Jusqu’à 5 photos préalablement téléversées' })
   @IsOptional() @IsArray() @ArrayMaxSize(5) @IsUUID('4', { each: true }) photoIds?: string[];
-  @ApiProperty({ description: 'Total TTC affiché au client (centimes) — protège contre un changement de prix non vu' }) @IsInt() @Min(1) displayedTotalCents: number;
+  @ApiPropertyOptional({ description: 'Haut de la fourchette d’estimation affichée au client (centimes) — protège contre une estimation périmée' }) @IsOptional() @IsInt() @Min(0) displayedEstimateMaxCents?: number;
 }
 
 export class CancelRequestDto {
   @ApiProperty() @IsString() @Length(2, 500) reason: string;
-  @ApiPropertyOptional({ description: 'Le client confirme avoir pris connaissance des frais d’annulation' }) @IsOptional() @IsBoolean() acceptFee?: boolean;
 }
 
 export class ListRequestsQuery {

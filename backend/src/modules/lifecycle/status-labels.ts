@@ -13,8 +13,6 @@ export const STATUS_LABELS: Record<RequestStatus, string> = {
   APPROVED: 'Nouveau devis accepté',
   IN_PROGRESS: 'Intervention en cours',
   COMPLETED: 'Intervention terminée',
-  PAYMENT_PENDING: 'Paiement en attente',
-  PAID: 'Paiement confirmé',
   CANCELLED: 'Demande annulée',
   FAILED: 'Intervention impossible',
   DISPUTED: 'Litige ouvert',

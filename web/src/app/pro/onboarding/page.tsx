@@ -2,19 +2,19 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Guard } from '@/components/Guard';
-import { AreaEditor, Area, Doc, DocList, DocUpload, PVehicle, Svc, Tariff, TariffEditor, VehicleEditor } from '@/components/ProEditors';
+import { AreaEditor, Area, Doc, DocList, DocUpload, PVehicle, Svc, VehicleEditor } from '@/components/ProEditors';
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Spinner } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { DOC_TYPES, VERIFICATION } from '@/lib/labels';
 
 interface Me {
-  id: string; kind: string; verificationStatus: string; siret?: string; legalStatus?: string; address?: string; ibanLast4?: string; stripeAccountId?: string; rejectionReason?: string;
-  documents: Doc[]; services: Array<{ serviceId: string }>; tariffs: Tariff[]; serviceAreas: Area[]; ownedVehicles: PVehicle[];
+  id: string; kind: string; verificationStatus: string; siret?: string; legalStatus?: string; address?: string; rejectionReason?: string;
+  documents: Doc[]; services: Array<{ serviceId: string }>; serviceAreas: Area[]; ownedVehicles: PVehicle[];
   checklist: Record<string, boolean | string[]> & { missingDocuments: string[] };
 }
 
-const STEPS: Array<[string, string]> = [['identity', 'Identité'], ['documents', 'Justificatifs'], ['services', 'Prestations'], ['vehicles', 'Véhicules'], ['tariffs', 'Tarifs'], ['areas', 'Zones'], ['bankDetails', 'Coordonnées bancaires']];
+const STEPS: Array<[string, string]> = [['identity', 'Identité'], ['documents', 'Justificatifs'], ['services', 'Prestations'], ['vehicles', 'Véhicules'], ['areas', 'Zones']];
 
 export default function Onboarding() {
   return (
@@ -29,11 +29,11 @@ function Inner() {
   const services = useApi<Svc[]>('/catalog/services');
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState({ siret: '', legalStatus: '', address: '', iban: '' });
+  const [info, setInfo] = useState({ siret: '', legalStatus: '', address: '' });
   const [sel, setSel] = useState<string[]>([]);
   useEffect(() => {
     if (!me.data) return;
-    setInfo({ siret: me.data.siret ?? '', legalStatus: me.data.legalStatus ?? '', address: me.data.address ?? '', iban: '' });
+    setInfo({ siret: me.data.siret ?? '', legalStatus: me.data.legalStatus ?? '', address: me.data.address ?? '' });
     setSel(me.data.services.map((s) => s.serviceId));
   }, [me.data]);
 
@@ -67,7 +67,7 @@ function Inner() {
 
       <Card>
         <div className="flex flex-wrap gap-2">
-          {STEPS.filter(([k]) => !(member && ['vehicles', 'tariffs', 'areas', 'bankDetails', 'identity'].includes(k))).map(([k, l]) => (
+          {STEPS.filter(([k]) => !(member && ['vehicles', 'areas', 'identity'].includes(k))).map(([k, l]) => (
             <Badge key={k} tone={p.checklist[k] ? 'green' : 'amber'}>{p.checklist[k] ? '✓' : '•'} {l}</Badge>
           ))}
         </div>
@@ -77,18 +77,15 @@ function Inner() {
 
       {!member && (
         <Card className="space-y-3">
-          <h2 className="text-lg font-semibold">Identité et coordonnées bancaires</h2>
+          <h2 className="text-lg font-semibold">Identité de l’entreprise</h2>
+          <p className="text-sm text-slate-600">Pas de coordonnées bancaires ni de grille tarifaire à fournir : vous annoncez librement votre prix à chaque mission (un prix recommandé vous est proposé) et le client vous règle en espèces sur place.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="SIRET"><Input value={info.siret} onChange={(e) => setInfo({ ...info, siret: e.target.value })} /></Field>
             <Field label="Statut juridique"><Input value={info.legalStatus} onChange={(e) => setInfo({ ...info, legalStatus: e.target.value })} /></Field>
             <Field label="Adresse"><Input value={info.address} onChange={(e) => setInfo({ ...info, address: e.target.value })} /></Field>
-            <Field label={`IBAN${p.ibanLast4 ? ` (actuel : •••• ${p.ibanLast4})` : ''}`} hint="Chiffré, jamais réaffiché en clair"><Input value={info.iban} onChange={(e) => setInfo({ ...info, iban: e.target.value.replace(/\s/g, '').toUpperCase() })} placeholder="FR76…" /></Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => run(() => api('/providers/me', { method: 'PATCH', body: { siret: info.siret || undefined, legalStatus: info.legalStatus || undefined, address: info.address || undefined, iban: info.iban || undefined } }), 'Informations enregistrées')}>Enregistrer</Button>
-            <Button variant="secondary" onClick={() => run(async () => { const r = await api<{ url: string }>('/providers/payment-account/onboarding', { method: 'POST' }); window.location.href = r.url; })}>
-              {p.stripeAccountId ? 'Compléter mon compte de paiement' : 'Créer mon compte de paiement (KYC)'}
-            </Button>
+            <Button onClick={() => run(() => api('/providers/me', { method: 'PATCH', body: { siret: info.siret || undefined, legalStatus: info.legalStatus || undefined, address: info.address || undefined } }), 'Informations enregistrées')}>Enregistrer</Button>
           </div>
         </Card>
       )}
@@ -128,10 +125,6 @@ function Inner() {
 
       {!member && (
         <>
-          <Card className="space-y-3">
-            <h2 className="text-lg font-semibold">Mes tarifs</h2>
-            <TariffEditor services={myServices} tariffs={p.tariffs} basePath="/providers/tariffs" onDone={reload} />
-          </Card>
           <Card className="space-y-3">
             <h2 className="text-lg font-semibold">Zones d’intervention</h2>
             <AreaEditor areas={p.serviceAreas} basePath="/providers/areas" onDone={reload} />

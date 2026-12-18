@@ -11,8 +11,6 @@ export const STATUS: Record<string, { label: string; tone: 'gray' | 'blue' | 'am
   APPROVED: { label: 'Devis accepté', tone: 'blue' },
   IN_PROGRESS: { label: 'Intervention en cours', tone: 'blue' },
   COMPLETED: { label: 'Terminée', tone: 'green' },
-  PAYMENT_PENDING: { label: 'Paiement en attente', tone: 'amber' },
-  PAID: { label: 'Payée', tone: 'green' },
   CANCELLED: { label: 'Annulée', tone: 'gray' },
   FAILED: { label: 'Intervention impossible', tone: 'red' },
   DISPUTED: { label: 'Litige', tone: 'red' },
@@ -52,21 +50,9 @@ export const BLOCKERS: Record<string, string> = {
 export const blockerLabel = (b: string) =>
   BLOCKERS[b] ?? (b.startsWith('MISSING_DOC_') ? `Document manquant ou expiré : ${DOC_TYPES[b.slice(12)] ?? b.slice(12)}` : b.startsWith('PROFILE_') ? `Dossier ${VERIFICATION[b.slice(8)]?.toLowerCase() ?? b.slice(8)}` : b);
 
-/** Statuts des paiements, remboursements, versements, commissions et documents. */
+/** Statuts des justificatifs. */
 export const MONEY_STATUS: Record<string, { label: string; tone: 'gray' | 'blue' | 'amber' | 'green' | 'red' }> = {
-  REQUIRES_PAYMENT: { label: 'À payer', tone: 'amber' },
-  PROCESSING: { label: 'En cours', tone: 'blue' },
-  SUCCEEDED: { label: 'Réussi', tone: 'green' },
-  FAILED: { label: 'Échec', tone: 'red' },
-  CANCELLED: { label: 'Annulé', tone: 'gray' },
-  PARTIALLY_REFUNDED: { label: 'Remboursé partiellement', tone: 'amber' },
-  REFUNDED: { label: 'Remboursé', tone: 'gray' },
   PENDING: { label: 'En attente', tone: 'amber' },
-  IN_TRANSIT: { label: 'Virement en cours', tone: 'blue' },
-  PAID: { label: 'Versé', tone: 'green' },
-  ACCRUED: { label: 'Acquise', tone: 'green' },
-  PARTIALLY_REVERSED: { label: 'Partiellement annulée', tone: 'amber' },
-  REVERSED: { label: 'Annulée', tone: 'gray' },
   VALID: { label: 'Validé', tone: 'green' },
   REJECTED: { label: 'Refusé', tone: 'red' },
   EXPIRED: { label: 'Expiré', tone: 'red' },
@@ -80,10 +66,8 @@ export const EVENT_LABELS: Record<string, string> = {
   'quote.rejected': 'Devis refusé',
   'customer.confirmed_completion': 'Fin d’intervention confirmée par le client',
   'incident.reported': 'Problème signalé par le dépanneur',
-  'payment.failed': 'Échec du paiement',
-  'payment.refunded': 'Remboursement effectué',
+  'price.announced': 'Prix annoncé par le dépanneur',
   'search.radius_expanded': 'Élargissement de la zone de recherche',
-  'payment.confirmed': 'Paiement confirmé',
 };
 export const eventLabel = (type: string, toStatus?: string) =>
   toStatus ? STATUS[toStatus]?.label ?? toStatus : EVENT_LABELS[type] ?? (type.startsWith('incident.') ? `Signalement : ${INCIDENTS[type.slice(9).toUpperCase()] ?? type.slice(9)}` : 'Mise à jour');

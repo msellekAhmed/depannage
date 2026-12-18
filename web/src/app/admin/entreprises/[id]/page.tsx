@@ -8,7 +8,7 @@ import { useApi } from '@/lib/hooks';
 import { PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
 
 interface C {
-  id: string; legalName: string; tradeName?: string; siret: string; vatNumber?: string; headOfficeAddress: string; legalRepresentative: string; billingEmail: string; ibanLast4?: string; verificationStatus: string;
+  id: string; legalName: string; tradeName?: string; siret: string; vatNumber?: string; headOfficeAddress: string; legalRepresentative: string; billingEmail: string; verificationStatus: string;
   members: Array<{ id: string; role: string; active: boolean; user: { firstName: string; lastName: string; phone: string } }>;
   providers: Array<{ id: string; userId: string; verificationStatus: string; availability: string }>;
   vehicles: Array<{ id: string; type: string; plate: string; documents: Array<{ id: string; type: string; status: string; expiresAt?: string; createdAt: string; fileId: string }> }>;
@@ -33,7 +33,7 @@ function Inner() {
       <Card className="grid gap-2 text-sm sm:grid-cols-2">
         <div>Nom commercial : {c.tradeName ?? '—'}</div><div>TVA : {c.vatNumber ?? '—'}</div>
         <div>Siège : {c.headOfficeAddress}</div><div>Représentant : {c.legalRepresentative}</div>
-        <div>Facturation : {c.billingEmail}</div><div>IBAN : {c.ibanLast4 ? `•••• ${c.ibanLast4}` : '—'}</div>
+        <div>Facturation : {c.billingEmail}</div>
       </Card>
       <DocReview docs={c.documents} title="Documents de l’entreprise" onDone={reload} />
       <Card>

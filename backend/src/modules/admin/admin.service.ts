@@ -12,7 +12,7 @@ import { missingDocuments } from '../providers/eligibility.service';
 import { EligibilityService } from '../providers/eligibility.service';
 import { RequestsService } from '../requests/requests.service';
 import {
-  AuditQuery, CommissionRuleDto, DashboardQuery, DocumentReviewDto, FinanceQuery, PricingRuleDto, ProvidersQuery, RequestsQuery, ServiceDto, VerificationDecisionDto, ZoneDto,
+  AuditQuery, DashboardQuery, DocumentReviewDto, PricingRuleDto, ProvidersQuery, RequestsQuery, ServiceDto, VerificationDecisionDto, ZoneDto,
 } from './admin.dto';
 
 const TRANSITIONS: Record<VerificationDecisionDto['action'], { from: VerificationStatus[]; to: VerificationStatus }> = {
@@ -28,6 +28,21 @@ const LABEL: Record<VerificationStatus, string> = {
   BROUILLON: 'brouillon', SOUMIS: 'soumis', EN_VERIFICATION: 'en cours de vérification', COMPLEMENT_REQUIRED: 'complément requis',
   APPROUVE: 'approuvé', REFUSE: 'refusé', SUSPENDU: 'suspendu', EXPIRE: 'expiré',
 };
+
+/** Statistiques des prix pratiqués (aucun flux financier ne transite par la plateforme). */
+function cashStats(rows: Array<{ finalPriceCents: number | null; request: { recommendedPriceCents: number | null } }>) {
+  const amounts = rows.map((r) => r.finalPriceCents ?? 0);
+  const total = amounts.reduce((a, b) => a + b, 0);
+  const withRef = rows.filter((r) => r.request.recommendedPriceCents);
+  const ratio = withRef.length ? withRef.reduce((a, r) => a + r.finalPriceCents! / r.request.recommendedPriceCents!, 0) / withRef.length : null;
+  return {
+    completedWithPriceCount: rows.length,
+    declaredCashCents: total,
+    averagePriceCents: rows.length ? Math.round(total / rows.length) : 0,
+    /** Écart moyen prix pratiqué / prix recommandé, en points de base (+1000 = +10 %) */
+    averageGapToRecommendedBps: ratio == null ? null : Math.round((ratio - 1) * 10_000),
+  };
+}
 
 @Injectable()
 export class AdminService {
@@ -53,9 +68,8 @@ export class AdminService {
       ...(q.status ? { status: q.status } : {}),
       ...(q.providerId ? { assignedProviderId: q.providerId } : {}),
     };
-    const payWhere: Prisma.PaymentWhereInput = { paidAt: { gte: from, lte: to }, request: reqWhere.city || reqWhere.postalCode || reqWhere.category || reqWhere.assignedProviderId ? { ...reqWhere, createdAt: undefined, status: undefined } : undefined };
     const active: RequestStatus[] = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
-    const [users, providers, companies, validated, online, requestsTotal, inProgress, completed, unassigned, cancelled, byStatus, payments, commissions, refunds, byCategory] = await Promise.all([
+    const [users, providers, companies, validated, online, requestsTotal, inProgress, completed, unassigned, cancelled, byStatus, finished, byCategory] = await Promise.all([
       this.prisma.user.count({ where: { roles: { has: 'CUSTOMER' }, deletedAt: null, isGuest: false } }),
       this.prisma.providerProfile.count(),
       this.prisma.company.count(),
@@ -63,22 +77,23 @@ export class AdminService {
       this.prisma.providerProfile.count({ where: { availability: { in: ['EN_LIGNE', 'OCCUPE'] } } }),
       this.prisma.serviceRequest.count({ where: reqWhere }),
       this.prisma.serviceRequest.count({ where: { ...reqWhere, createdAt: undefined, status: { in: active } } }),
-      this.prisma.serviceRequest.count({ where: { ...reqWhere, status: { in: ['COMPLETED', 'PAYMENT_PENDING', 'PAID'] } } }),
+      this.prisma.serviceRequest.count({ where: { ...reqWhere, status: 'COMPLETED' } }),
       this.prisma.serviceRequest.count({ where: { ...reqWhere, OR: [{ status: { in: ['SEARCHING', 'OFFERED'] } }, { cancellationReason: 'NO_PROVIDER_AVAILABLE' }] } }),
       this.prisma.serviceRequest.count({ where: { ...reqWhere, status: 'CANCELLED' } }),
       this.prisma.serviceRequest.groupBy({ by: ['status'], where: reqWhere, _count: true }),
-      this.prisma.payment.aggregate({ where: { ...payWhere, status: { in: ['SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED'] } }, _sum: { amountCents: true, gatewayFeeCents: true }, _count: true }),
-      this.prisma.commission.aggregate({ where: { createdAt: { gte: from, lte: to }, ...(q.providerId ? { providerId: q.providerId } : {}) }, _sum: { amountCents: true, reversedCents: true } }),
-      this.prisma.refund.aggregate({ where: { createdAt: { gte: from, lte: to }, status: 'SUCCEEDED' }, _sum: { amountCents: true }, _count: true }),
+      // Montants réglés en espèces aux professionnels (déclarés à la clôture) et écart au prix recommandé
+      this.prisma.intervention.findMany({
+        where: { completedAt: { gte: from, lte: to }, finalPriceCents: { not: null }, request: { ...reqWhere, createdAt: undefined, status: 'COMPLETED' } },
+        select: { finalPriceCents: true, request: { select: { recommendedPriceCents: true } } },
+        take: 10_000,
+      }),
       this.prisma.serviceRequest.groupBy({ by: ['category'], where: reqWhere, _count: true }),
     ]);
     return {
       period: { from, to },
       users, providers, companies, providersValidated: validated, providersOnline: online,
       requests: requestsTotal, missionsInProgress: inProgress, missionsCompleted: completed, unassigned, cancellations: cancelled,
-      paymentsCount: payments._count, paymentsCents: payments._sum.amountCents ?? 0, gatewayFeesCents: payments._sum.gatewayFeeCents ?? 0,
-      commissionsCents: (commissions._sum.amountCents ?? 0) - (commissions._sum.reversedCents ?? 0),
-      refundsCount: refunds._count, refundsCents: refunds._sum.amountCents ?? 0,
+      ...cashStats(finished),
       byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
       byCategory: Object.fromEntries(byCategory.map((s) => [s.category, s._count])),
     };
@@ -97,7 +112,7 @@ export class AdminService {
       }),
       this.prisma.providerProfile.count({ where }),
     ]);
-    return paged(items.map(({ ibanEncrypted, ...p }) => (void ibanEncrypted, p)), total, q);
+    return paged(items, total, q);
   }
 
   async provider(id: string) {
@@ -105,7 +120,7 @@ export class AdminService {
       where: { id },
       include: {
         user: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, createdAt: true } },
-        company: true, services: { include: { service: true } }, ownedVehicles: true, activeVehicle: true, tariffs: true, serviceAreas: true,
+        company: true, services: { include: { service: true } }, ownedVehicles: true, activeVehicle: true, serviceAreas: true,
         documents: { include: { file: { select: { id: true, mimeType: true } } }, orderBy: { createdAt: 'desc' } },
         reviews: { orderBy: { createdAt: 'desc' }, take: 20 },
       },
@@ -113,9 +128,7 @@ export class AdminService {
     if (!p) throw Errors.notFound('Professionnel');
     const companyDocs = p.companyId ? await this.prisma.providerDocument.findMany({ where: { companyId: p.companyId } }) : [];
     const vehicleDocs = p.activeVehicleId ? await this.prisma.providerDocument.findMany({ where: { providerVehicleId: p.activeVehicleId } }) : [];
-    const { ibanEncrypted, ...safe } = p;
-    void ibanEncrypted;
-    return { ...safe, companyDocuments: companyDocs, vehicleDocuments: vehicleDocs, blockers: await this.eligibility.blockers(p.id) };
+    return { ...p, companyDocuments: companyDocs, vehicleDocuments: vehicleDocs, blockers: await this.eligibility.blockers(p.id) };
   }
 
   async decideProvider(u: AuthUser, id: string, dto: VerificationDecisionDto) {
@@ -148,18 +161,16 @@ export class AdminService {
       this.prisma.company.findMany({ where, skip: q.skip, take: q.pageSize, orderBy: { updatedAt: 'desc' }, include: { _count: { select: { members: true, vehicles: true } } } }),
       this.prisma.company.count({ where }),
     ]);
-    return paged(items.map(({ ibanEncrypted, ...c }) => (void ibanEncrypted, c)), total, q);
+    return paged(items, total, q);
   }
 
   async company(id: string) {
     const c = await this.prisma.company.findUnique({
       where: { id },
-      include: { members: { include: { user: { select: { firstName: true, lastName: true, phone: true } } } }, providers: true, vehicles: { include: { documents: true } }, documents: { include: { file: { select: { id: true, mimeType: true } } } }, tariffs: true, serviceAreas: true },
+      include: { members: { include: { user: { select: { firstName: true, lastName: true, phone: true } } } }, providers: true, vehicles: { include: { documents: true } }, documents: { include: { file: { select: { id: true, mimeType: true } } } }, serviceAreas: true },
     });
     if (!c) throw Errors.notFound('Entreprise');
-    const { ibanEncrypted, ...safe } = c;
-    void ibanEncrypted;
-    return safe;
+    return c;
   }
 
   async decideCompany(u: AuthUser, id: string, dto: VerificationDecisionDto) {
@@ -224,7 +235,7 @@ export class AdminService {
         service: true, vehicle: true, customer: { select: { id: true, firstName: true, lastName: true, phone: true, email: true } },
         offers: { include: { provider: { select: { id: true, user: { select: { firstName: true, lastName: true } } } } }, orderBy: { createdAt: 'asc' } },
         intervention: true, events: { orderBy: { createdAt: 'asc' } }, quotes: { include: { items: true }, orderBy: { version: 'asc' } },
-        payments: { include: { refunds: true } }, messages: { orderBy: { createdAt: 'asc' } }, tickets: true, invoices: true, review: true, commission: true,
+        messages: { orderBy: { createdAt: 'asc' } }, tickets: true, review: true,
       },
     });
     if (!r) throw Errors.notFound('Demande');
@@ -290,81 +301,6 @@ export class AdminService {
     const z = await this.prisma.pricingZone.create({ data: dto });
     await this.audit.log(u, 'zone.create', 'pricing_zone', z.id, { after: dto });
     return z;
-  }
-
-  // ───────────── ADM-005 Commissions ─────────────
-  commissionRules() {
-    return this.prisma.commissionRule.findMany({ orderBy: [{ scope: 'asc' }, { effectiveFrom: 'desc' }] });
-  }
-
-  /**
-   * Nouvelle règle : la règle en vigueur de même portée est close à la date d'effet de la nouvelle.
-   * Les commissions déjà calculées ne sont jamais recalculées (taux figé à la transaction).
-   */
-  async createCommissionRule(u: AuthUser, dto: CommissionRuleDto) {
-    const effectiveFrom = new Date(dto.effectiveFrom);
-    if (effectiveFrom < new Date(Date.now() - 60_000)) throw Errors.invalid('NO_RETROACTIVE_RULE', 'La date d’effet ne peut pas être dans le passé');
-    if (dto.scope === 'PROVIDER' && !dto.providerId) throw Errors.invalid('TARGET_REQUIRED', 'providerId requis');
-    if (dto.scope === 'COMPANY' && !dto.companyId) throw Errors.invalid('TARGET_REQUIRED', 'companyId requis');
-    if (dto.scope === 'CATEGORY' && !dto.serviceId) throw Errors.invalid('TARGET_REQUIRED', 'serviceId requis');
-    const rule = await this.prisma.$transaction(async (tx) => {
-      await tx.commissionRule.updateMany({
-        where: { scope: dto.scope, providerId: dto.providerId ?? null, companyId: dto.companyId ?? null, serviceId: dto.serviceId ?? null, effectiveTo: null, effectiveFrom: { lt: effectiveFrom } },
-        data: { effectiveTo: effectiveFrom },
-      });
-      return tx.commissionRule.create({ data: { ...dto, conditions: dto.conditions as Prisma.InputJsonValue, effectiveFrom, createdById: u.id } });
-    });
-    await this.audit.log(u, 'commission_rule.create', 'commission_rule', rule.id, { after: dto });
-    return rule;
-  }
-
-  async endCommissionRule(u: AuthUser, id: string, effectiveTo: string) {
-    const r = await this.prisma.commissionRule.findUnique({ where: { id } });
-    if (!r) throw Errors.notFound('Règle');
-    const end = new Date(effectiveTo);
-    if (end < new Date()) throw Errors.invalid('NO_RETROACTIVE_RULE', 'Pas de modification rétroactive');
-    const updated = await this.prisma.commissionRule.update({ where: { id }, data: { effectiveTo: end } });
-    await this.audit.log(u, 'commission_rule.end', 'commission_rule', id, { before: r, after: { effectiveTo: end } });
-    return updated;
-  }
-
-  // ───────────── ADM-006 Finances ─────────────
-  async payments(q: FinanceQuery) {
-    const where: Prisma.PaymentWhereInput = q.status ? { status: q.status as never } : {};
-    const [items, total] = await Promise.all([
-      this.prisma.payment.findMany({ where, skip: q.skip, take: q.pageSize, orderBy: { createdAt: 'desc' }, include: { request: { select: { reference: true } }, refunds: true, commission: true } }),
-      this.prisma.payment.count({ where }),
-    ]);
-    return paged(items, total, q);
-  }
-  async refunds(q: FinanceQuery) {
-    const [items, total] = await Promise.all([this.prisma.refund.findMany({ skip: q.skip, take: q.pageSize, orderBy: { createdAt: 'desc' }, include: { payment: { select: { requestId: true, amountCents: true } } } }), this.prisma.refund.count()]);
-    return paged(items, total, q);
-  }
-  async payouts(q: FinanceQuery) {
-    const where: Prisma.PayoutWhereInput = q.status ? { status: q.status as never } : {};
-    const [items, total] = await Promise.all([this.prisma.payout.findMany({ where, skip: q.skip, take: q.pageSize, orderBy: { createdAt: 'desc' } }), this.prisma.payout.count({ where })]);
-    return paged(items, total, q);
-  }
-  async commissions(q: FinanceQuery) {
-    const [items, total] = await Promise.all([this.prisma.commission.findMany({ skip: q.skip, take: q.pageSize, orderBy: { createdAt: 'desc' }, include: { request: { select: { reference: true } } } }), this.prisma.commission.count()]);
-    return paged(items, total, q);
-  }
-  /** Rapprochement : encaissé = reversé + prélevé plateforme (± remboursements) (REG-040). */
-  async reconciliation(from?: string, to?: string) {
-    const range = { gte: from ? new Date(from) : new Date(Date.now() - 30 * 86_400_000), lte: to ? new Date(to) : new Date() };
-    const payments = await this.prisma.payment.findMany({ where: { paidAt: range, status: { in: ['SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED'] } }, include: { payouts: true, refunds: true } });
-    const rows = payments.map((p) => {
-      const payouts = p.payouts.reduce((s, x) => s + x.amountCents, 0);
-      const refunded = p.refunds.filter((r) => r.status === 'SUCCEEDED').reduce((s, x) => s + x.amountCents, 0);
-      const platform = p.amountCents - refunded - payouts;
-      return { paymentId: p.id, amountCents: p.amountCents, refundedCents: refunded, payoutsCents: payouts, platformNetCents: platform, gatewayFeeCents: p.gatewayFeeCents ?? 0, applicationFeeCents: p.applicationFeeCents };
-    });
-    const anomalies = rows.filter((r) => r.platformNetCents < 0);
-    return { period: range, count: rows.length, totals: rows.reduce((a, r) => ({ collected: a.collected + r.amountCents, refunded: a.refunded + r.refundedCents, payouts: a.payouts + r.payoutsCents, platformNet: a.platformNet + r.platformNetCents, gatewayFees: a.gatewayFees + r.gatewayFeeCents }), { collected: 0, refunded: 0, payouts: 0, platformNet: 0, gatewayFees: 0 }), anomalies };
-  }
-  webhookEvents() {
-    return this.prisma.paymentWebhookEvent.findMany({ where: { OR: [{ processedAt: null }, { error: { not: null } }] }, orderBy: { createdAt: 'desc' }, take: 100 });
   }
 
   // ───────────── ADM-008 Paramètres ─────────────

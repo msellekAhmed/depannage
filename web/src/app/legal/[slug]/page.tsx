@@ -5,19 +5,19 @@ const PAGES: Record<string, { title: string; body: string[] }> = {
     title: 'Conditions générales d’utilisation',
     body: [
       'La plateforme met en relation des automobilistes avec des professionnels indépendants du dépannage. Elle n’exécute pas elle-même les prestations de dépannage.',
-      'Le prix maximum TTC est affiché avant confirmation. Toute modification (pièce, panne différente) fait l’objet d’un nouveau devis soumis à l’accord préalable du client.',
-      'Annulation : gratuite tant que le professionnel n’est pas en route ; des frais forfaitaires peuvent s’appliquer ensuite, communiqués avant confirmation de l’annulation.',
-      'Le paiement est encaissé par un prestataire de paiement agréé pour le compte du professionnel ; la plateforme perçoit une commission. Les factures sont émises au nom du professionnel (mandat de facturation).',
+      'Une estimation indicative est affichée avant confirmation, calculée à partir des prix de référence de la plateforme. Le professionnel qui accepte la mission annonce librement son prix ferme TTC avant de se déplacer. Toute modification (pièce, panne différente) fait l’objet d’un nouveau devis soumis à l’accord préalable du client.',
+      'Annulation : gratuite à tout moment avant la fin de l’intervention.',
+      'Le règlement s’effectue directement entre le client et le professionnel, en espèces, à la fin de l’intervention. La plateforme ne perçoit aucun frais de service ni commission et n’encaisse aucune somme. Le professionnel remet une facture ou un reçu à la demande du client, selon ses obligations légales.',
       'Document à faire valider par un juriste avant mise en production.',
     ],
   },
   confidentialite: {
     title: 'Politique de confidentialité',
     body: [
-      'Données traitées : identité, téléphone, e-mail, véhicule, localisation de l’intervention, photos, échanges, paiements (via le prestataire, sans stockage des données de carte).',
+      'Données traitées : identité, téléphone, e-mail, véhicule, localisation de l’intervention, photos, échanges et montants déclarés à la clôture de l’intervention. Aucune donnée bancaire n’est collectée.',
       'La position du dépanneur n’est partagée avec le client que pendant la mission ; les historiques de position sont purgés après la durée de conservation paramétrée (30 jours par défaut).',
-      'Les justificatifs professionnels sont accessibles uniquement à l’équipe de vérification. Les coordonnées bancaires sont chiffrées.',
-      'Vous disposez de droits d’accès, de rectification, d’effacement et de portabilité. La suppression du compte anonymise vos données, sous réserve des obligations légales de conservation (facturation).',
+      'Les justificatifs professionnels sont accessibles uniquement à l’équipe de vérification.',
+      'Vous disposez de droits d’accès, de rectification, d’effacement et de portabilité. La suppression du compte anonymise vos données, l’historique des interventions étant conservé de façon anonyme.',
       'Document à faire valider par le DPO / un juriste avant mise en production.',
     ],
   },
@@ -25,9 +25,9 @@ const PAGES: Record<string, { title: string; body: string[] }> = {
   fonctionnement: {
     title: 'Fonctionnement de la plateforme',
     body: [
-      'Classement des professionnels : la demande est proposée successivement aux professionnels disponibles, vérifiés et compatibles, selon un score combinant le temps d’arrivée estimé, la note, la fiabilité (taux d’acceptation et d’annulation) et le prix.',
+      'Classement des professionnels : la demande est proposée successivement aux professionnels disponibles, vérifiés et compatibles, selon un score combinant le temps d’arrivée estimé, la note et la fiabilité (taux d’acceptation et d’annulation).',
       'Aucun professionnel ne peut acheter un meilleur positionnement.',
-      'Avis : un avis ne peut être déposé qu’une seule fois, par le client, après une intervention payée.',
+      'Avis : un avis ne peut être déposé qu’une seule fois, par le client, après une intervention terminée.',
     ],
   },
 };

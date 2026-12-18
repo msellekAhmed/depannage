@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { date, eur } from '@/lib/format';
+import { date } from '@/lib/format';
 import { DOC_TYPES, EQUIPMENT, PROVIDER_VEHICLES, VEHICLE_TYPES } from '@/lib/labels';
 import { AddressSearch } from './AddressSearch';
 import { Alert, Badge, Button, Card, Field, Input, MoneyBadge, Modal, Select, Table } from './ui';
@@ -9,11 +9,8 @@ import { Alert, Badge, Button, Card, Field, Input, MoneyBadge, Modal, Select, Ta
 export interface Doc { id: string; type: string; status: string; expiresAt?: string; rejectionReason?: string; createdAt: string; providerVehicleId?: string }
 export interface Svc { id: string; code: string; name: string; requiredDocuments: string[]; requiredEquipment: string[]; requiresDestination: boolean }
 export interface PVehicle { id: string; type: string; plate: string; brand?: string; model?: string; maxTowWeightKg?: number; supportedVehicleTypes: string[]; equipment: string[]; active: boolean }
-export interface Tariff { serviceId: string; basePriceCents: number; travelFeeCents: number; perKmCents: number; includedKm: number; minimumCents: number; nightSurchargeBps: number; weekendSurchargeBps: number; priceType: string }
 export interface Area { id: string; name: string; centerLat: number; centerLng: number; radiusKm: number; allowsHighway: boolean }
 
-const toCents = (v: string) => Math.round(Number(v.replace(',', '.') || 0) * 100);
-const fromCents = (c?: number) => (c == null ? '' : (c / 100).toFixed(2));
 
 /** Téléversement d'un justificatif (PDF/JPEG/PNG, contrôle du type réel côté serveur). */
 export function DocUpload({ types, forCompany, vehicles, onDone }: { types: string[]; forCompany?: boolean; vehicles?: PVehicle[]; onDone: () => void }) {
@@ -129,70 +126,6 @@ export function VehicleEditor({ vehicles, basePath, onDone }: { vehicles: PVehic
         )}
       </Modal>
     </div>
-  );
-}
-
-export function TariffEditor({ services, tariffs, basePath, onDone }: { services: Svc[]; tariffs: Tariff[]; basePath: string; onDone: () => void }) {
-  const [edit, setEdit] = useState<{ svc: Svc; f: Record<string, string> } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const open = (svc: Svc) => {
-    const t = tariffs.find((x) => x.serviceId === svc.id);
-    setEdit({
-      svc,
-      f: {
-        base: fromCents(t?.basePriceCents), travel: fromCents(t?.travelFeeCents), perKm: fromCents(t?.perKmCents), includedKm: String(t?.includedKm ?? 0),
-        minimum: fromCents(t?.minimumCents), night: String((t?.nightSurchargeBps ?? 0) / 100), weekend: String((t?.weekendSurchargeBps ?? 0) / 100), priceType: t?.priceType ?? 'FIXED',
-      },
-    });
-  };
-  const save = async () => {
-    if (!edit) return;
-    setError(null);
-    const f = edit.f;
-    try {
-      await api(`${basePath}/${edit.svc.id}`, {
-        method: 'PUT',
-        body: {
-          basePriceCents: toCents(f.base), travelFeeCents: toCents(f.travel), perKmCents: toCents(f.perKm), includedKm: Number(f.includedKm) || 0, minimumCents: toCents(f.minimum),
-          nightSurchargeBps: Math.round(Number(f.night || 0) * 100), weekendSurchargeBps: Math.round(Number(f.weekend || 0) * 100), priceType: f.priceType,
-        },
-      });
-      setEdit(null);
-      onDone();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  return (
-    <>
-      <Table
-        head={['Prestation', 'Prix de base HT', 'Déplacement HT', 'Km sup.', 'Majorations', '']}
-        rows={services.map((s) => {
-          const t = tariffs.find((x) => x.serviceId === s.id);
-          return [
-            s.name, t ? eur(t.basePriceCents) : <Badge key="b" tone="amber">À définir</Badge>, t ? eur(t.travelFeeCents) : '—', t ? `${eur(t.perKmCents)}/km au-delà de ${t.includedKm} km` : '—',
-            t ? `nuit +${t.nightSurchargeBps / 100}% · WE +${t.weekendSurchargeBps / 100}%` : '—',
-            <Button key="e" size="sm" variant="secondary" onClick={() => open(s)}>{t ? 'Modifier' : 'Définir'}</Button>,
-          ];
-        })}
-        empty="Sélectionnez d’abord des prestations"
-      />
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={`Tarif — ${edit?.svc.name ?? ''}`}>
-        {edit && (
-          <div className="space-y-3">
-            <Alert tone="blue">Montants hors taxes. Ils doivent respecter les fourchettes fixées par la plateforme et, le cas échéant, les tarifs réglementés.</Alert>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {([['base', 'Prix de base (€ HT)'], ['travel', 'Frais de déplacement (€ HT)'], ['perKm', 'Prix par km (€ HT)'], ['includedKm', 'Km inclus'], ['minimum', 'Minimum facturé (€ HT)'], ['night', 'Majoration nuit (%)'], ['weekend', 'Majoration week-end (%)']] as const).map(([k, l]) => (
-                <Field key={k} label={l}><Input inputMode="decimal" value={edit.f[k]} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, [k]: e.target.value } })} /></Field>
-              ))}
-              <Field label="Type de prix"><Select value={edit.f.priceType} options={{ FIXED: 'Prix ferme', ESTIMATE: 'Estimatif' }} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, priceType: e.target.value } })} /></Field>
-            </div>
-            <Alert>{error}</Alert>
-            <Button className="w-full" onClick={save}>Enregistrer</Button>
-          </div>
-        )}
-      </Modal>
-    </>
   );
 }
 

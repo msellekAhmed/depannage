@@ -24,10 +24,6 @@ export class AppConfig {
   readonly dataEncryptionKey = process.env.DATA_ENCRYPTION_KEY ?? '';
   readonly otpDevEcho = !this.isProd && process.env.OTP_DEV_ECHO !== 'false';
 
-  readonly stripeSecretKey = process.env.STRIPE_SECRET_KEY ?? '';
-  readonly stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET ?? '';
-  readonly fakeWebhookSecret = process.env.FAKE_PAYMENT_WEBHOOK_SECRET ?? 'dev-webhook-secret';
-
   readonly routingProvider = (process.env.ROUTING_PROVIDER ?? 'estimate') as 'estimate' | 'google' | 'mapbox';
   readonly googleMapsKey = process.env.GOOGLE_MAPS_API_KEY ?? '';
   readonly mapboxToken = process.env.MAPBOX_ACCESS_TOKEN ?? '';
@@ -36,16 +32,9 @@ export class AppConfig {
   readonly storageDir = process.env.STORAGE_DIR ?? './storage';
   readonly maxUploadBytes = Number(process.env.MAX_UPLOAD_MB ?? 8) * 1024 * 1024;
 
-  readonly platform = {
-    legalName: process.env.PLATFORM_LEGAL_NAME ?? 'Depannage Marketplace SAS',
-    siret: process.env.PLATFORM_SIRET ?? '00000000000000',
-    vatNumber: process.env.PLATFORM_VAT_NUMBER ?? 'FR00000000000',
-    address: process.env.PLATFORM_ADDRESS ?? '1 rue Exemple, 75001 Paris',
-  };
 
   constructor() {
     if (this.isProd) {
-      if (!this.stripeSecretKey || !this.stripeWebhookSecret) throw new Error('Stripe obligatoire en production');
       if (!this.dataEncryptionKey) throw new Error('DATA_ENCRYPTION_KEY obligatoire en production');
     }
   }

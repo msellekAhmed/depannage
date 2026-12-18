@@ -31,7 +31,7 @@ export async function seedCatalog(prisma: PrismaClient) {
     const existing = await prisma.pricingRule.findFirst({ where: { serviceId: svc.id, zoneId: null } });
     const rule = {
       serviceId: svc.id, refBasePriceCents: s.ref[0], refTravelFeeCents: s.ref[1], refPerKmCents: s.ref[2], refIncludedKm: s.ref[3],
-      maxTotalCents: 60_000, maxNightSurchargeBps: 5000, maxWeekendSurchargeBps: 2500, serviceFeeCents: 290,
+      maxTotalCents: 60_000, maxNightSurchargeBps: 5000, maxWeekendSurchargeBps: 2500,
       // Exemple : tarif réglementé des dépannages sur autoroute (montant à mettre à jour selon l'arrêté en vigueur)
       regulatedPriceCents: 'regulatedPriceCents' in s ? s.regulatedPriceCents : null,
       regulatedLocationTypes: ('regulatedPriceCents' in s ? ['HIGHWAY'] : []) as never,
@@ -39,9 +39,6 @@ export async function seedCatalog(prisma: PrismaClient) {
     };
     if (existing) await prisma.pricingRule.update({ where: { id: existing.id }, data: rule });
     else await prisma.pricingRule.create({ data: rule });
-  }
-  if (!(await prisma.commissionRule.findFirst({ where: { scope: 'DEFAULT' } }))) {
-    await prisma.commissionRule.create({ data: { scope: 'DEFAULT', rateBps: 1500, fixedCents: 0, effectiveFrom: new Date('2026-01-01T00:00:00Z') } });
   }
 }
 
@@ -83,14 +80,13 @@ export async function seedDemo(prisma: PrismaClient, storageDir: string) {
   const proUser = await prisma.user.upsert({ where: { phone: '+33600000004' }, update: {}, create: { ...base, phone: '+33600000004', email: 'pro@demo.local', firstName: 'Paul', lastName: 'Dépanneur', roles: ['PROVIDER'] } });
   let pro = await prisma.providerProfile.findUnique({ where: { userId: proUser.id } });
   if (!pro) {
-    pro = await prisma.providerProfile.create({ data: { userId: proUser.id, kind: 'INDEPENDENT', siret: '12345678900011', legalStatus: 'EI', address: '10 rue de Paris, 75010 Paris', verificationStatus: 'APPROUVE', approvedAt: now, ibanLast4: '0189' } });
+    pro = await prisma.providerProfile.create({ data: { userId: proUser.id, kind: 'INDEPENDENT', siret: '12345678900011', legalStatus: 'EI', address: '10 rue de Paris, 75010 Paris', verificationStatus: 'APPROUVE', approvedAt: now } });
     const v = await prisma.providerVehicle.create({ data: { ownerProviderId: pro.id, type: 'SERVICE_VAN', plate: 'PR001AA', brand: 'Renault', model: 'Master', supportedVehicleTypes: [], equipment: ['JUMP_STARTER', 'JACK', 'TIRE_KIT', 'FUEL_CAN', 'LOCKOUT_KIT', 'DIAGNOSTIC_TOOL', 'BATTERY_STOCK'] } });
     await prisma.providerProfile.update({ where: { id: pro.id }, data: { activeVehicleId: v.id, availability: 'EN_LIGNE', currentLat: 48.8727, currentLng: 2.3567, lastLocationAt: now } });
     await addValidDocs(prisma, proUser.id, { providerId: pro.id }, ['ID_CARD', 'DRIVING_LICENSE', 'KBIS', 'INSURANCE_RC_PRO'], storageDir);
     await addValidDocs(prisma, proUser.id, { providerVehicleId: v.id }, ['VEHICLE_REGISTRATION', 'INSURANCE_VEHICLE'], storageDir);
     for (const code of ['BATTERY_START', 'BATTERY_REPLACE', 'TIRE_CHANGE', 'TIRE_ASSISTANCE', 'FUEL_DELIVERY', 'LOCKOUT', 'DIAGNOSTIC']) {
       await prisma.providerService.create({ data: { providerId: pro.id, serviceId: sid(code) } });
-      await prisma.providerTariff.create({ data: { providerId: pro.id, serviceId: sid(code), basePriceCents: 5500, travelFeeCents: 1500, perKmCents: 0, includedKm: 0, minimumCents: 0, nightSurchargeBps: 3000, weekendSurchargeBps: 2000, priceType: 'FIXED' } });
     }
     await prisma.serviceArea.create({ data: { providerId: pro.id, name: 'Paris et petite couronne', centerLat: 48.8566, centerLng: 2.3522, radiusKm: 25 } });
   }
@@ -102,7 +98,7 @@ export async function seedDemo(prisma: PrismaClient, storageDir: string) {
     const company = await prisma.company.create({
       data: {
         legalName: 'Dépannage Express SARL', tradeName: 'Dépannage Express', siret: '98765432100019', headOfficeAddress: '5 avenue du Garage, 93200 Saint-Denis',
-        legalRepresentative: 'Eric Entreprise', billingEmail: 'compta@demo.local', billingAddress: '5 avenue du Garage, 93200 Saint-Denis', verificationStatus: 'APPROUVE', approvedAt: now, ibanLast4: '4421',
+        legalRepresentative: 'Eric Entreprise', billingEmail: 'compta@demo.local', billingAddress: '5 avenue du Garage, 93200 Saint-Denis', verificationStatus: 'APPROUVE', approvedAt: now,
         members: { create: [{ userId: owner.id, role: 'OWNER' }, { userId: tech.id, role: 'TECHNICIAN' }] },
       },
     });
@@ -114,8 +110,6 @@ export async function seedDemo(prisma: PrismaClient, storageDir: string) {
     for (const code of ['TOWING', 'BATTERY_START']) {
       await prisma.providerService.create({ data: { providerId: techProfile.id, serviceId: sid(code) } });
     }
-    await prisma.providerTariff.create({ data: { companyId: company.id, serviceId: sid('TOWING'), basePriceCents: 8500, travelFeeCents: 2500, perKmCents: 220, includedKm: 15, minimumCents: 0, nightSurchargeBps: 4000, weekendSurchargeBps: 2500, priceType: 'FIXED' } });
-    await prisma.providerTariff.create({ data: { companyId: company.id, serviceId: sid('BATTERY_START'), basePriceCents: 6000, travelFeeCents: 2000, perKmCents: 0, includedKm: 0, minimumCents: 0, nightSurchargeBps: 3000, weekendSurchargeBps: 2000, priceType: 'FIXED' } });
     await prisma.serviceArea.create({ data: { companyId: company.id, name: 'Île-de-France nord', centerLat: 48.93, centerLng: 2.36, radiusKm: 40, allowsHighway: true } });
   }
 }

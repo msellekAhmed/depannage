@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { BreakdownCategory, CommissionScope, DocumentStatus, DocumentType, EquipmentType, LocationType, Motorisation, PriceType, RequestStatus, VehicleType, VerificationStatus } from '@prisma/client';
+import { BreakdownCategory, DocumentStatus, DocumentType, EquipmentType, LocationType, Motorisation, PriceType, RequestStatus, VehicleType, VerificationStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { PageQuery } from '../../common/http/pagination';
@@ -64,7 +64,6 @@ export class PricingRuleDto {
   @IsInt() @Min(0) maxWeekendSurchargeBps: number;
   @IsOptional() @IsInt() @Min(0) regulatedPriceCents?: number;
   @IsArray() @IsEnum(LocationType, { each: true }) regulatedLocationTypes: LocationType[];
-  @IsInt() @Min(0) serviceFeeCents: number;
   @IsInt() @Min(0) @Max(23) nightStartHour: number;
   @IsInt() @Min(0) @Max(23) nightEndHour: number;
   @IsOptional() @IsDateString() effectiveFrom?: string;
@@ -77,28 +76,12 @@ export class ZoneDto {
   @IsBoolean() active: boolean;
 }
 
-export class CommissionRuleDto {
-  @IsEnum(CommissionScope) scope: CommissionScope;
-  @IsOptional() @IsUUID() providerId?: string;
-  @IsOptional() @IsUUID() companyId?: string;
-  @IsOptional() @IsUUID() serviceId?: string;
-  @IsInt() @Min(0) @Max(5000) rateBps: number;
-  @IsInt() @Min(0) fixedCents: number;
-  @IsDateString() effectiveFrom: string;
-  @IsOptional() @IsObject() conditions?: Record<string, unknown>;
-}
-
-export class RefundDto {
-  @IsInt() @Min(1) amountCents: number;
-  @IsString() @Length(3, 500) reason: string;
-}
-
 export class AdminCancelDto {
   @IsString() @Length(3, 500) reason: string;
 }
 
 export class AdminStatusDto {
-  @IsIn(['FAILED', 'DISPUTED', 'PAID', 'CANCELLED', 'PAYMENT_PENDING']) status: RequestStatus;
+  @IsIn(['FAILED', 'DISPUTED', 'COMPLETED', 'CANCELLED']) status: RequestStatus;
   @IsString() @Length(3, 500) reason: string;
 }
 
@@ -110,10 +93,6 @@ export class AuditQuery extends PageQuery {
   @IsOptional() @IsString() @MaxLength(60) entityType?: string;
   @IsOptional() @IsString() @MaxLength(60) entityId?: string;
   @IsOptional() @IsUUID() actorId?: string;
-}
-
-export class FinanceQuery extends PageQuery {
-  @IsOptional() @IsString() @MaxLength(30) status?: string;
 }
 
 export class StaffDto {

@@ -6,8 +6,7 @@ import { AppModule } from './app.module';
 import { buildOpenApi, configureApp } from './bootstrap';
 
 async function bootstrap() {
-  // rawBody : nécessaire à la vérification de signature des webhooks de paiement
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create(AppModule);
   const cfg = configureApp(app);
   if (!cfg.isProd) SwaggerModule.setup('docs', app, buildOpenApi(app));
   app.enableShutdownHooks();

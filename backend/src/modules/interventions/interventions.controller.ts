@@ -38,7 +38,7 @@ export class InterventionsController {
   start(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StartDto) {
     return this.svc.start(u, id, dto);
   }
-  @Roles('PROVIDER', 'ADMIN') @Post(':id/complete') @HttpCode(200) @ApiOperation({ summary: 'Clôturer et déclencher le paiement' })
+  @Roles('PROVIDER', 'ADMIN') @Post(':id/complete') @HttpCode(200) @ApiOperation({ summary: 'Clôturer : le client règle le prix convenu en espèces au dépanneur' })
   complete(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CompleteDto) {
     return this.svc.complete(u, id, dto);
   }

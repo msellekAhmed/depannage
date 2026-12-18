@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/api.dart';
-import 'core/config.dart';
+import 'core/theme.dart';
 import 'core/realtime.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
@@ -14,10 +13,6 @@ import 'screens/pro/pro_home.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
-  if (AppConfig.stripeKey.isNotEmpty) {
-    Stripe.publishableKey = AppConfig.stripeKey;
-    Stripe.merchantIdentifier = 'merchant.fr.depannageexpress';
-  }
   await Api.I.init();
   runApp(const DepannageApp());
 }
@@ -26,19 +21,13 @@ class DepannageApp extends StatelessWidget {
   const DepannageApp({super.key});
   @override
   Widget build(BuildContext context) {
-    const brand = Color(0xFF1F45D1);
     return MaterialApp(
       title: 'Dépannage Express',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand, secondary: const Color(0xFFF59E0B)),
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12)))),
-        cardTheme: CardTheme(elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.grey.shade300))),
-      ),
+      theme: Brand.theme(),
       home: ListenableBuilder(listenable: Api.I, builder: (context, _) => const RootScreen()),
     );
   }
@@ -70,33 +59,58 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF13277A), Color(0xFF2F5BEA)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
-          padding: const EdgeInsets.all(24),
-          child: SafeArea(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Spacer(),
-              const Text('🛻', style: TextStyle(fontSize: 64)),
-              const SizedBox(height: 12),
-              const Text('En panne ?\nUn dépanneur vérifié arrive en quelques minutes.', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              const Text('Prix TTC affiché avant confirmation · suivi en temps réel · paiement sécurisé.', style: TextStyle(color: Colors.white70)),
-              const Spacer(),
-              const Text('⚠️ Danger immédiat : appelez le 112.', style: TextStyle(color: Colors.white)),
-              const SizedBox(height: 16),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: const Color(0xFF13277A), minimumSize: const Size.fromHeight(56)),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(guest: true))),
-                child: const Text('Demander un dépannage', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), minimumSize: const Size.fromHeight(52)),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                child: const Text('J’ai déjà un compte (client ou dépanneur)'),
-              ),
-            ]),
+        backgroundColor: Brand.petrolDeep,
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SafeArea(bottom: false, child: SizedBox.shrink()),
+          const HazardStripe(),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Transform.rotate(
+                    angle: 0.785,
+                    child: Container(width: 34, height: 34, decoration: BoxDecoration(color: Brand.coral, borderRadius: BorderRadius.circular(9)), child: Transform.rotate(angle: -0.785, child: const Icon(Icons.u_turn_left, color: Colors.white, size: 20))),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text.rich(TextSpan(children: [
+                    TextSpan(text: 'dépannage'), TextSpan(text: '.', style: TextStyle(color: Brand.coral)), TextSpan(text: 'express'),
+                  ]), style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                ]),
+                const Spacer(),
+                Container(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(border: Border.all(color: Brand.coral.withValues(alpha: .5)), borderRadius: BorderRadius.circular(20)),
+                    child: const Text('LANCEMENT · 0 € DE FRAIS', style: TextStyle(color: Color(0xFFFF9B7D), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text.rich(TextSpan(children: [
+                  TextSpan(text: 'Coincé sur la route ?\n'),
+                  TextSpan(text: 'Un pro du coin', style: TextStyle(color: Brand.coral)),
+                  TextSpan(text: ' arrive.'),
+                ]), style: TextStyle(color: Colors.white, fontSize: 34, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
+                const SizedBox(height: 14),
+                const Text('Estimation avant de commander · prix annoncé par le dépanneur · réglé en espèces sur place, sans frais de service.', style: TextStyle(color: Color(0xFFA9D1CD), fontSize: 15)),
+                const Spacer(),
+                const Text('⚠️ Danger immédiat : appelez le 112.', style: TextStyle(color: Colors.white70)),
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Brand.coral, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(58)),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(guest: true))),
+                  child: const Text('Demander un dépannage', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38, width: 2), minimumSize: const Size.fromHeight(52)),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                  child: const Text('J’ai déjà un compte (client ou dépanneur)'),
+                ),
+              ]),
+            ),
           ),
-        ),
+        ]),
       );
 }

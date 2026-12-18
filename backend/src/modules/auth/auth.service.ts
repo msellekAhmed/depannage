@@ -197,14 +197,14 @@ export class AuthService {
     return { mfaEnabled: true };
   }
 
-  /** Suppression de compte (RGPD) : pseudonymisation, conservation des pièces comptables. */
+  /** Suppression de compte (RGPD) : pseudonymisation, conservation de l'historique des interventions. */
   async deleteAccount(u: AuthUser) {
     const active = await this.prisma.serviceRequest.count({
-      where: { customerId: u.id, status: { notIn: ['PAID', 'CANCELLED', 'FAILED', 'DRAFT'] } },
+      where: { customerId: u.id, status: { notIn: ['COMPLETED', 'CANCELLED', 'FAILED', 'DRAFT'] } },
     });
     if (active) throw Errors.conflict('ACTIVE_REQUEST', 'Impossible de supprimer le compte pendant une intervention en cours');
     if (u.providerId) {
-      const missions = await this.prisma.serviceRequest.count({ where: { assignedProviderId: u.providerId, status: { notIn: ['PAID', 'CANCELLED', 'FAILED'] } } });
+      const missions = await this.prisma.serviceRequest.count({ where: { assignedProviderId: u.providerId, status: { notIn: ['COMPLETED', 'CANCELLED', 'FAILED'] } } });
       if (missions) throw Errors.conflict('ACTIVE_MISSION', 'Impossible de supprimer le compte pendant une mission en cours');
     }
     const anon = `deleted-${randomBytes(6).toString('hex')}`;
@@ -217,7 +217,7 @@ export class AuthService {
       this.prisma.pushToken.deleteMany({ where: { userId: u.id } }),
       this.prisma.vehicle.updateMany({ where: { ownerId: u.id }, data: { deletedAt: new Date(), plate: null } }),
       this.prisma.customerProfile.updateMany({ where: { userId: u.id }, data: { homeAddress: null, homeLat: null, homeLng: null } }),
-      ...(u.providerId ? [this.prisma.providerProfile.update({ where: { id: u.providerId }, data: { availability: 'HORS_LIGNE', ibanEncrypted: null, currentLat: null, currentLng: null } })] : []),
+      ...(u.providerId ? [this.prisma.providerProfile.update({ where: { id: u.providerId }, data: { availability: 'HORS_LIGNE', currentLat: null, currentLng: null } })] : []),
     ]);
     await this.audit.log(u, 'account.deleted', 'user', u.id, { after: { anon } });
     return { deleted: true };

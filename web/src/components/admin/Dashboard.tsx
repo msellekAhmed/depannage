@@ -8,7 +8,7 @@ import { Card, Field, Input, Select, Spinner, Stat } from '../ui';
 
 interface Dash {
   users: number; providers: number; companies: number; providersValidated: number; providersOnline: number; requests: number; missionsInProgress: number; missionsCompleted: number;
-  unassigned: number; cancellations: number; paymentsCount: number; paymentsCents: number; gatewayFeesCents: number; commissionsCents: number; refundsCount: number; refundsCents: number;
+  unassigned: number; cancellations: number; completedWithPriceCount: number; declaredCashCents: number; averagePriceCents: number; averageGapToRecommendedBps: number | null;
   byStatus: Record<string, number>; byCategory: Record<string, number>;
 }
 
@@ -35,8 +35,8 @@ export function Dashboard() {
             <Stat label="Demandes" value={d.data.requests} hint={`${d.data.unassigned} sans dépanneur`} />
             <Stat label="Missions en cours" value={d.data.missionsInProgress} />
             <Stat label="Missions terminées" value={d.data.missionsCompleted} hint={`${d.data.cancellations} annulations`} />
-            <Stat label="Paiements" value={eur(d.data.paymentsCents)} hint={`${d.data.paymentsCount} · frais PSP ${eur(d.data.gatewayFeesCents)}`} />
-            <Stat label="Commissions nettes" value={eur(d.data.commissionsCents)} hint={`Remboursements ${eur(d.data.refundsCents)} (${d.data.refundsCount})`} />
+            <Stat label="Encaissé par les pros (espèces)" value={eur(d.data.declaredCashCents)} hint={`${d.data.completedWithPriceCount} missions · prix moyen ${eur(d.data.averagePriceCents)}`} />
+            <Stat label="Écart au prix recommandé" value={d.data.averageGapToRecommendedBps == null ? '—' : `${d.data.averageGapToRecommendedBps > 0 ? '+' : ''}${(d.data.averageGapToRecommendedBps / 100).toFixed(1).replace('.', ',')} %`} hint="Moyenne prix pratiqué / recommandé · 0 € de frais plateforme" />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <Card>

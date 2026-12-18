@@ -5,13 +5,13 @@ import { Suspense, useEffect, useState } from 'react';
 import { Guard } from '@/components/Guard';
 import { SupportPanel } from '@/components/Support';
 import { Alert, Button, Card, Empty, Field, Input, LinkButton, Modal, PageHeader, Select, StatusBadge, Table, Tabs } from '@/components/ui';
-import { api, download } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { date, dateTime, eur } from '@/lib/format';
+import { dateTime, eur } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { CATEGORY_ICONS, GEARBOX, MOTORISATIONS, VEHICLE_TYPES } from '@/lib/labels';
 
-interface Req { id: string; reference: string; status: string; category: string; createdAt: string; address: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number }> }
+interface Req { id: string; reference: string; status: string; category: string; createdAt: string; address: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number }>; intervention?: { finalPriceCents: number | null } | null }
 interface Vehicle { id: string; type: string; brand: string; model: string; plate?: string; motorisation: string; gearbox?: string; year?: number }
 
 export default function AccountPage() {
@@ -31,11 +31,10 @@ function Account() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <PageHeader title={`Bonjour ${user?.firstName ?? ''}`} subtitle={user?.isGuest ? 'Compte invité — créez un mot de passe pour retrouver votre historique.' : undefined} actions={<LinkButton href="/depannage" variant="accent">Nouveau dépannage</LinkButton>} />
-      <Tabs tabs={[['demandes', 'Mes demandes'], ['vehicules', 'Mes véhicules'], ['factures', 'Factures'], ['support', 'Assistance'], ['profil', 'Profil']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['demandes', 'Mes demandes'], ['vehicules', 'Mes véhicules'], ['support', 'Assistance'], ['profil', 'Profil']]} value={tab} onChange={setTab} />
       <div className="mt-6">
         {tab === 'demandes' && <Requests />}
         {tab === 'vehicules' && <Vehicles />}
-        {tab === 'factures' && <Invoices />}
         {tab === 'support' && <SupportPanel requestId={params.get('request') ?? undefined} />}
         {tab === 'profil' && <Profile />}
       </div>
@@ -61,7 +60,7 @@ function Requests() {
             </div>
             <div className="text-right">
               <StatusBadge status={r.status} />
-              {r.quotes.at(-1) && <div className="mt-1 text-sm font-semibold">{eur(r.quotes.at(-1)!.totalTtcCents)}</div>}
+              {(r.intervention?.finalPriceCents ?? r.quotes.at(-1)?.totalTtcCents) != null && <div className="mt-1 text-sm font-semibold">{eur(r.intervention?.finalPriceCents ?? r.quotes.at(-1)!.totalTtcCents)} <span className="text-xs font-normal text-slate-500">espèces</span></div>}
             </div>
           </Card>
         </Link>
@@ -126,20 +125,6 @@ function Vehicles() {
   );
 }
 
-function Invoices() {
-  const { data } = useApi<Array<{ id: string; number: string; kind: string; issuerName: string; totalTtcCents: number; issuedAt: string }>>('/invoices');
-  return (
-    <Table
-      head={['Numéro', 'Date', 'Émetteur', 'Montant TTC', '']}
-      rows={(data ?? []).map((i) => [
-        `${i.kind === 'CREDIT_NOTE' ? 'Avoir ' : ''}${i.number}`, date(i.issuedAt), i.issuerName, eur(i.totalTtcCents),
-        <Button key="d" size="sm" variant="secondary" onClick={() => download(`/invoices/${i.id}/pdf`, `${i.number}.pdf`)}>PDF</Button>,
-      ])}
-      empty="Aucune facture"
-    />
-  );
-}
-
 function Profile() {
   const me = useApi<{ firstName: string; lastName: string; email?: string; phone: string; isGuest: boolean }>('/customers/me');
   const [f, setF] = useState({ firstName: '', lastName: '', email: '' });
@@ -160,7 +145,7 @@ function Profile() {
     }
   };
   const del = async () => {
-    if (!confirm('Supprimer définitivement votre compte ? Vos données personnelles seront anonymisées ; les factures sont conservées conformément à la loi.')) return;
+    if (!confirm('Supprimer définitivement votre compte ? Vos données personnelles seront anonymisées ; l’historique des interventions est conservé de façon anonyme.')) return;
     try {
       await api('/auth/account', { method: 'DELETE' });
       await logout();
@@ -184,7 +169,7 @@ function Profile() {
       </Card>
       <Card className="space-y-3">
         <h3 className="font-semibold">Données personnelles</h3>
-        <p className="text-sm text-slate-600">Vous pouvez demander l’accès, la rectification ou la suppression de vos données. La suppression anonymise votre compte ; les données de facturation sont conservées pendant la durée légale.</p>
+        <p className="text-sm text-slate-600">Vous pouvez demander l’accès, la rectification ou la suppression de vos données. La suppression anonymise votre compte ; l’historique des interventions est conservé de façon anonyme.</p>
         <Button variant="danger" onClick={del}>Supprimer mon compte</Button>
       </Card>
     </div>

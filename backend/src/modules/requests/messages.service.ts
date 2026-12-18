@@ -7,7 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { RequestsService } from './requests.service';
 
-const CHAT_STATUSES = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'PAYMENT_PENDING'];
+const CHAT_STATUSES = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'COMPLETED'];
 
 /** Communication client ↔ dépanneur associée à la demande (CLI-006). */
 @Injectable()

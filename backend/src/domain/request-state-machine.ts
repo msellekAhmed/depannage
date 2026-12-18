@@ -4,7 +4,8 @@ import { RequestStatus as S } from '@prisma/client';
  * Machine à états du cycle de vie d'une intervention (§19–20).
  * - Transitions « nominales » : tableau du cahier des charges.
  * - Transitions « contrôlées » : annulation, échec, litige — réservées à certains acteurs.
- * Toute autre transition est refusée (ex. SEARCHING → PAID interdit).
+ * Toute autre transition est refusée (ex. SEARCHING → COMPLETED interdit).
+ * Le règlement se fait en espèces au professionnel : COMPLETED est l'état final d'une intervention réussie.
  */
 export const NOMINAL_TRANSITIONS: Readonly<Partial<Record<S, readonly S[]>>> = {
   DRAFT: ['PENDING'],
@@ -19,8 +20,6 @@ export const NOMINAL_TRANSITIONS: Readonly<Partial<Record<S, readonly S[]>>> = {
   AWAITING_APPROVAL: ['APPROVED', 'DIAGNOSIS'],
   APPROVED: ['IN_PROGRESS'],
   IN_PROGRESS: ['COMPLETED'],
-  COMPLETED: ['PAYMENT_PENDING'],
-  PAYMENT_PENDING: ['PAID'],
 };
 
 export type Actor = 'CUSTOMER' | 'PROVIDER' | 'ADMIN' | 'SYSTEM';
@@ -35,11 +34,11 @@ const CANCELLABLE: Record<Actor, readonly S[]> = {
 /** Échec / impossibilité d'intervention (REG-048/049). */
 const FAILABLE: readonly S[] = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 /** Ouverture d'un litige. */
-const DISPUTABLE: readonly S[] = ['COMPLETED', 'PAYMENT_PENDING', 'PAID', 'FAILED', 'CANCELLED'];
+const DISPUTABLE: readonly S[] = ['COMPLETED', 'FAILED', 'CANCELLED'];
 /** Résolution d'un litige (administrateur uniquement). */
-const DISPUTE_RESOLUTION: readonly S[] = ['PAID', 'CANCELLED', 'PAYMENT_PENDING'];
+const DISPUTE_RESOLUTION: readonly S[] = ['COMPLETED', 'CANCELLED', 'FAILED'];
 
-export const TERMINAL: readonly S[] = ['PAID', 'CANCELLED', 'FAILED'];
+export const TERMINAL: readonly S[] = ['COMPLETED', 'CANCELLED', 'FAILED'];
 export const ACTIVE_MISSION: readonly S[] = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 
 export function canTransition(from: S, to: S, actor: Actor): boolean {

@@ -46,7 +46,6 @@ dependencies:
   url_launcher: ^6.3.2
   provider: ^6.1.6
   intl: any
-  flutter_stripe: ^11.5.0
 
 dev_dependencies:
   flutter_test:

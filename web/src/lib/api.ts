@@ -82,15 +82,6 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-/** Téléchargement authentifié (facture PDF, photo). */
-export async function download(path: string, filename: string) {
-  const blob = await api<Blob>(path, { raw: true });
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 /** Ouvre un fichier protégé (justificatif, photo) dans un nouvel onglet. */
 export async function openFile(id: string) {
   const blob = await api<Blob>(`/files/${id}`, { raw: true });

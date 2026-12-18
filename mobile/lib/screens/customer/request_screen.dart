@@ -5,18 +5,18 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
+import '../../core/theme.dart';
 import '../../core/realtime.dart';
 import '../../widgets/chat.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_view.dart';
-import 'payment.dart';
 
 const _live = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 const _messages = {
   'PENDING': 'Votre demande est enregistrée.', 'SEARCHING': 'Recherche du dépanneur le plus adapté…', 'OFFERED': 'Un dépanneur examine votre demande…',
-  'ACCEPTED': 'Un dépanneur a accepté votre demande.', 'EN_ROUTE': 'Votre dépanneur est en route.', 'ARRIVED': 'Votre dépanneur est arrivé.', 'DIAGNOSIS': 'Diagnostic en cours.',
-  'AWAITING_APPROVAL': 'Un nouveau devis attend votre accord.', 'APPROVED': 'Devis accepté.', 'IN_PROGRESS': 'Intervention en cours.', 'COMPLETED': 'Intervention terminée.',
-  'PAYMENT_PENDING': 'Intervention terminée — paiement à régler.', 'PAID': 'Paiement reçu. Merci !', 'CANCELLED': 'Demande annulée.', 'FAILED': 'L’intervention n’a pas pu aboutir.', 'DISPUTED': 'Litige en cours de traitement.',
+  'ACCEPTED': 'Un dépanneur a accepté et vous a annoncé son prix.', 'EN_ROUTE': 'Votre dépanneur est en route.', 'ARRIVED': 'Votre dépanneur est arrivé.', 'DIAGNOSIS': 'Diagnostic en cours.',
+  'AWAITING_APPROVAL': 'Un nouveau devis attend votre accord.', 'APPROVED': 'Devis accepté.', 'IN_PROGRESS': 'Intervention en cours.', 'COMPLETED': 'Intervention terminée — réglez le dépanneur en espèces.',
+  'CANCELLED': 'Demande annulée.', 'FAILED': 'L’intervention n’a pas pu aboutir.', 'DISPUTED': 'Litige en cours de traitement.',
 };
 
 /// Suivi de la demande en temps réel (CLI-005/006/007/008).
@@ -62,9 +62,8 @@ class _RequestScreenState extends State<RequestScreen> {
     if (c != null) await launchUrl(Uri.parse('tel:${c['phone']}'));
   }
 
-  Future<void> _cancel(int fee) async {
+  Future<void> _cancel() async {
     final reason = TextEditingController();
-    var accept = false;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -73,16 +72,15 @@ class _RequestScreenState extends State<RequestScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Annuler la demande', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              fee > 0 ? InfoBanner('Le dépanneur s’est déjà déplacé : frais d’annulation de ${eur(fee)}.') : const InfoBanner('Annulation gratuite à ce stade.', color: Colors.green),
+              const InfoBanner('L’annulation est gratuite. Prévenez si possible votre dépanneur via la messagerie.', color: Colors.green),
               TextField(controller: reason, decoration: const InputDecoration(labelText: 'Motif')),
-              if (fee > 0) CheckboxListTile(value: accept, onChanged: (v) => set(() => accept = v!), title: const Text('J’accepte les frais d’annulation'), contentPadding: EdgeInsets.zero),
               const SizedBox(height: 12),
               FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(c, true), child: const Text('Confirmer l’annulation')),
             ]),
           )),
     );
     if (ok == true && mounted) {
-      await runAction(context, () => Api.I.post('/requests/${widget.id}/cancel', {'reason': reason.text.trim().isEmpty ? 'Annulation client' : reason.text.trim(), if (fee > 0) 'acceptFee': accept}));
+      await runAction(context, () => Api.I.post('/requests/${widget.id}/cancel', {'reason': reason.text.trim().isEmpty ? 'Annulation client' : reason.text.trim()}));
       _load();
     }
   }
@@ -95,7 +93,7 @@ class _RequestScreenState extends State<RequestScreen> {
     final quotes = List<Map<String, dynamic>>.from(r['quotes']);
     final proposed = quotes.where((q) => q['status'] == 'PROPOSED').firstOrNull;
     final accepted = quotes.lastWhere((q) => q['status'] == 'ACCEPTED', orElse: () => <String, dynamic>{});
-    final due = List<Map<String, dynamic>>.from(r['payments']).where((p) => ['REQUIRES_PAYMENT', 'PROCESSING', 'FAILED'].contains(p['status'])).firstOrNull;
+    final pay = Map<String, dynamic>.from(r['payment'] ?? {});
     final live = _live.contains(status);
     final provider = r['provider'];
     final me = LatLng(r['lat'], r['lng']);
@@ -111,17 +109,17 @@ class _RequestScreenState extends State<RequestScreen> {
           Section(children: [
             Text(_messages[status] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             if (['SEARCHING', 'OFFERED', 'PENDING'].contains(status)) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
-            if (status == 'EN_ROUTE' && track?['etaSeconds'] != null) Text('Arrivée dans ~${minutes(track!['etaSeconds'])}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1F45D1))),
-            if (status == 'CANCELLED') Text(r['cancellationReason'] == 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel disponible. Aucun montant facturé.' : 'Motif : ${r['cancellationReason'] ?? '—'}'),
+            if (status == 'EN_ROUTE' && track?['etaSeconds'] != null) Text('Arrivée dans ~${minutes(track!['etaSeconds'])}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Brand.coral)),
+            if (status == 'CANCELLED') Text(r['cancellationReason'] == 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel disponible. Vous n’avez rien à régler.' : 'Motif : ${r['cancellationReason'] ?? '—'} · annulation gratuite'),
           ]),
           if (r['dangerReported'] == true && live) const InfoBanner('Restez en sécurité, à l’écart de la circulation. Urgence : 112.', color: Colors.red),
-          MapView(center: pro ?? me, zoom: pro != null ? 13 : 15, pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', const Color(0xFF1F45D1))], line: pro != null ? [pro, me] : null),
+          MapView(center: pro ?? me, zoom: pro != null ? 13 : 15, pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', Brand.teal)], line: pro != null ? [pro, me] : null),
           const SizedBox(height: 12),
           if (proposed != null)
-            Section(title: 'Nouveau devis — votre accord est nécessaire', color: Colors.amber.shade50, children: [
+            Section(title: 'Nouveau devis — votre accord est nécessaire', color: const Color(0xFFFFF2EE), children: [
               if (proposed['reason'] != null) Text('Motif : « ${proposed['reason']} »'),
               PriceBreakdown(proposed),
-              if (accepted.isNotEmpty) Text('Devis précédent : ${eur(accepted['totalTtcCents'])} TTC', style: const TextStyle(color: Colors.grey)),
+              if (accepted.isNotEmpty) Text('Prix convenu jusqu’ici : ${eur(accepted['totalTtcCents'])} TTC · réglé en espèces', style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: BusyButton('Refuser', outlined: true, onPressed: () async { await runAction(context, () => Api.I.post('/quotes/${proposed['id']}/reject')); _load(); })),
@@ -129,10 +127,10 @@ class _RequestScreenState extends State<RequestScreen> {
                 Expanded(child: BusyButton('Accepter', onPressed: () async { await runAction(context, () => Api.I.post('/quotes/${proposed['id']}/approve')); _load(); })),
               ]),
             ]),
-          if (due != null) Section(title: status == 'CANCELLED' ? 'Frais d’annulation' : 'Règlement', children: [PaymentPanel(requestId: widget.id, amountCents: due['amountCents'], onDone: _load)]),
-          if (['COMPLETED', 'PAYMENT_PENDING', 'PAID'].contains(status) && r['intervention']?['customerConfirmedAt'] == null)
+          _PriceCard(r: r, pay: pay),
+          if (status == 'COMPLETED' && r['intervention']?['customerConfirmedAt'] == null)
             BusyButton('Je confirme la fin de l’intervention', outlined: true, onPressed: () async { await runAction(context, () => Api.I.post('/interventions/${widget.id}/confirm')); _load(); }),
-          if (status == 'PAID' && r['review'] == null) ReviewForm(requestId: widget.id, onDone: _load),
+          if (status == 'COMPLETED' && r['review'] == null) ReviewForm(requestId: widget.id, onDone: _load),
           if (provider != null)
             Section(title: 'Votre dépanneur', children: [
               Text('${provider['firstName']} ${provider['lastName']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
@@ -142,19 +140,13 @@ class _RequestScreenState extends State<RequestScreen> {
               if (live) Padding(padding: const EdgeInsets.only(top: 8), child: BusyButton('Appeler le dépanneur', onPressed: _call, color: Colors.green.shade700)),
             ]),
           if (provider != null)
-            Section(title: 'Messages', children: [ChatPanel(requestId: widget.id, enabled: live || ['COMPLETED', 'PAYMENT_PENDING'].contains(status), presets: const ['WAITING_ENTRANCE', 'IN_PARKING', 'BREAKDOWN_DETAILS', 'CANNOT_FIND_VEHICLE'])]),
+            Section(title: 'Messages', children: [ChatPanel(requestId: widget.id, enabled: live || status == 'COMPLETED', presets: const ['WAITING_ENTRANCE', 'IN_PARKING', 'BREAKDOWN_DETAILS', 'CANNOT_FIND_VEHICLE'])]),
           Section(title: 'Détails', children: [
             Text('📍 ${r['address']}'),
             if (r['destAddress'] != null) Text('🏁 ${r['destAddress']}'),
             Text('🚗 ${r['vehicle']['brand']} ${r['vehicle']['model']}'),
-            if (accepted.isNotEmpty) Text('${accepted['priceType'] == 'FIXED' ? 'Prix ferme' : 'Prix estimatif'} : ${eur(accepted['totalTtcCents'])} TTC', style: const TextStyle(fontWeight: FontWeight.bold)),
           ]),
-          if ((r['invoices'] as List).isNotEmpty)
-            Section(title: 'Factures', children: [
-              for (final i in r['invoices']) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.receipt_long), title: Text(i['number']), trailing: Text(eur(i['totalTtcCents']))),
-              const Text('Les factures PDF sont disponibles dans votre espace web.', style: TextStyle(fontSize: 12, color: Colors.grey)),
-            ]),
-          if (r['cancellationPreview']['allowed'] == true) TextButton(onPressed: () => _cancel(r['cancellationPreview']['feeCents']), child: const Text('Annuler la demande', style: TextStyle(color: Colors.red))),
+          if (r['cancellationPreview']['allowed'] == true) TextButton(onPressed: _cancel, child: const Text('Annuler la demande', style: TextStyle(color: Colors.red))),
         ]),
       ),
     );
@@ -188,4 +180,33 @@ class _ReviewFormState extends State<ReviewForm> {
           if (r != null) widget.onDone();
         }),
       ]);
+}
+
+/// Prix : estimation → prix annoncé par le dépanneur → montant réglé en espèces (aucun frais de service).
+class _PriceCard extends StatelessWidget {
+  final Map<String, dynamic> r, pay;
+  const _PriceCard({required this.r, required this.pay});
+  @override
+  Widget build(BuildContext context) {
+    final status = r['status'];
+    final agreed = pay['agreedPriceCents'], finalPrice = pay['finalPriceCents'];
+    if (['CANCELLED', 'FAILED'].contains(status) && finalPrice == null) return const SizedBox.shrink();
+    final min = r['estimateMinCents'], max = r['estimateMaxCents'];
+    final title = finalPrice != null ? 'MONTANT À RÉGLER AU DÉPANNEUR' : agreed != null ? 'PRIX ANNONCÉ PAR VOTRE DÉPANNEUR' : 'ESTIMATION';
+    final value = finalPrice != null ? eur(finalPrice) : agreed != null ? eur(agreed) : min != null ? (min == max ? eur(min) : '${eur(min)} – ${eur(max)}') : '—';
+    final text = finalPrice != null
+        ? 'Réglez ce montant directement au dépanneur, en espèces. Aucun paiement ne transite par l’application.'
+        : agreed != null
+            ? 'Prix ferme TTC, à régler en espèces à la fin de l’intervention. Tout supplément nécessitera votre accord.'
+            : 'Le dépanneur qui accepte vous annoncera son prix ferme avant de partir.';
+    return Section(children: [
+      Text(title, style: const TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+      const SizedBox(height: 4),
+      Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.petrol)),
+      const SizedBox(height: 4),
+      Text(text, style: const TextStyle(color: Colors.black54)),
+      const SizedBox(height: 8),
+      const Wrap(spacing: 6, children: [Chip(label: Text('💶 Espèces')), Chip(label: Text('0 € de frais'))]),
+    ]);
+  }
 }

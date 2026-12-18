@@ -14,7 +14,7 @@ export class QuoteLineDto {
   @ApiProperty({ enum: ['SERVICE', 'PARTS', 'EXTRA', 'DISTANCE', 'TRAVEL'] }) @IsIn(['SERVICE', 'PARTS', 'EXTRA', 'DISTANCE', 'TRAVEL']) kind: QuoteItemKind;
   @ApiProperty() @IsString() @Length(2, 160) label: string;
   @ApiProperty() @IsNumber() @Min(0.01) quantity: number;
-  @ApiProperty({ description: 'Prix unitaire HT en centimes' }) @IsInt() @Min(0) unitPriceCents: number;
+  @ApiProperty({ description: 'Prix unitaire TTC en centimes (réglé sur place)' }) @IsInt() @Min(0) unitPriceCents: number;
 }
 
 export class ProposeQuoteDto {
@@ -46,4 +46,6 @@ export class ProofDto {
 export class CompleteDto extends NoteDto {
   @ApiPropertyOptional({ type: ProofDto, description: 'Obligatoire pour un remorquage : preuve de livraison' })
   @IsOptional() @ValidateNested() @Type(() => ProofDto) delivery?: ProofDto;
+  @ApiPropertyOptional({ description: 'Montant TTC réglé en espèces par le client (centimes). Par défaut : prix convenu. Jamais supérieur au prix convenu.' })
+  @IsOptional() @IsInt() @Min(0) finalPriceCents?: number;
 }

@@ -8,10 +8,15 @@ describe('Machine à états des interventions (§20)', () => {
     }
   });
 
-  it('interdit SEARCHING → PAID', () => {
+  it('interdit SEARCHING → COMPLETED', () => {
     for (const actor of ['CUSTOMER', 'PROVIDER', 'ADMIN', 'SYSTEM'] as const) {
-      expect(canTransition('SEARCHING', 'PAID', actor)).toBe(false);
+      expect(canTransition('SEARCHING', 'COMPLETED', actor)).toBe(false);
     }
+  });
+
+  it('COMPLETED est final : règlement en espèces, aucune étape de paiement en ligne', () => {
+    expect(NOMINAL_TRANSITIONS.COMPLETED).toBeUndefined();
+    for (const to of ['SEARCHING', 'IN_PROGRESS', 'CANCELLED', 'FAILED'] as const) expect(canTransition('COMPLETED', to, 'ADMIN')).toBe(false);
   });
 
   it('interdit les sauts d’étape (ACCEPTED → IN_PROGRESS, DIAGNOSIS → COMPLETED)', () => {
@@ -24,7 +29,7 @@ describe('Machine à états des interventions (§20)', () => {
     expect(canTransition('SEARCHING', 'CANCELLED', 'CUSTOMER')).toBe(true);
     expect(canTransition('EN_ROUTE', 'CANCELLED', 'CUSTOMER')).toBe(true);
     expect(canTransition('IN_PROGRESS', 'CANCELLED', 'CUSTOMER')).toBe(false);
-    expect(canTransition('PAID', 'CANCELLED', 'ADMIN')).toBe(false);
+    expect(canTransition('COMPLETED', 'CANCELLED', 'ADMIN')).toBe(false);
     expect(canTransition('SEARCHING', 'CANCELLED', 'PROVIDER')).toBe(false);
   });
 
@@ -35,8 +40,8 @@ describe('Machine à états des interventions (§20)', () => {
   });
 
   it('litige : ouverture après clôture, résolution par l’admin uniquement', () => {
-    expect(canTransition('PAID', 'DISPUTED', 'CUSTOMER')).toBe(true);
-    expect(canTransition('DISPUTED', 'PAID', 'CUSTOMER')).toBe(false);
-    expect(canTransition('DISPUTED', 'PAID', 'ADMIN')).toBe(true);
+    expect(canTransition('COMPLETED', 'DISPUTED', 'CUSTOMER')).toBe(true);
+    expect(canTransition('DISPUTED', 'COMPLETED', 'CUSTOMER')).toBe(false);
+    expect(canTransition('DISPUTED', 'COMPLETED', 'ADMIN')).toBe(true);
   });
 });

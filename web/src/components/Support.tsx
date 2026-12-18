@@ -39,7 +39,7 @@ export function SupportPanel({ requestId }: { requestId?: string }) {
   return (
     <div className="space-y-4">
       <div className="flex justify-between">
-        <p className="text-sm text-slate-600">Un problème avec une intervention, un paiement ou un professionnel ? Notre équipe vous répond.</p>
+        <p className="text-sm text-slate-600">Un problème avec une intervention, un prix ou un professionnel ? Notre équipe vous répond.</p>
         <Button onClick={() => setOpen(true)}>Nouvelle réclamation</Button>
       </div>
       {list.data?.length ? (

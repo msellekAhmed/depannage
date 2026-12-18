@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
+import '../../core/theme.dart';
 import '../../core/realtime.dart';
 import '../../widgets/chat.dart';
 import '../../widgets/common.dart';
@@ -107,12 +108,12 @@ class _MissionScreenState extends State<MissionScreen> {
             if (status == 'ARRIVED') BusyButton('🔍 Commencer le diagnostic', busy: busy, onPressed: () => _act('diagnosis')),
             if (status == 'DIAGNOSIS' || status == 'APPROVED') BusyButton('🔧 Démarrer l’intervention (${eur(current['totalTtcCents'])})', busy: busy, onPressed: () => _act('start')),
             if (status == 'AWAITING_APPROVAL') InfoBanner('Devis v${proposed?['version']} (${eur(proposed?['totalTtcCents'])}) en attente d’accord du client. Aucun travail supplémentaire avant acceptation.'),
-            if (status == 'IN_PROGRESS') BusyButton('✅ Terminer l’intervention', busy: busy, color: const Color(0xFFF59E0B), onPressed: () => _complete(r['service']['requiresDestination'] == true, r['destAddress'])),
+            if (status == 'IN_PROGRESS') BusyButton('✅ Terminer l’intervention', busy: busy, color: Brand.coral, onPressed: () => _complete(r['service']['requiresDestination'] == true, r['destAddress'], current['totalTtcCents'] as int?)),
             if (['ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS'].contains(status)) ...[const SizedBox(height: 8), BusyButton('📝 Proposer un nouveau devis', outlined: true, onPressed: _quote)],
             if (!active) const Text('Mission clôturée.'),
             if (status == 'EN_ROUTE' && eta != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Arrivée estimée transmise au client : ${minutes(eta)}')),
           ]),
-          MapView(center: client, zoom: 14, pins: [MapPin(client, '🚗', Colors.red), if (me != null) MapPin(me!, '🛻', const Color(0xFF1F45D1)), if (r['destLat'] != null) MapPin(LatLng(r['destLat'], r['destLng']), '🏁', Colors.green)]),
+          MapView(center: client, zoom: 14, pins: [MapPin(client, '🚗', Colors.red), if (me != null) MapPin(me!, '🛻', Brand.teal), if (r['destLat'] != null) MapPin(LatLng(r['destLat'], r['destLng']), '🏁', Colors.green)]),
           if (active)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -132,8 +133,13 @@ class _MissionScreenState extends State<MissionScreen> {
             Text('🚗 ${v['brand']} ${v['model']} ${v['plate'] ?? ''} · ${motorisations[v['motorisation']]}'),
             if (r['description'] != null) Text(r['description'], style: const TextStyle(fontStyle: FontStyle.italic)),
           ]),
-          if (current.isNotEmpty) Section(title: 'Devis en vigueur (v${current['version']})', children: [PriceBreakdown(current)]),
-          Section(title: 'Messages', children: [ChatPanel(requestId: id, enabled: active || ['COMPLETED', 'PAYMENT_PENDING'].contains(status), presets: const ['ON_MY_WAY', 'ARRIVING_SOON', 'CANNOT_FIND_VEHICLE'])]),
+          if (current.isNotEmpty)
+            Section(title: 'Prix convenu avec le client (v${current['version']})', children: [
+              Text(eur(r['payment']?['finalPriceCents'] ?? current['totalTtcCents']), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.petrol)),
+              Text(r['payment']?['finalPriceCents'] != null ? 'Encaissé en espèces' : 'TTC à encaisser en espèces sur place · 0 % commission', style: const TextStyle(color: Colors.black54)),
+              if ((current['items'] as List).length > 1) ...[const SizedBox(height: 8), PriceBreakdown(current)],
+            ]),
+          Section(title: 'Messages', children: [ChatPanel(requestId: id, enabled: active || status == 'COMPLETED', presets: const ['ON_MY_WAY', 'ARRIVING_SOON', 'CANNOT_FIND_VEHICLE'])]),
         ]),
       ),
     );
@@ -171,7 +177,7 @@ class _MissionScreenState extends State<MissionScreen> {
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const Text('Nouveau devis', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const InfoBanner('Les lignes s’ajoutent au devis en vigueur. Le client doit accepter avant toute réalisation.', color: Color(0xFF1F45D1)),
+                const InfoBanner('Montants TTC, ajoutés au prix convenu. Le client doit accepter avant toute réalisation.', color: Brand.teal),
                 TextField(controller: reason, decoration: const InputDecoration(labelText: 'Justification (obligatoire)')),
                 for (final l in lines)
                   Row(children: [
@@ -179,7 +185,7 @@ class _MissionScreenState extends State<MissionScreen> {
                     const SizedBox(width: 6),
                     Expanded(child: TextField(controller: l['label'], decoration: const InputDecoration(hintText: 'Libellé'))),
                     const SizedBox(width: 6),
-                    SizedBox(width: 90, child: TextField(controller: l['price'], decoration: const InputDecoration(hintText: '€ HT'), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+                    SizedBox(width: 90, child: TextField(controller: l['price'], decoration: const InputDecoration(hintText: '€ TTC'), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                   ]),
                 TextButton(onPressed: () => set(() => lines.add({'kind': 'SERVICE', 'label': TextEditingController(), 'price': TextEditingController(), 'qty': 1})), child: const Text('+ Ajouter une ligne')),
                 FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Envoyer au client')),
@@ -198,7 +204,23 @@ class _MissionScreenState extends State<MissionScreen> {
     });
   }
 
-  Future<void> _complete(bool towing, String? dest) async {
+  Future<void> _complete(bool towing, String? dest, int? agreedCents) async {
+    final cash = TextEditingController(text: agreedCents != null ? (agreedCents / 100).toStringAsFixed(2).replaceAll('.', ',') : '');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Montant encaissé'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (agreedCents != null) Text('Prix convenu : ${eur(agreedCents)}. Vous pouvez encaisser moins, jamais plus.'),
+          const SizedBox(height: 8),
+          TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Montant en espèces (€ TTC)')),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Valider'))],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final finalCents = ((double.tryParse(cash.text.replaceAll(',', '.')) ?? -1) * 100).round();
+    if (finalCents < 0) return;
     final photoIds = <String>[];
     if (towing) {
       final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Preuve de livraison'), content: Text('Prenez une photo du véhicule déposé${dest != null ? ' à $dest' : ''}.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Prendre la photo'))]));
@@ -213,6 +235,6 @@ class _MissionScreenState extends State<MissionScreen> {
     try {
       p = await Geolocator.getLastKnownPosition();
     } catch (_) {}
-    await _act('complete', {if (towing) 'delivery': {'photoIds': photoIds, if (dest != null) 'address': dest, if (p != null) ...{'lat': p.latitude, 'lng': p.longitude}}});
+    await _act('complete', {'finalPriceCents': finalCents, if (towing) 'delivery': {'photoIds': photoIds, if (dest != null) 'address': dest, if (p != null) ...{'lat': p.latitude, 'lng': p.longitude}}});
   }
 }

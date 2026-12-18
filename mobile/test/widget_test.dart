@@ -34,6 +34,19 @@ void main() {
 
   testWidgets('pastille de statut', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StatusChip('EN_ROUTE'))));
-    expect(find.text('Dépanneur en route'), findsOneWidget);
+    expect(find.text('DÉPANNEUR EN ROUTE'), findsOneWidget);
+  });
+
+  testWidgets('estimation : fourchette, espèces, sans frais', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: EstimateTicket({'minCents': 7500, 'maxCents': 10500, 'recommendedCents': 9000, 'regulated': false}))));
+    expect(find.textContaining('75,00'), findsOneWidget);
+    expect(find.textContaining('Espèces'), findsOneWidget);
+    expect(find.text('0 € de frais'), findsOneWidget);
+  });
+
+  testWidgets('estimation : tarif réglementé = prix unique', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: EstimateTicket({'minCents': 14950, 'maxCents': 14950, 'recommendedCents': 14950, 'regulated': true}))));
+    expect(find.text('TARIF RÉGLEMENTÉ'), findsOneWidget);
+    expect(find.textContaining('–'), findsNothing);
   });
 }

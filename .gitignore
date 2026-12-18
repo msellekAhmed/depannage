@@ -7,3 +7,4 @@ storage/
 *.tsbuildinfo
 mobile/build/
 mobile/.dart_tool/
+dump.rdb

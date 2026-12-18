@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AddressSearch, Place } from '@/components/AddressSearch';
 import { DynamicMap } from '@/components/DynamicMap';
 import { OtpForm } from '@/components/OtpForm';
-import { PriceBreakdown } from '@/components/PriceBreakdown';
+import { EstimateCard, Estimate } from '@/components/Estimate';
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -17,11 +17,9 @@ import { CATEGORY_ICONS, GEARBOX, LOCATION_TYPES, MOTORISATIONS, VEHICLE_TYPES }
 interface Vehicle { id: string; type: string; brand: string; model: string; plate?: string; motorisation: string; gearbox?: string }
 interface Question { id: string; label: string; type: 'boolean' | 'choice'; choices?: string[] }
 interface Category { code: string; label: string; questions: Question[] }
-interface QuoteItem { label: string; totalHtCents: number; vatRateBps: number; kind: string }
-interface Quote { priceType: string; priceTypeLabel: string; items: QuoteItem[]; subtotalHtCents: number; vatCents: number; totalTtcCents: number; flags: Record<string, boolean> }
-interface Option { service: { id: string; code: string; name: string; description: string; requiresDestination: boolean }; suggested: boolean; available: boolean; availableProviders: number; bestEtaSeconds: number | null; quote: Quote | null; needsDestination: boolean }
+interface Option { service: { id: string; code: string; name: string; description: string; requiresDestination: boolean }; suggested: boolean; available: boolean; availableProviders: number; bestEtaSeconds: number | null; estimate: Estimate | null; needsDestination: boolean }
 
-const STEPS = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Prix', 'Confirmation'];
+const STEPS = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Estimation', 'Confirmation'];
 const DEFAULT_CENTER: [number, number] = [48.8566, 2.3522];
 
 export default function OrderPage() {
@@ -112,21 +110,21 @@ export default function OrderPage() {
   };
 
   const confirm = async () => {
-    if (!selected?.quote) return;
+    if (!selected?.estimate) return;
     setBusy(true);
     setError(null);
     try {
       const r = await api<{ id: string }>('/requests', {
         body: {
           location, vehicleId, category, answers, serviceId, description: description || undefined, accessNotes: accessNotes || undefined,
-          dangerReported: danger, photoIds: photos.map((p) => p.id), displayedTotalCents: selected.quote.totalTtcCents, ...(dest ? { destination: dest } : {}),
+          dangerReported: danger, photoIds: photos.map((p) => p.id), displayedEstimateMaxCents: selected.estimate.maxCents, ...(dest ? { destination: dest } : {}),
         },
       });
       router.push(`/demandes/${r.id}`);
     } catch (e) {
       const ae = e as ApiError;
       if (ae.code === 'PRICE_CHANGED') {
-        setError('Le prix a changé depuis son affichage. Merci de vérifier le nouveau montant.');
+        setError('L’estimation a été mise à jour depuis son affichage. Merci de vérifier la nouvelle fourchette.');
         await loadOptions();
         setStep(5);
       } else if (ae.code === 'ACTIVE_REQUEST_EXISTS' && (ae.details as { requestId?: string })?.requestId) {
@@ -160,8 +158,8 @@ export default function OrderPage() {
     !!vehicleId || (!!newVehicle.brand && !!newVehicle.model),
     !!category,
     true,
-    !!selected?.available && !!selected.quote,
-    !!selected?.quote,
+    !!selected?.available && !!selected.estimate,
+    !!selected?.estimate,
   ][step];
 
   return (
@@ -305,9 +303,14 @@ export default function OrderPage() {
                     </div>
                     <div className="text-sm text-slate-600">{o.service.description}</div>
                     {o.available && <div className="mt-1 text-xs text-slate-500">{o.availableProviders} professionnel(s) disponible(s) · arrivée estimée {minutes(o.bestEtaSeconds)}</div>}
-                    {o.needsDestination && <div className="mt-1 text-xs text-amber-700">Indiquez la destination pour obtenir le prix</div>}
+                    {o.needsDestination && <div className="mt-1 text-xs text-amber-700">Indiquez la destination pour obtenir l’estimation</div>}
                   </div>
-                  {o.quote && <div className="text-right"><div className="font-bold">{eur(o.quote.totalTtcCents)}</div><div className="text-xs text-slate-500">TTC max.</div></div>}
+                  {o.estimate && (
+                    <div className="text-right">
+                      <div className="font-bold tabular-nums">{o.estimate.regulated ? eur(o.estimate.minCents) : `${eur(o.estimate.minCents)} – ${eur(o.estimate.maxCents)}`}</div>
+                      <div className="text-xs text-slate-500">{o.estimate.regulated ? 'tarif réglementé' : 'estimation · espèces'}</div>
+                    </div>
+                  )}
                 </label>
               ))}
             </div>
@@ -325,18 +328,14 @@ export default function OrderPage() {
           </>
         )}
 
-        {step === 5 && selected?.quote && (
+        {step === 5 && selected?.estimate && (
           <>
-            <h1 className="text-xl font-bold">Prix de votre intervention</h1>
-            <PriceBreakdown quote={selected.quote} />
-            <Alert tone="blue">
-              <strong>{selected.quote.priceTypeLabel}.</strong> Ce montant est un maximum : si le dépanneur qui accepte applique un tarif inférieur, vous paierez le prix le plus bas. Tout supplément éventuel (pièce, panne différente) fera l’objet d’un nouveau devis que vous devrez accepter avant toute intervention.
-            </Alert>
-            {selected.quote.flags.regulated && <Alert tone="amber">Tarif réglementé applicable à cette intervention.</Alert>}
+            <h1 className="text-xl font-bold">Estimation de votre intervention</h1>
+            <EstimateCard estimate={selected.estimate} />
           </>
         )}
 
-        {step === 6 && selected?.quote && (
+        {step === 6 && selected?.estimate && (
           <>
             <h1 className="text-xl font-bold">Récapitulatif</h1>
             <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-2 text-sm">
@@ -345,9 +344,10 @@ export default function OrderPage() {
               <dt className="text-slate-500">Panne</dt><dd>{cat?.label}</dd>
               <dt className="text-slate-500">Prestation</dt><dd>{selected.service.name}</dd>
               {dest && (<><dt className="text-slate-500">Destination</dt><dd>{dest.address}</dd></>)}
-              <dt className="text-slate-500">Prix maximum</dt><dd className="text-lg font-bold">{eur(selected.quote.totalTtcCents)} TTC</dd>
+              <dt className="text-slate-500">Estimation</dt><dd className="text-lg font-bold">{selected.estimate.regulated ? `${eur(selected.estimate.minCents)} (tarif réglementé)` : `${eur(selected.estimate.minCents)} – ${eur(selected.estimate.maxCents)}`}</dd>
+              <dt className="text-slate-500">Règlement</dt><dd>En espèces, directement au dépanneur, à la fin de l’intervention. Aucun frais de service.</dd>
             </dl>
-            <p className="text-xs text-slate-500">En confirmant, vous acceptez les <Link href="/legal/cgu" className="underline">CGU</Link> et les conditions d’annulation : annulation gratuite tant que le dépanneur n’est pas en route ; des frais peuvent s’appliquer ensuite. Le paiement est demandé à la fin de l’intervention.</p>
+            <p className="text-xs text-slate-500">En confirmant, vous acceptez les <Link href="/legal/cgu" className="underline">CGU</Link> et les conditions d’utilisation. L’annulation est gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir ; tout supplément sur place nécessite votre accord.</p>
           </>
         )}
 

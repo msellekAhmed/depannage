@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
+import '../../core/theme.dart';
 import '../../widgets/common.dart';
 
 /// Saisie du code SMS. En développement, l'API renvoie le code (devCode) pour faciliter les tests.
@@ -42,7 +43,7 @@ class _OtpScreenState extends State<OtpScreen> {
           Text('Un code à 6 chiffres a été envoyé au ${widget.phone}.'),
           const SizedBox(height: 16),
           TextField(controller: code, keyboardType: TextInputType.number, maxLength: 6, autofillHints: const [AutofillHints.oneTimeCode], textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, letterSpacing: 12), onChanged: (_) => setState(() {})),
-          if (hint != null) InfoBanner('Mode développement — code : $hint', color: const Color(0xFF1F45D1)),
+          if (hint != null) InfoBanner('Mode développement — code : $hint', color: Brand.teal),
           BusyButton('Valider', busy: busy, onPressed: code.text.length == 6 ? verify : null),
           TextButton(
             onPressed: () async {

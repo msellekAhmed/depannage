@@ -1,23 +1,21 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma, PriceType, ProviderProfile, QuoteItem, QuoteItemKind, QuoteKind } from '@prisma/client';
+import { Prisma, PriceType, QuoteItem, QuoteItemKind, QuoteKind, Service, ServiceRequest } from '@prisma/client';
 import { AuthUser, isStaff } from '../../common/auth/auth-user';
 import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService, Tx } from '../../common/prisma/prisma.service';
-import { QuoteComputation, QuoteLine, reviseQuote } from '../../domain/pricing';
+import { announcedQuote, QuoteComputation, QuoteLine, reviseQuote } from '../../domain/pricing';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PricingService } from '../pricing/pricing.service';
 
 export const toLine = (i: QuoteItem): QuoteLine => ({
   kind: i.kind, label: i.label, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalHtCents: i.totalHtCents,
-  vatRateBps: i.vatRateBps, platformFee: i.platformFee, isAdditional: i.isAdditional,
+  vatRateBps: i.vatRateBps, isAdditional: i.isAdditional,
 });
 
 @Injectable()
 export class QuotesService {
   constructor(
     private prisma: PrismaService,
-    private pricing: PricingService,
     private lifecycle: LifecycleService,
     private notifications: NotificationsService,
   ) {}
@@ -29,8 +27,8 @@ export class QuotesService {
         requestId, version: (last?.version ?? 0) + 1, kind, priceType: q.priceType, status,
         subtotalHtCents: q.subtotalHtCents, vatCents: q.vatCents, totalTtcCents: q.totalTtcCents,
         reason: meta.reason, proposedById: meta.proposedById, respondedAt: status === 'ACCEPTED' ? new Date() : null,
-        pricingSnapshot: { flags: q.flags, providerHtCents: q.providerHtCents, providerVatCents: q.providerVatCents, platformFeeHtCents: q.platformFeeHtCents, platformFeeVatCents: q.platformFeeVatCents, ...(meta.snapshot as object) } as Prisma.InputJsonValue,
-        items: { create: q.items.map((i) => ({ kind: i.kind, label: i.label, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalHtCents: i.totalHtCents, vatRateBps: i.vatRateBps, platformFee: i.platformFee, isAdditional: i.isAdditional })) },
+        pricingSnapshot: { flags: q.flags, ...(meta.snapshot as object) } as Prisma.InputJsonValue,
+        items: { create: q.items.map((i) => ({ kind: i.kind, label: i.label, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalHtCents: i.totalHtCents, vatRateBps: i.vatRateBps, isAdditional: i.isAdditional })) },
       },
       include: { items: true },
     });
@@ -45,34 +43,39 @@ export class QuotesService {
   }
 
   /**
-   * À l'acceptation : le devis confirmé par le client est un prix maximum. Si la grille du professionnel
-   * est inférieure, un devis ferme (moins cher) le remplace — jamais plus cher sans accord (REG-024).
+   * Prix annoncé par le professionnel en acceptant la mission (prix libre, recommandation plateforme par défaut).
+   * Il devient le prix convenu, réglé en espèces sur place ; toute hausse passe par un nouveau devis accepté (REG-024).
    */
-  async firmQuoteOnAcceptance(tx: Tx, requestId: string, provider: ProviderProfile, userId: string) {
-    const req = await tx.serviceRequest.findUniqueOrThrow({ where: { id: requestId }, include: { service: true } });
-    const current = await this.currentAccepted(requestId, tx);
-    if (!current) return;
-    const rule = await this.pricing.platformRule(req.serviceId, req.postalCode, new Date(), tx);
-    const tariff = await this.pricing.tariffFor(provider.id, provider.companyId, req.serviceId, tx);
-    const q = this.pricing.quote({ service: req.service, postalCode: req.postalCode, locationType: req.locationType, towDistanceKm: req.routeDistanceMeters ? req.routeDistanceMeters / 1000 : undefined }, rule, tariff);
-    if (!q || q.totalTtcCents >= current.totalTtcCents) return;
-    await tx.quote.update({ where: { id: current.id }, data: { status: 'SUPERSEDED' } });
-    await this.create(tx, requestId, 'INITIAL', 'ACCEPTED', q, { reason: 'Devis ferme selon la grille du professionnel (inférieur au prix confirmé)', proposedById: userId, snapshot: { tariffId: tariff?.id ?? null, ruleId: rule?.id ?? null } });
-    await this.lifecycle.event(tx, requestId, 'quote.firm_lower', { type: 'SYSTEM' }, { previousTotal: current.totalTtcCents, newTotal: q.totalTtcCents });
+  async announce(tx: Tx, after: (fn: () => unknown) => void, req: ServiceRequest & { service: Service }, priceCents: number, userId: string) {
+    await tx.quote.updateMany({ where: { requestId: req.id, status: { in: ['ACCEPTED', 'PROPOSED'] } }, data: { status: 'SUPERSEDED' } });
+    const q = announcedQuote(req.service.name, priceCents, req.service.vatRateBps, req.service.defaultPriceType);
+    const quote = await this.create(tx, req.id, 'INITIAL', 'ACCEPTED', q, {
+      reason: 'Prix annoncé par le dépanneur à l’acceptation', proposedById: userId,
+      snapshot: { recommendedPriceCents: req.recommendedPriceCents, estimateMinCents: req.estimateMinCents, estimateMaxCents: req.estimateMaxCents },
+    });
+    await this.lifecycle.event(tx, req.id, 'price.announced', { type: 'PROVIDER', userId }, { priceCents, recommendedPriceCents: req.recommendedPriceCents });
+    after(() => this.notifications.notify(req.customerId, 'PRICE_ANNOUNCED', 'Prix annoncé par votre dépanneur',
+      `Prix annoncé : ${(priceCents / 100).toFixed(2).replace('.', ',')} € TTC, à régler directement au dépanneur sur place (espèces). Aucun frais de service.`,
+      { requestId: req.id, quoteId: quote.id, priceCents: String(priceCents) }));
+    return quote;
   }
 
   /** Proposition d'un nouveau devis après diagnostic (CLI-007, DEP-006). */
   async propose(u: AuthUser, requestId: string, dto: { reason: string; priceType?: PriceType; items: Array<{ kind: QuoteItemKind; label: string; quantity: number; unitPriceCents: number }> }) {
     const req = await this.prisma.serviceRequest.findUnique({ where: { id: requestId }, include: { service: true } });
     if (!req || !u.providerId || req.assignedProviderId !== u.providerId) throw Errors.notFound('Mission');
-    if (dto.items.some((i) => i.kind === 'SERVICE_FEE')) throw Errors.invalid('ITEM_NOT_ALLOWED', 'Ligne non autorisée');
     const current = await this.currentAccepted(requestId);
-    if (!current) throw Errors.invalid('NO_QUOTE', 'Aucun devis initial');
-    const revised = reviseQuote(current.items.map(toLine), dto.items, req.service.vatRateBps, dto.priceType ?? 'FIXED');
+    if (!current) throw Errors.invalid('NO_QUOTE', 'Aucun prix convenu');
+    let revised: QuoteComputation;
+    try {
+      revised = reviseQuote({ items: current.items.map(toLine), totalTtcCents: current.totalTtcCents }, dto.items, req.service.vatRateBps, dto.priceType ?? 'FIXED');
+    } catch (e) {
+      throw Errors.invalid('QUOTE_INVALID', (e as Error).message);
+    }
     return this.lifecycle.inTx(async (tx, after) => {
       await this.lifecycle.transition(tx, after, requestId, 'AWAITING_APPROVAL', { type: 'PROVIDER', userId: u.id }, { type: 'quote.proposed', expectFrom: ['DIAGNOSIS'] });
       const quote = await this.create(tx, requestId, 'REVISED', 'PROPOSED', revised, { reason: dto.reason, proposedById: u.id });
-      after(() => this.notifications.notify(req.customerId, 'QUOTE_PROPOSED', 'Nouveau devis à valider', `Le dépanneur propose un nouveau devis : ${(quote.totalTtcCents / 100).toFixed(2)} € TTC (motif : ${dto.reason}).`, { requestId, quoteId: quote.id }));
+      after(() => this.notifications.notify(req.customerId, 'QUOTE_PROPOSED', 'Nouveau devis à valider', `Le dépanneur propose un nouveau prix : ${(quote.totalTtcCents / 100).toFixed(2).replace('.', ',')} € TTC, à régler sur place (motif : ${dto.reason}).`, { requestId, quoteId: quote.id }));
       return quote;
     });
   }

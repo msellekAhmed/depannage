@@ -42,7 +42,6 @@ function Inner() {
           <div>{p.user.phone} · {p.user.email}</div>
           <div>SIRET : {p.siret ?? '—'} · {p.legalStatus}</div>
           <div>{p.address}</div>
-          <div>IBAN : {p.ibanLast4 ? `•••• ${p.ibanLast4}` : '—'} · Compte de paiement : {p.stripeAccountId ? 'oui' : 'non'}</div>
           <div>Inscrit le {dateTime(p.user.createdAt)}</div>
           {p.company && <Link href={`/admin/entreprises/${p.company.id}`} className="text-brand-700 underline">Fiche entreprise</Link>}
         </Card>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Guard } from '@/components/Guard';
 import { Offer, OfferCard } from '@/components/OfferCard';
 import { Stars } from '@/components/Stars';
-import { Alert, Badge, Button, Card, Empty, LinkButton, PageHeader, MoneyBadge, Spinner, Stat, StatusBadge, Table, Tabs } from '@/components/ui';
+import { Alert, Badge, Button, Card, Empty, LinkButton, PageHeader, Spinner, Stat, StatusBadge, Table, Tabs } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, eur } from '@/lib/format';
@@ -14,7 +14,8 @@ import { blockerLabel, CATEGORY_ICONS, VERIFICATION } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
 interface Me { id: string; kind: string; verificationStatus: string; availability: string; blockers: string[]; ratingAvg: number; ratingCount: number; activeVehicleId?: string; ownedVehicles: Array<{ id: string; plate: string; type: string }>; companyVehicles: Array<{ id: string; plate: string; type: string }>; company?: { legalName: string } }
-interface Mission { id: string; reference: string; status: string; category: string; address: string; createdAt: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number; status: string }> }
+interface Mission { id: string; reference: string; status: string; category: string; address: string; createdAt: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number; status: string }>; intervention?: { finalPriceCents: number | null; completedAt: string | null } | null }
+const agreedOf = (m: Mission) => m.quotes.find((q) => q.status === 'ACCEPTED')?.totalTtcCents ?? null;
 
 export default function ProPage() {
   const { user } = useAuth();
@@ -84,12 +85,12 @@ function Dashboard() {
     }
   };
 
-  const respond = async (o: Offer, accept: boolean) => {
+  const respond = async (o: Offer, accept: boolean, priceCents?: number) => {
     setBusy(o.offerId);
     setError(null);
     try {
       if (accept) {
-        const r = await api<{ requestId: string }>(`/providers/missions/${o.offerId}/accept`, { method: 'POST' });
+        const r = await api<{ requestId: string }>(`/providers/missions/${o.offerId}/accept`, { body: { priceCents } });
         router.push(`/pro/missions/${r.requestId}`);
       } else {
         await api(`/providers/missions/${o.offerId}/reject`, { body: {} });
@@ -148,7 +149,7 @@ function Dashboard() {
 
       {offers.data && offers.data.length > 0 && (
         <div className="my-6 grid gap-4 md:grid-cols-2">
-          {offers.data.map((o) => <OfferCard key={o.offerId} offer={o} busy={busy === o.offerId} onAccept={() => respond(o, true)} onReject={() => respond(o, false)} />)}
+          {offers.data.map((o) => <OfferCard key={o.offerId} offer={o} busy={busy === o.offerId} onAccept={(price) => respond(o, true, price)} onReject={() => respond(o, false)} />)}
         </div>
       )}
 
@@ -178,7 +179,7 @@ function MissionList({ data, empty }: { data: Mission[] | null; empty: string })
             </div>
             <div className="text-right">
               <StatusBadge status={m.status} />
-              {m.quotes[0] && <div className="mt-1 text-sm font-semibold">{eur(m.quotes[0].totalTtcCents)}</div>}
+              {(m.intervention?.finalPriceCents ?? agreedOf(m)) != null && <div className="mt-1 text-sm font-semibold">{eur(m.intervention?.finalPriceCents ?? agreedOf(m))}{m.intervention?.finalPriceCents != null && <span className="text-xs font-normal text-slate-500"> encaissé</span>}</div>}
             </div>
           </Card>
         </Link>
@@ -193,20 +194,22 @@ function History() {
 }
 
 function Earnings() {
-  const e = useApi<{ missions: number; completedMissions: number; revenueHtCents: number; vatCollectedCents: number; commissionHtCents: number; commissionVatCents: number; refundedCents: number; payoutsPaidCents: number; payoutsPendingCents: number }>('/providers/earnings');
-  const payouts = useApi<Array<{ id: string; amountCents: number; status: string; createdAt: string; paidAt?: string }>>('/providers/payouts');
+  const e = useApi<{ missions: number; activeMissions: number; completedMissions: number; cashCollectedCents: number; averagePriceCents: number; platformFeesCents: number; rating: { avg: number; count: number } }>('/providers/earnings');
+  const done = useApi<Mission[]>('/providers/missions?scope=history');
   if (!e.data) return <Spinner />;
   const d = e.data;
+  const rows = (done.data ?? []).filter((m) => m.intervention?.finalPriceCents != null);
   return (
     <div className="space-y-6">
+      <Alert tone="green">Aucune commission : vous encaissez 100 % du prix, directement auprès du client, en espèces.</Alert>
       <div className="text-sm text-slate-500">30 derniers jours</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Missions réalisées" value={d.completedMissions} hint={`${d.missions} reçues`} />
-        <Stat label="Chiffre d’affaires HT" value={eur(d.revenueHtCents)} hint={`TVA collectée ${eur(d.vatCollectedCents)}`} />
-        <Stat label="Commission plateforme" value={eur(d.commissionHtCents)} hint={`HT · TVA ${eur(d.commissionVatCents)}`} />
-        <Stat label="Versements" value={eur(d.payoutsPaidCents)} hint={`En attente ${eur(d.payoutsPendingCents)}`} />
+        <Stat label="Encaissé (espèces)" value={eur(d.cashCollectedCents)} hint="Montants déclarés à la clôture" />
+        <Stat label="Prix moyen" value={eur(d.averagePriceCents)} />
+        <Stat label="Frais plateforme" value={eur(d.platformFeesCents)} hint="Gratuit pendant le lancement" />
       </div>
-      <Table head={['Date', 'Montant', 'Statut']} rows={(payouts.data ?? []).map((p) => [dateTime(p.createdAt), eur(p.amountCents), <MoneyBadge key="s" status={p.status} />])} empty="Aucun versement" />
+      <Table head={['Date', 'Mission', 'Prix convenu', 'Encaissé']} rows={rows.map((m) => [dateTime(m.intervention?.completedAt ?? m.createdAt), `${m.service.name} · ${m.reference}`, eur(agreedOf(m)), <strong key="c">{eur(m.intervention!.finalPriceCents)}</strong>])} empty="Aucune mission encaissée" />
     </div>
   );
 }

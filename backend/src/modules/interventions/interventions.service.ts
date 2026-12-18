@@ -11,7 +11,6 @@ import { haversineMeters } from '../../domain/geo';
 import { RoutingService } from '../geo/routing.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PaymentsService } from '../payments/payments.service';
 import { QuotesService } from '../quotes/quotes.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { CompleteDto, IncidentDto, ProofDto, ProposeQuoteDto } from './interventions.dto';
@@ -26,7 +25,6 @@ export class InterventionsService {
     private prisma: PrismaService,
     private lifecycle: LifecycleService,
     private quotes: QuotesService,
-    private payments: PaymentsService,
     private notifications: NotificationsService,
     private rt: RealtimeService,
     private redis: RedisService,
@@ -100,7 +98,10 @@ export class InterventionsService {
     });
   }
 
-  /** Clôture → paiement (parcours A & B). Le montant payé est celui du dernier devis ACCEPTÉ (REG-024). */
+  /**
+   * Clôture (parcours A & B). Le client règle le dépanneur directement, en espèces : le montant déclaré
+   * ne peut pas dépasser le dernier prix ACCEPTÉ par le client (REG-024). Aucun frais de plateforme.
+   */
   async complete(u: AuthUser, id: string, dto: CompleteDto) {
     const itv = await this.mine(u, id);
     if (itv.request.service.requiresDestination && !dto.delivery) throw Errors.invalid('DELIVERY_PROOF_REQUIRED', 'Preuve de livraison requise pour un remorquage');
@@ -108,18 +109,27 @@ export class InterventionsService {
       const n = await this.prisma.storedFile.count({ where: { id: { in: dto.delivery.photoIds }, ownerId: u.id, purpose: 'DELIVERY_PROOF' } });
       if (n !== dto.delivery.photoIds.length) throw Errors.invalid('PHOTO_INVALID', 'Photo invalide');
     }
+    const agreed = await this.quotes.currentAccepted(itv.requestId);
+    if (!agreed) throw Errors.invalid('NO_AGREED_PRICE', 'Aucun prix convenu avec le client');
+    const finalPrice = dto.finalPriceCents ?? agreed.totalTtcCents;
+    if (finalPrice > agreed.totalTtcCents) {
+      throw Errors.invalid('PRICE_ABOVE_AGREED', 'Le montant encaissé ne peut pas dépasser le prix accepté par le client : proposez d’abord un nouveau devis', { agreedPriceCents: agreed.totalTtcCents });
+    }
     const result = await this.lifecycle.inTx(async (tx, after) => {
       await this.assertNoSafetyHold(tx, itv.requestId);
-      await this.lifecycle.transition(tx, after, itv.requestId, 'COMPLETED', this.actor(u), { type: 'work.completed', payload: { note: dto.note } });
+      await this.lifecycle.transition(tx, after, itv.requestId, 'COMPLETED', this.actor(u), {
+        type: 'work.completed', payload: { note: dto.note, finalPriceCents: finalPrice, agreedPriceCents: agreed.totalTtcCents, paymentMethod: 'CASH' },
+      });
       await tx.intervention.update({
         where: { id: itv.id },
-        data: { completedAt: new Date(), ...(dto.delivery ? { deliveryProof: { ...dto.delivery, at: new Date().toISOString() } as Prisma.InputJsonValue } : {}) },
+        data: { completedAt: new Date(), finalPriceCents: finalPrice, ...(dto.delivery ? { deliveryProof: { ...dto.delivery, at: new Date().toISOString() } as Prisma.InputJsonValue } : {}) },
       });
       await tx.providerProfile.update({ where: { id: itv.providerId }, data: { missionsCompleted: { increment: 1 } } });
       await tx.providerProfile.updateMany({ where: { id: itv.providerId, availability: 'OCCUPE' }, data: { availability: 'EN_LIGNE' } });
-      await this.lifecycle.transition(tx, after, itv.requestId, 'PAYMENT_PENDING', { type: 'SYSTEM' }, { type: 'payment.requested' });
-      const payment = await this.payments.prepareForRequest(tx, itv.requestId);
-      return { status: 'PAYMENT_PENDING', paymentId: payment.id, amountCents: payment.amountCents };
+      after(() => this.notifications.notify(itv.request.customerId, 'INTERVENTION_COMPLETED', 'Intervention terminée',
+        `Montant à régler directement au dépanneur : ${(finalPrice / 100).toFixed(2).replace('.', ',')} € TTC (espèces). Pensez à noter votre dépanneur.`,
+        { requestId: itv.requestId, finalPriceCents: String(finalPrice) }));
+      return { status: 'COMPLETED', finalPriceCents: finalPrice, paymentMethod: 'CASH' };
     });
     await this.redis.client.del(`track:${itv.requestId}`);
     return result;
@@ -200,7 +210,7 @@ export class InterventionsService {
   async customerConfirm(u: AuthUser, requestId: string) {
     const itv = await this.prisma.intervention.findUnique({ where: { requestId }, include: { request: true } });
     if (!itv || itv.request.customerId !== u.id) throw Errors.notFound('Intervention');
-    if (!['COMPLETED', 'PAYMENT_PENDING', 'PAID'].includes(itv.request.status)) throw Errors.invalid('NOT_COMPLETED', 'Intervention non terminée');
+    if (itv.request.status !== 'COMPLETED') throw Errors.invalid('NOT_COMPLETED', 'Intervention non terminée');
     await this.prisma.intervention.update({ where: { id: itv.id }, data: { customerConfirmedAt: new Date() } });
     await this.lifecycle.event(null, requestId, 'customer.confirmed_completion', { type: 'CUSTOMER', userId: u.id });
     return { ok: true };

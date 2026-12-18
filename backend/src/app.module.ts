@@ -13,12 +13,10 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { GeoModule } from './modules/geo/geo.module';
 import { HealthController } from './modules/health.controller';
 import { InterventionsModule } from './modules/interventions/interventions.module';
-import { InvoicesModule } from './modules/invoices/invoices.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module';
 import { MatchingModule } from './modules/matching/matching.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
-import { PaymentsModule } from './modules/payments/payments.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
@@ -35,7 +33,7 @@ const isTest = process.env.NODE_ENV === 'test';
     ...(isTest && process.env.ENABLE_SCHEDULER !== 'true' ? [] : [ScheduleModule.forRoot()]),
     CommonModule, AuthModule, RealtimeModule, NotificationsModule, GeoModule, CatalogModule, PricingModule, LifecycleModule,
     QuotesModule, MatchingModule, CustomersModule, ProvidersModule, CompaniesModule, RequestsModule, InterventionsModule,
-    PaymentsModule, InvoicesModule, SupportModule, AdminModule, JobsModule,
+    SupportModule, AdminModule, JobsModule,
   ],
   controllers: [HealthController],
   providers: [

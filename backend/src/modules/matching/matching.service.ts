@@ -6,9 +6,7 @@ import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService, Tx } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { SettingsService } from '../../common/settings/settings.service';
-import { computeSettlement, resolveCommissionRule } from '../../domain/commission';
 import { rankCandidates } from '../../domain/matching-score';
-import { QuoteComputation } from '../../domain/pricing';
 import { RoutingService } from '../geo/routing.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -30,7 +28,6 @@ export interface SearchSubject {
 
 export interface EligibleCandidate {
   provider: ProviderProfile & { activeVehicle: ProviderVehicle };
-  quote: QuoteComputation;
   etaSeconds: number;
   roadDistanceMeters: number;
   score: number;
@@ -93,23 +90,15 @@ export class MatchingService {
     return rows.map((r) => r.id);
   }
 
-  /** Candidats éligibles (documents, tarif) avec ETA routier et score, triés. */
-  async eligibleCandidates(s: SearchSubject, radiusKm: number, ceilingTtcCents?: number): Promise<EligibleCandidate[]> {
+  /** Candidats éligibles (documents) avec ETA routier et score, triés. Le prix n'intervient pas : chaque pro fixe le sien. */
+  async eligibleCandidates(s: SearchSubject, radiusKm: number): Promise<EligibleCandidate[]> {
     const ids = await this.candidateIds(s, radiusKm);
     if (!ids.length) return [];
     const providers = (await this.prisma.providerProfile.findMany({ where: { id: { in: ids } }, include: { activeVehicle: true } })) as Array<ProviderProfile & { activeVehicle: ProviderVehicle }>;
     const docs = await this.eligibility.docsFor(providers);
-    const rule = await this.pricing.platformRule(s.service.id, s.postalCode);
-    const priced: Array<{ provider: ProviderProfile & { activeVehicle: ProviderVehicle }; quote: QuoteComputation }> = [];
-    for (const p of providers) {
-      if (missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType }).length) continue;
-      const tariff = await this.pricing.tariffFor(p.id, p.companyId, s.service.id);
-      if (!tariff && !rule) continue;
-      const quote = this.pricing.quote({ service: s.service, postalCode: s.postalCode, locationType: s.locationType, towDistanceKm: s.towDistanceKm }, rule, tariff);
-      if (!quote) continue;
-      if (ceilingTtcCents != null && quote.totalTtcCents > ceilingTtcCents) continue;
-      priced.push({ provider: p, quote });
-    }
+    const priced = providers
+      .filter((p) => !missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType }).length)
+      .map((p) => ({ provider: p }));
     if (!priced.length) return [];
     const routes = await this.routing.matrix(priced.map((x) => ({ lat: x.provider.currentLat!, lng: x.provider.currentLng! })), { lat: s.lat, lng: s.lng });
     const weights = await this.settings.get('matching.weights');
@@ -127,7 +116,7 @@ export class MatchingService {
     );
     return ranked.map((r) => {
       const x = priced.find((p) => p.provider.id === r.providerId)!;
-      return { provider: x.provider, quote: x.quote, etaSeconds: r.etaSeconds, roadDistanceMeters: r.roadDistanceMeters, score: r.score };
+      return { provider: x.provider, etaSeconds: r.etaSeconds, roadDistanceMeters: r.roadDistanceMeters, score: r.score };
     });
   }
 
@@ -160,7 +149,6 @@ export class MatchingService {
       ]);
       if (req.searchStartedAt && Date.now() - req.searchStartedAt.getTime() > maxDuration * 1000) return this.noProvider(req, 'TIMEOUT');
       const radii = [initial, ...(steps as readonly number[])];
-      const ceiling = await this.quotes.currentAcceptedTotal(req.id);
       const subject: SearchSubject = {
         requestId: req.id, lat: req.lat, lng: req.lng, postalCode: req.postalCode, locationType: req.locationType, service: req.service, vehicle: req.vehicle,
         towDistanceKm: req.routeDistanceMeters ? req.routeDistanceMeters / 1000 : undefined,
@@ -168,7 +156,7 @@ export class MatchingService {
       let round = req.searchRound;
       let candidates: EligibleCandidate[] = [];
       while (round < radii.length) {
-        candidates = await this.eligibleCandidates(subject, radii[round], ceiling ?? undefined);
+        candidates = await this.eligibleCandidates(subject, radii[round]);
         if (candidates.length) break;
         round++;
       }
@@ -182,17 +170,13 @@ export class MatchingService {
   }
 
   private async offerTo(req: RequestWithRefs, c: EligibleCandidate, round: number, timeoutSec: number) {
-    const rules = await this.prisma.commissionRule.findMany();
-    const rule = resolveCommissionRule(rules, { providerId: c.provider.id, companyId: c.provider.companyId, serviceId: req.serviceId, at: new Date() });
-    const settlement = computeSettlement({ ...c.quote, rateBps: rule?.rateBps ?? 0, fixedCents: rule?.fixedCents ?? 0 });
-    const ceiling = await this.quotes.currentAcceptedTotal(req.id);
     const expiresAt = new Date(Date.now() + timeoutSec * 1000);
     try {
       await this.lifecycle.inTx(async (tx, after) => {
         const offer = await tx.missionOffer.create({
           data: {
             requestId: req.id, providerId: c.provider.id, round, rank: 1, distanceMeters: c.roadDistanceMeters, etaSeconds: c.etaSeconds, score: c.score,
-            estimatedTotalCents: Math.min(c.quote.totalTtcCents, ceiling ?? c.quote.totalTtcCents), estimatedPayoutCents: settlement.payoutCents, expiresAt,
+            recommendedPriceCents: req.recommendedPriceCents, expiresAt,
           },
         });
         await tx.providerProfile.update({ where: { id: c.provider.id }, data: { offersReceived: { increment: 1 } } });
@@ -215,7 +199,7 @@ export class MatchingService {
       await this.lifecycle.transition(tx, after, req.id, 'CANCELLED', { type: 'SYSTEM' }, {
         type: 'search.no_provider', payload: { reason }, data: { cancelledAt: new Date(), cancellationReason: 'NO_PROVIDER_AVAILABLE' },
       });
-      after(() => this.notifications.notify(req.customerId, 'NO_PROVIDER', 'Aucun dépanneur disponible', 'Aucun professionnel n’a pu prendre votre demande. Aucun montant ne vous sera facturé. Vous pouvez relancer une demande ou contacter l’assistance.', { requestId: req.id }));
+      after(() => this.notifications.notify(req.customerId, 'NO_PROVIDER', 'Aucun dépanneur disponible', 'Aucun professionnel n’a pu prendre votre demande. Vous n’avez rien à régler. Vous pouvez relancer une demande ou contacter l’assistance.', { requestId: req.id }));
       after(() => this.rt.toAdmins('request:unassigned', { requestId: req.id, reference: req.reference }));
     });
   }
@@ -229,6 +213,7 @@ export class MatchingService {
       include: { request: { include: { service: true, vehicle: true, photos: { select: { id: true } } } } },
     });
     const r = o.request;
+    const bounds = await this.priceBounds(r);
     return {
       offerId: o.id, requestId: r.id, reference: r.reference, status: o.status, expiresAt: o.expiresAt,
       service: { code: r.service.code, name: r.service.name }, category: r.category,
@@ -238,16 +223,38 @@ export class MatchingService {
       vehicle: { type: r.vehicle.type, brand: r.vehicle.brand, model: r.vehicle.model, motorisation: r.vehicle.motorisation, gearbox: r.vehicle.gearbox },
       description: r.description, diagnosticAnswers: r.diagnosticAnswers, photoIds: r.photos.map((p) => p.id),
       destination: r.destAddress ? { address: r.destAddress, distanceMeters: r.routeDistanceMeters } : null,
-      estimatedTotalCents: o.estimatedTotalCents, estimatedPayoutCents: o.estimatedPayoutCents,
+      // Prix libre : recommandation issue des règles plateforme, plafond éventuel, règlement en espèces au pro
+      recommendedPriceCents: o.recommendedPriceCents,
+      estimate: r.estimateMinCents != null ? { minCents: r.estimateMinCents, maxCents: r.estimateMaxCents } : null,
+      maxAllowedCents: bounds.maxAllowedCents,
+      regulated: bounds.regulated,
+      paymentMethod: 'CASH',
     };
   }
 
-  /** Acceptation confirmée côté serveur, atomique (REG-006/007, T09). */
-  async accept(u: AuthUser, offerId: string) {
+  /** Plafond et tarif réglementé applicables (recalculés à partir des règles en vigueur). */
+  private async priceBounds(r: ServiceRequest & { service: Service }) {
+    const est = await this.pricing.estimate({
+      service: r.service, postalCode: r.postalCode, locationType: r.locationType, towDistanceKm: r.routeDistanceMeters ? r.routeDistanceMeters / 1000 : undefined, at: r.createdAt,
+    });
+    return { maxAllowedCents: est?.maxAllowedCents ?? null, regulated: est?.regulated ?? false };
+  }
+
+  /**
+   * Acceptation confirmée côté serveur, atomique (REG-006/007, T09). Le professionnel annonce son prix
+   * (prix recommandé par défaut), communiqué immédiatement au client. Plafond / tarif réglementé respectés.
+   */
+  async accept(u: AuthUser, offerId: string, priceCents?: number) {
     if (!u.providerId) throw Errors.forbidden('Profil professionnel requis');
-    const offer = await this.prisma.missionOffer.findUnique({ where: { id: offerId } });
+    const offer = await this.prisma.missionOffer.findUnique({ where: { id: offerId }, include: { request: { include: { service: true } } } });
     if (!offer || offer.providerId !== u.providerId) throw Errors.notFound('Proposition');
     if (offer.status !== 'PENDING' || offer.expiresAt <= new Date()) throw new DomainError('OFFER_EXPIRED', 'Cette proposition n’est plus disponible', HttpStatus.GONE);
+    const price = priceCents ?? offer.recommendedPriceCents ?? offer.request.recommendedPriceCents;
+    if (price == null) throw Errors.invalid('PRICE_REQUIRED', 'Indiquez le prix que vous proposez au client');
+    const bounds = await this.priceBounds(offer.request);
+    if (bounds.maxAllowedCents != null && price > bounds.maxAllowedCents) {
+      throw Errors.invalid('PRICE_ABOVE_MAXIMUM', bounds.regulated ? 'Tarif réglementé : le prix ne peut pas dépasser le montant fixé' : 'Le prix dépasse le plafond fixé pour cette prestation', { maxAllowedCents: bounds.maxAllowedCents });
+    }
 
     return this.lifecycle.inTx(async (tx, after) => {
       const taken = await tx.missionOffer.updateMany({ where: { id: offerId, status: 'PENDING', expiresAt: { gt: new Date() } }, data: { status: 'ACCEPTED', respondedAt: new Date() } });
@@ -263,7 +270,7 @@ export class MatchingService {
       const intervention = await tx.intervention.create({
         data: { requestId: offer.requestId, providerId: provider.id, companyId: provider.companyId, providerVehicleId: provider.activeVehicleId, etaSeconds: offer.etaSeconds },
       });
-      await this.quotes.firmQuoteOnAcceptance(tx, offer.requestId, provider, u.id);
+      await this.quotes.announce(tx, after, offer.request, price, u.id);
       after(() => this.rt.toProvider(provider.id, 'offer:accepted', { offerId, requestId: offer.requestId }));
       if (provider.companyId) after(() => this.rt.toCompany(provider.companyId!, 'mission:assigned', { requestId: offer.requestId, providerId: provider.id }));
       return { interventionId: intervention.id, requestId: offer.requestId };

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Guard } from '@/components/Guard';
-import { Area, AreaEditor, Doc, DocList, DocUpload, PVehicle, Svc, Tariff, TariffEditor, VehicleEditor } from '@/components/ProEditors';
+import { Area, AreaEditor, Doc, DocList, DocUpload, PVehicle, Svc, VehicleEditor } from '@/components/ProEditors';
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Stat, StatusBadge, Table, Tabs } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { dateTime, eur } from '@/lib/format';
@@ -10,10 +10,10 @@ import { PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
 interface Company {
-  id: string; legalName: string; tradeName?: string; siret: string; vatNumber?: string; billingEmail: string; billingAddress: string; ibanLast4?: string; stripeAccountId?: string; verificationStatus: string; rejectionReason?: string;
+  id: string; legalName: string; tradeName?: string; siret: string; vatNumber?: string; billingEmail: string; billingAddress: string; verificationStatus: string; rejectionReason?: string;
   members: Array<{ id: string; role: string; active: boolean; user: { id: string; firstName: string; lastName: string; phone: string; email?: string } }>;
   providers: Array<{ id: string; userId: string; availability: string; authorizedByCompany: boolean; verificationStatus: string; activeVehicleId?: string; ratingAvg: number; ratingCount: number; services: Array<{ serviceId: string }> }>;
-  vehicles: PVehicle[]; tariffs: Tariff[]; serviceAreas: Area[]; documents: Doc[];
+  vehicles: PVehicle[]; serviceAreas: Area[]; documents: Doc[];
 }
 const ROLES = { OWNER: 'Responsable', MANAGER: 'Gestionnaire', TECHNICIAN: 'Dépanneur' };
 const AVAIL: Record<string, [string, 'green' | 'amber' | 'gray']> = { EN_LIGNE: ['En ligne', 'green'], OCCUPE: ['Occupé', 'amber'], HORS_LIGNE: ['Hors ligne', 'gray'] };
@@ -56,16 +56,15 @@ function Inner() {
       {co.verificationStatus === 'COMPLEMENT_REQUIRED' && <Alert tone="amber">Compléments demandés : {co.rejectionReason}</Alert>}
       <Alert tone="green">{msg}</Alert>
       <Alert>{error}</Alert>
-      <Tabs tabs={[['equipe', 'Équipe'], ['interventions', 'Interventions'], ['revenus', 'Chiffre d’affaires'], ['vehicules', 'Véhicules'], ['tarifs', 'Tarifs'], ['zones', 'Zones'], ['documents', 'Documents'], ['parametres', 'Paramètres']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['equipe', 'Équipe'], ['interventions', 'Interventions'], ['revenus', 'Encaissements'], ['vehicules', 'Véhicules'], ['zones', 'Zones'], ['documents', 'Documents'], ['parametres', 'Paramètres']]} value={tab} onChange={setTab} />
       {tab === 'equipe' && <Team co={co} services={services.data} run={run} />}
       {tab === 'interventions' && <Interventions co={co} />}
       {tab === 'revenus' && <Revenue co={co} />}
       {tab === 'vehicules' && <VehicleEditor vehicles={co.vehicles} basePath="/companies/me/vehicles" onDone={reload} />}
-      {tab === 'tarifs' && <TariffEditor services={services.data} tariffs={co.tariffs} basePath="/companies/me/tariffs" onDone={reload} />}
       {tab === 'zones' && <AreaEditor areas={co.serviceAreas} basePath="/companies/me/areas" onDone={reload} />}
       {tab === 'documents' && (
         <div className="space-y-3">
-          <DocUpload types={['KBIS', 'INSURANCE_RC_PRO', 'HIGHWAY_APPROVAL', 'PROFESSIONAL_CERTIFICATE', 'VEHICLE_REGISTRATION', 'INSURANCE_VEHICLE', 'RIB', 'OTHER']} forCompany vehicles={co.vehicles} onDone={reload} />
+          <DocUpload types={['KBIS', 'INSURANCE_RC_PRO', 'HIGHWAY_APPROVAL', 'PROFESSIONAL_CERTIFICATE', 'VEHICLE_REGISTRATION', 'INSURANCE_VEHICLE', 'OTHER']} forCompany vehicles={co.vehicles} onDone={reload} />
           <DocList docs={co.documents} />
         </div>
       )}
@@ -149,25 +148,25 @@ function Interventions({ co }: { co: Company }) {
 }
 
 function Revenue({ co }: { co: Company }) {
-  const { data } = useApi<{ revenueHtCents: number; commissionHtCents: number; payoutsPaidCents: number; payoutsPendingCents: number; missionsByMember: Array<{ providerId: string; count: number }> }>('/companies/me/revenue');
+  const { data } = useApi<{ completedMissions: number; cashCollectedCents: number; averagePriceCents: number; platformFeesCents: number; missionsByMember: Array<{ providerId: string; count: number; cashCollectedCents: number }> }>('/companies/me/revenue');
   if (!data) return <Spinner />;
   return (
     <div className="space-y-4">
       <div className="text-sm text-slate-500">30 derniers jours</div>
       <div className="grid gap-3 sm:grid-cols-4">
-        <Stat label="Chiffre d’affaires HT" value={eur(data.revenueHtCents)} />
-        <Stat label="Commission plateforme HT" value={eur(data.commissionHtCents)} />
-        <Stat label="Versements reçus" value={eur(data.payoutsPaidCents)} />
-        <Stat label="Versements en attente" value={eur(data.payoutsPendingCents)} />
+        <Stat label="Missions réalisées" value={data.completedMissions} />
+        <Stat label="Encaissé (espèces)" value={eur(data.cashCollectedCents)} hint="Déclaré par vos techniciens" />
+        <Stat label="Prix moyen" value={eur(data.averagePriceCents)} />
+        <Stat label="Frais plateforme" value={eur(data.platformFeesCents)} hint="0 % de commission" />
       </div>
-      <Table head={['Collaborateur', 'Missions']} rows={data.missionsByMember.map((m) => { const p = co.providers.find((x) => x.id === m.providerId); const u = co.members.find((x) => x.user.id === p?.userId)?.user; return [u ? `${u.firstName} ${u.lastName}` : m.providerId, m.count]; })} empty="Aucune mission sur la période" />
+      <Table head={['Collaborateur', 'Missions', 'Encaissé']} rows={data.missionsByMember.map((m) => { const p = co.providers.find((x) => x.id === m.providerId); const u = co.members.find((x) => x.user.id === p?.userId)?.user; return [u ? `${u.firstName} ${u.lastName}` : m.providerId, m.count, eur(m.cashCollectedCents)]; })} empty="Aucune mission sur la période" />
     </div>
   );
 }
 
 function Settings({ co, run }: { co: Company; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> }) {
-  const [f, setF] = useState({ tradeName: '', billingEmail: '', billingAddress: '', vatNumber: '', iban: '' });
-  useEffect(() => setF({ tradeName: co.tradeName ?? '', billingEmail: co.billingEmail, billingAddress: co.billingAddress, vatNumber: co.vatNumber ?? '', iban: '' }), [co]);
+  const [f, setF] = useState({ tradeName: '', billingEmail: '', billingAddress: '', vatNumber: '' });
+  useEffect(() => setF({ tradeName: co.tradeName ?? '', billingEmail: co.billingEmail, billingAddress: co.billingAddress, vatNumber: co.vatNumber ?? '' }), [co]);
   return (
     <Card className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -175,11 +174,9 @@ function Settings({ co, run }: { co: Company; run: (fn: () => Promise<unknown>, 
         <Field label="N° TVA"><Input value={f.vatNumber} onChange={(e) => setF({ ...f, vatNumber: e.target.value })} /></Field>
         <Field label="E-mail de facturation"><Input value={f.billingEmail} onChange={(e) => setF({ ...f, billingEmail: e.target.value })} /></Field>
         <Field label="Adresse de facturation"><Input value={f.billingAddress} onChange={(e) => setF({ ...f, billingAddress: e.target.value })} /></Field>
-        <Field label={`IBAN${co.ibanLast4 ? ` (•••• ${co.ibanLast4})` : ''}`}><Input value={f.iban} onChange={(e) => setF({ ...f, iban: e.target.value.replace(/\s/g, '').toUpperCase() })} placeholder="FR76…" /></Field>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => run(() => api('/companies/me', { method: 'PATCH', body: { ...f, iban: f.iban || undefined, vatNumber: f.vatNumber || undefined, tradeName: f.tradeName || undefined } }), 'Enregistré')}>Enregistrer</Button>
-        <Button variant="secondary" onClick={() => run(async () => { const r = await api<{ url: string }>('/companies/me/payment-account/onboarding', { method: 'POST' }); window.location.href = r.url; })}>Compte de paiement (KYC)</Button>
+        <Button onClick={() => run(() => api('/companies/me', { method: 'PATCH', body: { ...f, vatNumber: f.vatNumber || undefined, tradeName: f.tradeName || undefined } }), 'Enregistré')}>Enregistrer</Button>
         {['BROUILLON', 'COMPLEMENT_REQUIRED', 'REFUSE'].includes(co.verificationStatus) && <Button variant="accent" onClick={() => run(() => api('/companies/me/submit', { method: 'POST' }), 'Dossier envoyé pour vérification')}>Envoyer le dossier entreprise</Button>}
       </div>
     </Card>

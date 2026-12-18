@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
+import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_view.dart';
 import 'request_screen.dart';
@@ -21,7 +22,7 @@ class OrderWizard extends StatefulWidget {
 }
 
 class _OrderWizardState extends State<OrderWizard> {
-  static const steps = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Prix', 'Confirmation'];
+  static const steps = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Estimation', 'Confirmation'];
   int step = 0;
   bool busy = false;
 
@@ -110,18 +111,18 @@ class _OrderWizardState extends State<OrderWizard> {
   }
 
   Future<void> _confirm() async {
-    final q = selected!['quote'];
+    final est = selected!['estimate'];
     setState(() => busy = true);
     try {
       final r = await Api.I.post('/requests', {
         'location': location, 'vehicleId': vehicleId, 'category': category, 'answers': answers, 'serviceId': serviceId, if (destination != null) 'destination': destination,
         if (description.text.isNotEmpty) 'description': description.text, if (accessNotes.text.isNotEmpty) 'accessNotes': accessNotes.text,
-        'dangerReported': danger, 'photoIds': photos.map((p) => p['id']).toList(), 'displayedTotalCents': q['totalTtcCents'],
+        'dangerReported': danger, 'photoIds': photos.map((p) => p['id']).toList(), 'displayedEstimateMaxCents': est['maxCents'],
       });
       if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RequestScreen(id: r['id'])));
     } on ApiException catch (e) {
       if (e.code == 'PRICE_CHANGED') {
-        _snack('Le prix a changé : merci de vérifier le nouveau montant.');
+        _snack('L’estimation a été mise à jour : merci de la vérifier.');
         await _loadOptions();
         setState(() => step = 5);
       } else if (e.code == 'ACTIVE_REQUEST_EXISTS' && e.details is Map && mounted) {
@@ -138,7 +139,7 @@ class _OrderWizardState extends State<OrderWizard> {
         0 => located,
         1 => vehicleId != null,
         2 => category != null,
-        4 => selected != null && selected!['available'] == true && selected!['quote'] != null,
+        4 => selected != null && selected!['available'] == true && selected!['estimate'] != null,
         _ => true,
       };
 
@@ -166,7 +167,7 @@ class _OrderWizardState extends State<OrderWizard> {
                 flex: 2,
                 child: step < 6
                     ? BusyButton('Continuer', busy: busy, onPressed: canNext ? _next : null)
-                    : BusyButton('Confirmer et trouver un dépanneur', busy: busy, onPressed: _confirm, color: const Color(0xFFF59E0B)),
+                    : BusyButton('Confirmer et trouver un dépanneur', busy: busy, onPressed: _confirm, color: Brand.coral),
               ),
             ]),
           ),
@@ -216,7 +217,7 @@ class _OrderWizardState extends State<OrderWizard> {
                   onTap: () => setState(() { category = c['code']; answers.clear(); }),
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: category == c['code'] ? const Color(0xFF1F45D1) : Colors.grey.shade300, width: category == c['code'] ? 2 : 1)),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: category == c['code'] ? Brand.teal : Colors.grey.shade300, width: category == c['code'] ? 2 : 1)),
                     padding: const EdgeInsets.all(8),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(categoryIcons[c['code']] ?? '', style: const TextStyle(fontSize: 30)), Text(c['label'], textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))]),
                   ),
@@ -262,11 +263,11 @@ class _OrderWizardState extends State<OrderWizard> {
                 value: o['service']['id'],
                 groupValue: serviceId,
                 onChanged: o['available'] == true || o['needsDestination'] == true ? (v) => setState(() => serviceId = v) : null,
-                title: Row(children: [Expanded(child: Text(o['service']['name'], style: const TextStyle(fontWeight: FontWeight.w600))), if (o['quote'] != null) Text(eur(o['quote']['totalTtcCents']), style: const TextStyle(fontWeight: FontWeight.bold))]),
+                title: Row(children: [Expanded(child: Text(o['service']['name'], style: const TextStyle(fontWeight: FontWeight.w600))), if (o['estimate'] != null) Text(o['estimate']['regulated'] == true ? eur(o['estimate']['minCents']) : '${eur(o['estimate']['minCents'])}–${eur(o['estimate']['maxCents'])}', style: const TextStyle(fontWeight: FontWeight.bold))]),
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (o['suggested'] == true) const Text('Recommandé', style: TextStyle(color: Color(0xFF1F45D1), fontWeight: FontWeight.w600)),
+                  if (o['suggested'] == true) const Text('Recommandé', style: TextStyle(color: Brand.coralDark, fontWeight: FontWeight.w700)),
                   if (o['available'] == true) Text('${o['availableProviders']} disponible(s) · arrivée ~${minutes(o['bestEtaSeconds'])}'),
-                  if (o['needsDestination'] == true) const Text('Indiquez la destination pour obtenir le prix', style: TextStyle(color: Colors.orange)),
+                  if (o['needsDestination'] == true) const Text('Indiquez la destination pour obtenir l’estimation', style: TextStyle(color: Colors.orange)),
                   if (o['available'] != true && o['needsDestination'] != true) const Text('Indisponible à proximité'),
                 ]),
               ),
@@ -284,10 +285,11 @@ class _OrderWizardState extends State<OrderWizard> {
           if (options != null && !list.any((o) => o['available'] == true)) const InfoBanner('Aucun professionnel disponible pour le moment. Réessayez dans quelques minutes ou contactez l’assistance.'),
         ];
       case 5:
-        final q = selected!['quote'];
+        final est = Map<String, dynamic>.from(selected!['estimate']);
         return [
-          Section(children: [PriceBreakdown(Map<String, dynamic>.from(q))]),
-          InfoBanner('${q['priceTypeLabel']}. Ce montant est un maximum : si le dépanneur applique un tarif inférieur, vous payez le prix le plus bas. Tout supplément fera l’objet d’un nouveau devis soumis à votre accord.', color: const Color(0xFF1F45D1)),
+          EstimateTicket(est),
+          const SizedBox(height: 12),
+          const InfoBanner('1. Un dépanneur accepte et vous annonce son prix ferme avant de partir.\n2. Tout supplément sur place nécessite votre accord.\n3. Vous réglez directement le dépanneur, en espèces, à la fin de l’intervention.', color: Brand.teal, icon: Icons.payments_outlined),
         ];
       default:
         final v = vehicles.where((x) => x['id'] == vehicleId).firstOrNull;
@@ -299,9 +301,10 @@ class _OrderWizardState extends State<OrderWizard> {
             Text('🔧 ${selected!['service']['name']}'),
             if (destination != null) Text('🏁 ${destination!['address']}'),
             const Divider(),
-            Text('Prix maximum : ${eur(selected!['quote']['totalTtcCents'])} TTC', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(selected!['estimate']['regulated'] == true ? 'Tarif réglementé : ${eur(selected!['estimate']['minCents'])}' : 'Estimation : ${eur(selected!['estimate']['minCents'])} – ${eur(selected!['estimate']['maxCents'])}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text('Réglé en espèces au dépanneur · 0 € de frais de service'),
           ]),
-          const Text('Annulation gratuite tant que le dépanneur n’est pas en route ; des frais peuvent s’appliquer ensuite. Le paiement est demandé en fin d’intervention. En confirmant, vous acceptez les CGU.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const Text('Annulation gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir. En confirmant, vous acceptez les CGU.', style: TextStyle(fontSize: 12, color: Colors.grey)),
         ];
     }
   }

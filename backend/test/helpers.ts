@@ -24,7 +24,7 @@ export class Ctx {
     await seedCatalog(this.prisma);
     await seedDemo(this.prisma, process.env.STORAGE_DIR!);
     const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    this.app = mod.createNestApplication({ rawBody: true });
+    this.app = mod.createNestApplication();
     configureApp(this.app);
     await this.app.init();
     await this.app.get(RedisService).client.flushdb();
@@ -71,9 +71,9 @@ export class Ctx {
     const opts = await this.http.post('/requests/options').set(auth(token)).send(base).expect(200);
     const opt = opts.body.services.find((s: { service: { code: string } }) => s.service.code === serviceCode);
     if (!opt?.available) throw new Error(`Prestation ${serviceCode} indisponible : ${JSON.stringify(opt)}`);
-    const res = await this.http.post('/requests').set(auth(token)).send({ ...base, serviceId: opt.service.id, displayedTotalCents: opt.quote.totalTtcCents, description: 'Test', photoIds: extra.photoIds });
+    const res = await this.http.post('/requests').set(auth(token)).send({ ...base, serviceId: opt.service.id, displayedEstimateMaxCents: opt.estimate?.maxCents, description: 'Test', photoIds: extra.photoIds });
     if (res.status !== 201) throw new Error(`Création échouée : ${JSON.stringify(res.body)}`);
-    return { requestId: res.body.id as string, quote: opt.quote, option: opt };
+    return { requestId: res.body.id as string, estimate: opt.estimate as { minCents: number; maxCents: number; recommendedCents: number; regulated: boolean }, option: opt };
   }
 
   async pendingOffer(requestId: string) {
