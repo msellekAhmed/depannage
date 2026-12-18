@@ -15,6 +15,7 @@ const recommended = (r: { refBasePriceCents: number; refTravelFeeCents: number; 
   return r.maxTotalCents ? Math.min(ttc, r.maxTotalCents) : ttc;
 };
 const SETTING_LABELS: Record<string, string> = {
+  'providers.documentsRequired': 'Justificatifs obligatoires pour soumettre, être validé et recevoir des missions (false = facultatifs, rappel affiché)',
   'pricing.estimateSpreadBps': 'Amplitude de l’estimation client (points de base : 1500 = ±15 %)',
 };
 

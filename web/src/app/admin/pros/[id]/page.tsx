@@ -4,16 +4,16 @@ import { useParams } from 'next/navigation';
 import { DecisionBar, DocReview } from '@/components/admin/Verification';
 import { Guard } from '@/components/Guard';
 import { Alert, Badge, Card, PageHeader, Spinner, Table } from '@/components/ui';
-import { dateTime, eur } from '@/lib/format';
+import { dateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
-import { blockerLabel, EQUIPMENT, PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
+import { blockerLabel, DOC_TYPES, EQUIPMENT, PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
 
 interface P {
-  id: string; kind: string; verificationStatus: string; availability: string; siret?: string; legalStatus?: string; address?: string; ibanLast4?: string; stripeAccountId?: string; ratingAvg: number; ratingCount: number;
-  completedMissions?: number; rejectionReason?: string; blockers: string[];
+  id: string; kind: string; verificationStatus: string; availability: string; siret?: string; legalStatus?: string; address?: string; ratingAvg: number; ratingCount: number;
+  completedMissions?: number; rejectionReason?: string; blockers: string[]; documentsRequired: boolean; missingDocuments: string[];
   user: { firstName: string; lastName: string; phone: string; email?: string; createdAt: string }; company?: { id: string; legalName: string; verificationStatus: string };
   services: Array<{ serviceId: string; service: { name: string } }>; ownedVehicles: Array<{ id: string; type: string; plate: string; equipment: string[] }>; activeVehicle?: { plate: string; type: string };
-  tariffs: Array<{ serviceId: string; basePriceCents: number; travelFeeCents: number }>; serviceAreas: Array<{ name: string; radiusKm: number }>;
+  serviceAreas: Array<{ name: string; radiusKm: number }>;
   documents: Array<{ id: string; type: string; status: string; expiresAt?: string; rejectionReason?: string; createdAt: string; fileId: string }>;
   companyDocuments: Array<{ id: string; type: string; status: string; expiresAt?: string; createdAt: string; fileId: string }>;
   vehicleDocuments: Array<{ id: string; type: string; status: string; expiresAt?: string; createdAt: string; fileId: string }>;
@@ -36,6 +36,12 @@ function Inner() {
       <PageHeader title={`${p.user.firstName} ${p.user.lastName}`} subtitle={<>{p.kind === 'INDEPENDENT' ? 'Indépendant' : `Collaborateur de ${p.company?.legalName}`} · <Badge tone={p.verificationStatus === 'APPROUVE' ? 'green' : 'amber'}>{VERIFICATION[p.verificationStatus]}</Badge> · {p.availability}</>} />
       <DecisionBar status={p.verificationStatus} path={`/admin/providers/${id}/decision`} onDone={reload} />
       {p.blockers.length > 0 && <Alert tone="amber">Blocages d’éligibilité : {p.blockers.map(blockerLabel).join(' · ')}</Alert>}
+      {p.missingDocuments.length > 0 && (
+        <Alert tone={p.documentsRequired ? 'amber' : 'blue'}>
+          Justificatifs manquants ou non validés : {p.missingDocuments.map((d) => DOC_TYPES[d] ?? d).join(', ')}.{' '}
+          {p.documentsRequired ? 'Ils sont obligatoires pour valider le dossier.' : 'Facultatifs pendant le lancement : vous pouvez valider le dossier, un rappel est affiché au dépanneur.'}
+        </Alert>
+      )}
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="space-y-1 text-sm">
           <div className="font-semibold">Identité</div>
@@ -65,12 +71,6 @@ function Inner() {
         <Card>
           <h3 className="mb-2 font-semibold">Véhicules</h3>
           <Table head={['Type', 'Immatriculation', 'Équipements']} rows={p.ownedVehicles.map((v) => [PROVIDER_VEHICLES[v.type], v.plate, v.equipment.map((e) => EQUIPMENT[e]).join(', ')])} />
-        </Card>
-      )}
-      {p.tariffs.length > 0 && (
-        <Card>
-          <h3 className="mb-2 font-semibold">Tarifs</h3>
-          <Table head={['Prestation', 'Base HT', 'Déplacement HT']} rows={p.tariffs.map((t) => [p.services.find((s) => s.serviceId === t.serviceId)?.service.name ?? t.serviceId.slice(0, 8), eur(t.basePriceCents), eur(t.travelFeeCents)])} />
         </Card>
       )}
     </div>

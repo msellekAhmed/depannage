@@ -54,6 +54,11 @@ function Inner() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       <PageHeader title={co.tradeName ?? co.legalName} subtitle={<>SIRET {co.siret} · <Badge tone={co.verificationStatus === 'APPROUVE' ? 'green' : 'amber'}>{VERIFICATION[co.verificationStatus]}</Badge></>} />
       {co.verificationStatus === 'COMPLEMENT_REQUIRED' && <Alert tone="amber">Compléments demandés : {co.rejectionReason}</Alert>}
+      {(['KBIS', 'INSURANCE_RC_PRO'] as const).some((t) => !co.documents.some((d) => d.type === t && d.status !== 'REJECTED')) && (
+        <Alert tone="blue">
+          📄 Rappel : ajoutez le Kbis et l’attestation d’assurance RC Pro de l’entreprise (onglet « Documents »). Facultatifs pour démarrer, ils rassurent les clients et accélèrent la validation.
+        </Alert>
+      )}
       <Alert tone="green">{msg}</Alert>
       <Alert>{error}</Alert>
       <Tabs tabs={[['equipe', 'Équipe'], ['interventions', 'Interventions'], ['revenus', 'Encaissements'], ['vehicules', 'Véhicules'], ['zones', 'Zones'], ['documents', 'Documents'], ['parametres', 'Paramètres']]} value={tab} onChange={setTab} />

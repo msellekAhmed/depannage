@@ -43,3 +43,14 @@ const blockers = {
   'COMPANY_NOT_APPROVED': 'Entreprise non validée', 'MEMBERSHIP_INACTIVE': 'Rattachement inactif',
 };
 String blockerLabel(String b) => blockers[b] ?? (b.startsWith('MISSING_DOC_') ? 'Document manquant : ${b.substring(12)}' : b.startsWith('PROFILE_') ? 'Dossier ${verification[b.substring(8)] ?? b}' : b);
+
+const docTypes = {
+  'KBIS': 'Extrait Kbis / avis SIRENE',
+  'ID_CARD': 'Pièce d’identité',
+  'DRIVING_LICENSE': 'Permis de conduire',
+  'INSURANCE_RC_PRO': 'Assurance RC professionnelle',
+  'INSURANCE_VEHICLE': 'Assurance du véhicule',
+  'VEHICLE_REGISTRATION': 'Certificat d’immatriculation',
+  'HIGHWAY_APPROVAL': 'Agrément autoroute',
+  'PROFESSIONAL_CERTIFICATE': 'Attestation de capacité professionnelle',
+};

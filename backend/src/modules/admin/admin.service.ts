@@ -128,7 +128,11 @@ export class AdminService {
     if (!p) throw Errors.notFound('Professionnel');
     const companyDocs = p.companyId ? await this.prisma.providerDocument.findMany({ where: { companyId: p.companyId } }) : [];
     const vehicleDocs = p.activeVehicleId ? await this.prisma.providerDocument.findMany({ where: { providerVehicleId: p.activeVehicleId } }) : [];
-    return { ...p, companyDocuments: companyDocs, vehicleDocuments: vehicleDocs, blockers: await this.eligibility.blockers(p.id) };
+    return {
+      ...p, companyDocuments: companyDocs, vehicleDocuments: vehicleDocs, blockers: await this.eligibility.blockers(p.id),
+      documentsRequired: await this.eligibility.documentsRequired(),
+      missingDocuments: await this.eligibility.missingBaseDocuments(p.id),
+    };
   }
 
   async decideProvider(u: AuthUser, id: string, dto: VerificationDecisionDto) {
@@ -137,7 +141,7 @@ export class AdminService {
     const t = TRANSITIONS[dto.action];
     if (!t.from.includes(p.verificationStatus)) throw Errors.conflict('INVALID_VERIFICATION_TRANSITION', `Action impossible au statut ${p.verificationStatus}`);
     if ((dto.action === 'reject' || dto.action === 'request_complement' || dto.action === 'suspend') && !dto.reason) throw Errors.invalid('REASON_REQUIRED', 'Motif obligatoire');
-    if (dto.action === 'approve' || dto.action === 'reactivate') {
+    if ((dto.action === 'approve' || dto.action === 'reactivate') && (await this.eligibility.documentsRequired())) {
       const docs = await this.eligibility.docsFor([p]);
       const missing = missingDocuments({ ...p, activeVehicleId: null }, docs);
       if (missing.length) throw Errors.invalid('DOCUMENTS_NOT_VALIDATED', 'Documents obligatoires non validés', { missing });
@@ -178,7 +182,7 @@ export class AdminService {
     if (!c) throw Errors.notFound('Entreprise');
     const t = TRANSITIONS[dto.action];
     if (!t.from.includes(c.verificationStatus)) throw Errors.conflict('INVALID_VERIFICATION_TRANSITION', `Action impossible au statut ${c.verificationStatus}`);
-    if (dto.action === 'approve') {
+    if (dto.action === 'approve' && (await this.eligibility.documentsRequired())) {
       const valid = (type: string) => c.documents.some((d) => d.type === type && d.status === 'VALID' && (!d.expiresAt || d.expiresAt > new Date()));
       const missing = ['KBIS', 'INSURANCE_RC_PRO'].filter((x) => !valid(x));
       if (missing.length) throw Errors.invalid('DOCUMENTS_NOT_VALIDATED', 'Documents obligatoires non validés', { missing });

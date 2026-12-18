@@ -164,6 +164,12 @@ class _ProHomeState extends State<ProHome> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (!approved) InfoBanner('Dossier ${verification[me['verificationStatus']]?.toLowerCase()} : complétez-le depuis l’espace web pour recevoir des missions.'),
         if (approved && (me['blockers'] as List).isNotEmpty) InfoBanner((me['blockers'] as List).map((b) => blockerLabel(b)).join(' · ')),
+        if (((me['missingDocuments'] as List?) ?? const []).isNotEmpty)
+          InfoBanner(
+            'Rappel : pensez à ajouter vos justificatifs (${(me['missingDocuments'] as List).map((d) => docTypes[d] ?? d).join(', ')}) depuis l’espace web. Ils rassurent les clients et accélèrent la validation.',
+            color: Brand.teal,
+            icon: Icons.description_outlined,
+          ),
         Section(children: [
           Row(children: [
             Icon(Icons.circle, color: color, size: 16),

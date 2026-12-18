@@ -12,6 +12,7 @@ interface Me {
   id: string; kind: string; verificationStatus: string; siret?: string; legalStatus?: string; address?: string; rejectionReason?: string;
   documents: Doc[]; services: Array<{ serviceId: string }>; serviceAreas: Area[]; ownedVehicles: PVehicle[];
   checklist: Record<string, boolean | string[]> & { missingDocuments: string[] };
+  documentsRequired: boolean; missingDocuments: string[];
 }
 
 const STEPS: Array<[string, string]> = [['identity', 'Identité'], ['documents', 'Justificatifs'], ['services', 'Prestations'], ['vehicles', 'Véhicules'], ['areas', 'Zones']];
@@ -68,7 +69,7 @@ function Inner() {
       <Card>
         <div className="flex flex-wrap gap-2">
           {STEPS.filter(([k]) => !(member && ['vehicles', 'areas', 'identity'].includes(k))).map(([k, l]) => (
-            <Badge key={k} tone={p.checklist[k] ? 'green' : 'amber'}>{p.checklist[k] ? '✓' : '•'} {l}</Badge>
+            <Badge key={k} tone={p.checklist[k] ? 'green' : k === 'documents' && !p.documentsRequired ? 'gray' : 'amber'}>{p.checklist[k] ? '✓' : '•'} {l}{k === 'documents' && !p.documentsRequired ? ' (facultatif)' : ''}</Badge>
           ))}
         </div>
       </Card>
@@ -118,7 +119,8 @@ function Inner() {
 
       <Card className="space-y-3">
         <h2 className="text-lg font-semibold">Justificatifs</h2>
-        {p.checklist.missingDocuments.length > 0 && <Alert tone="amber">Manquants : {p.checklist.missingDocuments.map((d) => DOC_TYPES[d]).join(', ')}</Alert>}
+        {!p.documentsRequired && <p className="text-sm text-slate-600">Facultatifs pour l’instant : vous pouvez envoyer votre dossier et commencer sans eux, puis les ajouter quand vous voulez. Ils rassurent les clients et accélèrent la validation.</p>}
+        {p.missingDocuments.length > 0 && <Alert tone={p.documentsRequired ? 'amber' : 'blue'}>À fournir (ou en attente de validation) : {p.missingDocuments.map((d) => DOC_TYPES[d] ?? d).join(', ')}</Alert>}
         <DocUpload types={requiredDocs} vehicles={p.ownedVehicles} onDone={reload} />
         <DocList docs={p.documents} />
       </Card>

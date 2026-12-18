@@ -132,8 +132,9 @@ export class MatchingService {
     if (!ids.length) return [];
     const providers = (await this.prisma.providerProfile.findMany({ where: { id: { in: ids } }, include: { activeVehicle: true } })) as Array<ProviderProfile & { activeVehicle: ProviderVehicle }>;
     const docs = await this.eligibility.docsFor(providers);
+    const base = await this.eligibility.documentsRequired();
     const priced = providers
-      .filter((p) => !missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType }).length)
+      .filter((p) => !missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length)
       .map((p) => ({ provider: p }));
     if (!priced.length) return [];
     const routes = await this.routing.matrix(priced.map((x) => ({ lat: x.provider.currentLat!, lng: x.provider.currentLng! })), { lat: s.lat, lng: s.lng });
@@ -197,6 +198,7 @@ export class MatchingService {
       include: { activeVehicle: true, user: { select: { firstName: true, lastName: true } }, company: { select: { tradeName: true, legalName: true } } },
     })) as Array<ProviderProfile & { activeVehicle: ProviderVehicle | null; user: { firstName: string; lastName: string }; company: { tradeName: string | null; legalName: string } | null }>;
     const docs = await this.eligibility.docsFor(profiles);
+    const base = await this.eligibility.documentsRequired();
     const contacted = s.requestId
       ? new Set((await this.prisma.missionOffer.findMany({ where: { requestId: s.requestId }, select: { providerId: true } })).map((o) => o.providerId))
       : new Set<string>();
@@ -211,7 +213,7 @@ export class MatchingService {
       const p = profiles.find((x) => x.id === row.id)!;
       const live = p.currentLat != null && p.currentLng != null;
       let status: MapStatus = p.availability === 'OCCUPE' ? 'BUSY' : p.availability === 'EN_LIGNE' && live && row.activeCompatible ? 'AVAILABLE' : 'OFFLINE';
-      if (status === 'AVAILABLE' && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType }).length) status = 'OFFLINE';
+      if (status === 'AVAILABLE' && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length) status = 'OFFLINE';
       const h = history.find((x) => x.id === p.id);
       const price = estimate ? providerApproxPrice(estimate, h ? { ratio: Number(h.ratio), count: h.count } : null) : null;
       const pos = live && p.availability !== 'HORS_LIGNE' ? { lat: p.currentLat!, lng: p.currentLng!, source: 'LIVE' as const } : { lat: row.centerLat, lng: row.centerLng, source: 'AREA' as const };

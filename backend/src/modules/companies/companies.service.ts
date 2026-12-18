@@ -4,6 +4,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { AuthUser } from '../../common/auth/auth-user';
 import { Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { SettingsService } from '../../common/settings/settings.service';
 import { AuthService } from '../auth/auth.service';
 import { SmsService } from '../auth/sms.service';
 import { ProviderVehicleDto, ServiceAreaDto } from '../providers/providers.dto';
@@ -16,6 +17,7 @@ export class CompaniesService {
     private auth: AuthService,
     private sms: SmsService,
     private audit: AuditService,
+    private settings: SettingsService,
   ) {}
 
   /** Toutes les opérations sont restreintes à l'entreprise du jeton et à un rôle de gestion. */
@@ -143,7 +145,9 @@ export class CompaniesService {
     const companyId = await this.managed(u);
     const c = await this.prisma.company.findUniqueOrThrow({ where: { id: companyId }, include: { documents: true, vehicles: true, serviceAreas: true } });
     const missing: string[] = [];
-    for (const t of ['KBIS', 'INSURANCE_RC_PRO'] as const) if (!c.documents.some((d) => d.type === t && d.status !== 'REJECTED')) missing.push(`DOC_${t}`);
+    // Justificatifs facultatifs au lancement (paramètre admin providers.documentsRequired)
+    const docsRequired = !!(await this.settings.get('providers.documentsRequired'));
+    if (docsRequired) for (const t of ['KBIS', 'INSURANCE_RC_PRO'] as const) if (!c.documents.some((d) => d.type === t && d.status !== 'REJECTED')) missing.push(`DOC_${t}`);
     if (!c.vehicles.length) missing.push('VEHICLES');
     if (!c.serviceAreas.length) missing.push('AREAS');
     if (missing.length) throw Errors.invalid('COMPANY_INCOMPLETE', 'Dossier entreprise incomplet', { missing });

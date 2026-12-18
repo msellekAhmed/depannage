@@ -10,10 +10,10 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, eur } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
-import { blockerLabel, CATEGORY_ICONS, VERIFICATION } from '@/lib/labels';
+import { blockerLabel, CATEGORY_ICONS, DOC_TYPES, VERIFICATION } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
-interface Me { id: string; kind: string; verificationStatus: string; availability: string; blockers: string[]; ratingAvg: number; ratingCount: number; activeVehicleId?: string; ownedVehicles: Array<{ id: string; plate: string; type: string }>; companyVehicles: Array<{ id: string; plate: string; type: string }>; company?: { legalName: string } }
+interface Me { id: string; kind: string; verificationStatus: string; availability: string; blockers: string[]; missingDocuments: string[]; ratingAvg: number; ratingCount: number; activeVehicleId?: string; ownedVehicles: Array<{ id: string; plate: string; type: string }>; companyVehicles: Array<{ id: string; plate: string; type: string }>; company?: { legalName: string } }
 interface Mission { id: string; reference: string; status: string; category: string; address: string; createdAt: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number; status: string }>; intervention?: { finalPriceCents: number | null; completedAt: string | null } | null }
 const agreedOf = (m: Mission) => m.quotes.find((q) => q.status === 'ACCEPTED')?.totalTtcCents ?? null;
 
@@ -131,6 +131,12 @@ function Dashboard() {
 
       {!approved && <Alert tone="amber">Votre dossier doit être validé avant de recevoir des missions. <Link href="/pro/onboarding" className="underline">Compléter mon dossier</Link></Alert>}
       {approved && p.blockers.length > 0 && <Alert tone="amber">Vous ne pouvez pas passer en ligne : {p.blockers.map(blockerLabel).join(' · ')}</Alert>}
+      {p.missingDocuments?.length > 0 && (
+        <Alert tone="blue">
+          📄 Rappel : pensez à ajouter vos justificatifs ({p.missingDocuments.map((d) => DOC_TYPES[d] ?? d).join(', ')}). Ils rassurent les clients et accélèrent la validation de votre dossier.{' '}
+          <Link href="/pro/onboarding" className="font-semibold underline">Ajouter mes justificatifs</Link>
+        </Alert>
+      )}
 
       <Card className="my-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DocumentType, LocationType, ProviderKind } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { SettingsService } from '../../common/settings/settings.service';
 
 /** Documents obligatoires de base (DEP-002). Les prestations peuvent en exiger d'autres (Service.requiredDocuments). */
 export const BASE_REQUIRED_DOCS: Record<'INDEPENDENT' | 'COMPANY' | 'MEMBER' | 'VEHICLE', DocumentType[]> = {
@@ -29,7 +30,7 @@ export function missingDocuments(
   p: { id: string; kind: ProviderKind; companyId: string | null; activeVehicleId: string | null },
   docs: DocLike[],
   serviceRequired: DocumentType[] = [],
-  opts: { locationType?: LocationType; at?: Date } = {},
+  opts: { locationType?: LocationType; at?: Date; base?: boolean } = {},
 ): DocumentType[] {
   const at = opts.at ?? new Date();
   const valid = docs.filter((d) => isDocValid(d, at));
@@ -42,6 +43,12 @@ export function missingDocuments(
       return d.providerId === p.id || (!!p.companyId && d.companyId === p.companyId) || (!!p.activeVehicleId && d.providerVehicleId === p.activeVehicleId);
     });
   const missing = new Set<DocumentType>();
+  if (opts.base === false) {
+    // Justificatifs de base facultatifs : seules les exigences réglementaires / de prestation s'appliquent
+    serviceRequired.forEach((t) => !has(t, 'any') && missing.add(t));
+    if (opts.locationType === 'HIGHWAY' && !has('HIGHWAY_APPROVAL', 'any')) missing.add('HIGHWAY_APPROVAL');
+    return [...missing];
+  }
   if (p.kind === 'INDEPENDENT') BASE_REQUIRED_DOCS.INDEPENDENT.forEach((t) => !has(t, 'provider') && missing.add(t));
   else {
     BASE_REQUIRED_DOCS.MEMBER.forEach((t) => !has(t, 'provider') && missing.add(t));
@@ -56,7 +63,18 @@ export function missingDocuments(
 
 @Injectable()
 export class EligibilityService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private settings: SettingsService) {}
+
+  /** Les justificatifs de base sont-ils obligatoires (paramètre admin `providers.documentsRequired`) ? */
+  async documentsRequired(): Promise<boolean> {
+    return !!(await this.settings.get('providers.documentsRequired'));
+  }
+
+  /** Justificatifs de base manquants ou non encore validés (pour les rappels, même s'ils sont facultatifs). */
+  async missingBaseDocuments(providerId: string): Promise<DocumentType[]> {
+    const p = await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: providerId } });
+    return missingDocuments(p, await this.docsFor([p]));
+  }
 
   async docsFor(providers: Array<{ id: string; companyId: string | null; activeVehicleId: string | null }>): Promise<DocLike[]> {
     const ids = providers.map((p) => p.id);
@@ -85,8 +103,10 @@ export class EligibilityService {
     }
     if (!p.activeVehicle || !p.activeVehicle.active) out.push('NO_ACTIVE_VEHICLE');
     if (!p.services.length) out.push('NO_SERVICES');
-    const missing = missingDocuments(p, await this.docsFor([p]));
-    if (missing.length) out.push(...missing.map((m) => `MISSING_DOC_${m}`));
+    if (await this.documentsRequired()) {
+      const missing = missingDocuments(p, await this.docsFor([p]));
+      if (missing.length) out.push(...missing.map((m) => `MISSING_DOC_${m}`));
+    }
     return out;
   }
 }

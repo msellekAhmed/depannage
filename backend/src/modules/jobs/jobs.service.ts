@@ -29,10 +29,10 @@ export class JobsService {
       for (const id of providerIds) {
         const p = await this.prisma.providerProfile.findUniqueOrThrow({ where: { id } });
         const missing = missingDocuments(p, await this.eligibility.docsFor([p]));
-        if (missing.length && p.verificationStatus === 'APPROUVE') {
+        if (missing.length && p.verificationStatus === 'APPROUVE' && (await this.eligibility.documentsRequired())) {
           await this.prisma.providerProfile.update({ where: { id }, data: { verificationStatus: 'EXPIRE', availability: p.availability === 'OCCUPE' ? 'OCCUPE' : 'HORS_LIGNE' } });
         }
-        await this.notifications.notify(p.userId, 'DOCUMENT_EXPIRED', 'Document expiré', `Un justificatif a expiré (${missing.join(', ') || 'document lié à une prestation'}). Les missions concernées sont suspendues jusqu’à sa mise à jour.`, {});
+        await this.notifications.notify(p.userId, 'DOCUMENT_EXPIRED', 'Document expiré', `Un justificatif a expiré (${missing.join(', ') || 'document lié à une prestation'}). Merci de le mettre à jour depuis votre dossier.`, {});
       }
       this.logger.log(`${expired.length} document(s) expiré(s), ${providerIds.size} profil(s) réévalué(s)`);
     });

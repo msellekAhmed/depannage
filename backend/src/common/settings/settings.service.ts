@@ -17,6 +17,12 @@ export const DEFAULT_SETTINGS = {
   'geo.roadFactor': 1.35,
   'location.retentionDays': 30,
   'location.minIntervalSec': 4,
+  /**
+   * Justificatifs de base (identité, permis, Kbis, assurances, carte grise) obligatoires pour soumettre le dossier,
+   * être validé et recevoir des missions. false (lancement) : facultatifs, un rappel est affiché tant qu'ils manquent.
+   * L'agrément autoroute et les documents exigés par une prestation restent toujours obligatoires.
+   */
+  'providers.documentsRequired': false,
   /** Écart de la fourchette d'estimation autour du prix recommandé (1500 = ±15 %) */
   'pricing.estimateSpreadBps': 1500,
   'notifications.pushEnabled': true,

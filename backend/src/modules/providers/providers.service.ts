@@ -92,7 +92,12 @@ export class ProvidersService {
     });
     if (!p) throw Errors.forbidden('Profil professionnel requis');
     const companyVehicles = p.companyId ? await this.prisma.providerVehicle.findMany({ where: { companyId: p.companyId, active: true } }) : [];
-    return { ...p, companyVehicles, checklist: await this.checklist(p.id), blockers: await this.eligibility.blockers(p.id) };
+    return {
+      ...p, companyVehicles, checklist: await this.checklist(p.id), blockers: await this.eligibility.blockers(p.id),
+      // Rappel : justificatifs manquants ou en attente de validation (facultatifs si documentsRequired = false)
+      documentsRequired: await this.eligibility.documentsRequired(),
+      missingDocuments: await this.eligibility.missingBaseDocuments(p.id),
+    };
   }
 
   async update(u: AuthUser, dto: UpdateProviderDto) {
@@ -191,7 +196,9 @@ export class ProvidersService {
     const p = await this.profileOf(u);
     if (!['BROUILLON', 'COMPLEMENT_REQUIRED', 'REFUSE'].includes(p.verificationStatus)) throw Errors.conflict('ALREADY_SUBMITTED', 'Dossier déjà soumis');
     const c = await this.checklist(p.id);
-    const missing = Object.entries(c).filter(([k, v]) => k !== 'missingDocuments' && v === false).map(([k]) => k);
+    // Justificatifs facultatifs au lancement (paramètre admin) : ils ne bloquent pas la soumission, un rappel est affiché
+    const docsRequired = await this.eligibility.documentsRequired();
+    const missing = Object.entries(c).filter(([k, v]) => k !== 'missingDocuments' && (docsRequired || k !== 'documents') && v === false).map(([k]) => k);
     if (missing.length) throw Errors.invalid('PROFILE_INCOMPLETE', 'Dossier incomplet', { missing, missingDocuments: c.missingDocuments });
     await this.prisma.providerProfile.update({ where: { id: p.id }, data: { verificationStatus: 'SOUMIS', submittedAt: new Date() } });
     await this.audit.log(u, 'provider.submitted', 'provider', p.id);

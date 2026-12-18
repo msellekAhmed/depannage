@@ -20,6 +20,8 @@ describe('Marketplace de dépannage — recette e2e', () => {
   beforeAll(async () => {
     await ctx.init();
     admin = await ctx.login('admin@demo.local', true);
+    // Ces scénarios vérifient le mode strict (justificatifs obligatoires) ; le mode « lancement » est couvert par onboarding.e2e-spec
+    await ctx.http.patch('/admin/settings').set(auth(admin)).send({ values: { 'providers.documentsRequired': true } }).expect(200);
     pro = await ctx.login('pro@demo.local');
     tech = await ctx.login('tech@demo.local');
   });
@@ -466,11 +468,14 @@ describe('Marketplace de dépannage — recette e2e', () => {
     const c = await ctx.newCustomer();
     const destination = { type: 'GARAGE', lat: 48.8925, lng: 2.2369, address: 'Garage Central, 92400 Courbevoie' };
     const { requestId, estimate } = await ctx.order(c.token, c.vehicleId, 'TOWING', { category: 'ENGINE', destination, location: { locationType: 'HIGHWAY' } });
-    expect(estimate).toMatchObject({ regulated: true, minCents: 14_950, maxCents: 14_950, recommendedCents: 14_950 });
+    // Tarif réglementé 149,50 € ; majoré de 50 % la nuit et le week-end (le test ne dépend pas de l'heure d'exécution)
+    const regulated = estimate.recommendedCents;
+    expect([14_950, 22_425]).toContain(regulated);
+    expect(estimate).toMatchObject({ regulated: true, minCents: regulated, maxCents: regulated });
     const offer = await ctx.pendingOffer(requestId);
     const view = (await ctx.http.get('/providers/missions').query({ scope: 'offers' }).set(auth(tech)).expect(200)).body.find((o: { requestId: string }) => o.requestId === requestId);
-    expect(view).toMatchObject({ regulated: true, maxAllowedCents: 14_950, recommendedPriceCents: 14_950 });
-    expect((await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(tech)).send({ priceCents: 15_000 }).expect(422)).body.code).toBe('PRICE_ABOVE_MAXIMUM');
+    expect(view).toMatchObject({ regulated: true, maxAllowedCents: regulated, recommendedPriceCents: regulated });
+    expect((await ctx.http.post(`/providers/missions/${offer!.id}/accept`).set(auth(tech)).send({ priceCents: regulated + 50 }).expect(422)).body.code).toBe('PRICE_ABOVE_MAXIMUM');
     await ctx.http.post(`/requests/${requestId}/cancel`).set(auth(c.token)).send({ reason: 'test' }).expect(200);
   });
 
