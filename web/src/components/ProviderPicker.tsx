@@ -12,7 +12,8 @@ export interface MapProvider {
   ratingCount: number;
   missionsCompleted: number;
   vehicleType: string | null;
-  status: 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+  status: 'AVAILABLE' | 'BUSY' | 'UNSUITABLE' | 'OFFLINE';
+  unsuitableReason?: 'VEHICLE' | 'DOCUMENTS' | null;
   selectable: boolean;
   alreadyContacted: boolean;
   position: { lat: number; lng: number; source: 'LIVE' | 'AREA' };
@@ -26,8 +27,10 @@ export interface MapProvider {
 const STATUS_UI: Record<MapProvider['status'], { label: string; tone: 'green' | 'amber' | 'gray'; color: string }> = {
   AVAILABLE: { label: 'Disponible', tone: 'green', color: '#10b981' },
   BUSY: { label: 'En mission', tone: 'amber', color: '#f59e0b' },
+  UNSUITABLE: { label: 'Non disponible pour ce service', tone: 'gray', color: '#94a3b8' },
   OFFLINE: { label: 'Hors ligne', tone: 'gray', color: '#a8a29e' },
 };
+const UNSUITABLE_WHY: Record<string, string> = { VEHICLE: 'en ligne, mais son véhicule n’est pas équipé pour ce service', DOCUMENTS: 'en ligne, mais pas encore habilité pour ce service' };
 const BASIS: Record<string, string> = { REGULATED: 'tarif réglementé', REFERENCE: 'prix de référence', HISTORY: 'selon ses tarifs habituels' };
 
 /**
@@ -95,7 +98,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect }: {
                     <Badge tone={p.alreadyContacted ? 'gray' : ui.tone}>{p.alreadyContacted ? 'Déjà sollicité' : ui.label}</Badge>
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-500">
-                    {p.ratingCount ? `★ ${p.ratingAvg.toFixed(1)} (${p.ratingCount} avis)` : 'Nouveau'} · {p.status === 'AVAILABLE' && p.etaSeconds != null ? `${km(p.distanceMeters)} · arrivée ~${minutes(p.etaSeconds)}` : `zone : ${p.area.name}`}
+                    {p.ratingCount ? `★ ${p.ratingAvg.toFixed(1)} (${p.ratingCount} avis)` : 'Nouveau'} · {p.status === 'AVAILABLE' && p.etaSeconds != null ? `${km(p.distanceMeters)} · arrivée ~${minutes(p.etaSeconds)}` : p.status === 'UNSUITABLE' ? UNSUITABLE_WHY[p.unsuitableReason ?? 'VEHICLE'] : `zone : ${p.area.name}`}
                   </span>
                 </span>
                 {p.approxPriceCents != null && (

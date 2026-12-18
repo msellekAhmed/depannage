@@ -132,6 +132,7 @@ export class AdminService {
       ...p, companyDocuments: companyDocs, vehicleDocuments: vehicleDocs, blockers: await this.eligibility.blockers(p.id),
       documentsRequired: await this.eligibility.documentsRequired(),
       missingDocuments: await this.eligibility.missingBaseDocuments(p.id),
+      serviceDocumentGaps: await this.eligibility.serviceDocumentGaps(p.id),
     };
   }
 

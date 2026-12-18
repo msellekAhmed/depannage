@@ -97,6 +97,7 @@ export class ProvidersService {
       // Rappel : justificatifs manquants ou en attente de validation (facultatifs si documentsRequired = false)
       documentsRequired: await this.eligibility.documentsRequired(),
       missingDocuments: await this.eligibility.missingBaseDocuments(p.id),
+      serviceDocumentGaps: await this.eligibility.serviceDocumentGaps(p.id),
     };
   }
 

@@ -71,6 +71,16 @@ export class EligibilityService {
   }
 
   /** Justificatifs de base manquants ou non encore validés (pour les rappels, même s'ils sont facultatifs). */
+  /** Prestations proposées mais bloquées faute du justificatif qu'elles exigent (ex. attestation de capacité pour le remorquage). */
+  async serviceDocumentGaps(providerId: string): Promise<Array<{ serviceId: string; code: string; name: string; missing: DocumentType[] }>> {
+    const p = await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: providerId }, include: { services: { where: { active: true }, include: { service: true } } } });
+    const docs = await this.docsFor([p]);
+    return p.services
+      .filter((ps) => ps.service.requiredDocuments.length)
+      .map((ps) => ({ serviceId: ps.serviceId, code: ps.service.code, name: ps.service.name, missing: missingDocuments(p, docs, ps.service.requiredDocuments, { base: false }) }))
+      .filter((g) => g.missing.length);
+  }
+
   async missingBaseDocuments(providerId: string): Promise<DocumentType[]> {
     const p = await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: providerId } });
     return missingDocuments(p, await this.docsFor([p]));

@@ -36,7 +36,8 @@ export interface EligibleCandidate {
 
 type RequestWithRefs = ServiceRequest & { service: Service; vehicle: Vehicle };
 
-export type MapStatus = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+/** UNSUITABLE : en ligne, mais pas pour cette prestation (véhicule actif non adapté ou justificatif exigé manquant). */
+export type MapStatus = 'AVAILABLE' | 'BUSY' | 'UNSUITABLE' | 'OFFLINE';
 
 /** Dépanneur affiché sur la carte du client (données publiques uniquement, position arrondie). */
 export interface MapProvider {
@@ -48,6 +49,7 @@ export interface MapProvider {
   missionsCompleted: number;
   vehicleType: string | null;
   status: MapStatus;
+  unsuitableReason: 'VEHICLE' | 'DOCUMENTS' | null;
   /** Peut être choisi maintenant (disponible, documents à jour, pas déjà sollicité pour cette demande) */
   selectable: boolean;
   alreadyContacted: boolean;
@@ -62,7 +64,7 @@ export interface MapProvider {
 
 interface MapEntry { view: MapProvider; profile: ProviderProfile & { activeVehicle: ProviderVehicle | null } }
 
-const STATUS_ORDER: Record<MapStatus, number> = { AVAILABLE: 0, BUSY: 1, OFFLINE: 2 };
+const STATUS_ORDER: Record<MapStatus, number> = { AVAILABLE: 0, BUSY: 1, UNSUITABLE: 2, OFFLINE: 3 };
 const round2 = (x: number) => Math.round(x * 100) / 100;
 function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6_371_000, rad = Math.PI / 180;
@@ -212,8 +214,11 @@ export class MatchingService {
     const entries: MapEntry[] = rows.map((row) => {
       const p = profiles.find((x) => x.id === row.id)!;
       const live = p.currentLat != null && p.currentLng != null;
-      let status: MapStatus = p.availability === 'OCCUPE' ? 'BUSY' : p.availability === 'EN_LIGNE' && live && row.activeCompatible ? 'AVAILABLE' : 'OFFLINE';
-      if (status === 'AVAILABLE' && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length) status = 'OFFLINE';
+      let status: MapStatus = p.availability === 'OCCUPE' ? 'BUSY' : p.availability === 'EN_LIGNE' && live ? 'AVAILABLE' : 'OFFLINE';
+      let unsuitableReason: MapEntry['view']['unsuitableReason'] = null;
+      if (status === 'AVAILABLE' && !row.activeCompatible) unsuitableReason = 'VEHICLE';
+      else if (status === 'AVAILABLE' && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length) unsuitableReason = 'DOCUMENTS';
+      if (unsuitableReason) status = 'UNSUITABLE';
       const h = history.find((x) => x.id === p.id);
       const price = estimate ? providerApproxPrice(estimate, h ? { ratio: Number(h.ratio), count: h.count } : null) : null;
       const pos = live && p.availability !== 'HORS_LIGNE' ? { lat: p.currentLat!, lng: p.currentLng!, source: 'LIVE' as const } : { lat: row.centerLat, lng: row.centerLng, source: 'AREA' as const };
@@ -226,7 +231,7 @@ export class MatchingService {
           company: p.company?.tradeName ?? p.company?.legalName ?? null,
           ratingAvg: p.ratingAvg, ratingCount: p.ratingCount, missionsCompleted: p.missionsCompleted,
           vehicleType: p.activeVehicle?.type ?? null,
-          status, alreadyContacted, selectable: status === 'AVAILABLE' && !alreadyContacted,
+          status, unsuitableReason, alreadyContacted, selectable: status === 'AVAILABLE' && !alreadyContacted,
           // Position arrondie (~1 km) : la position exacte n'est partagée qu'après acceptation
           position: { lat: round2(pos.lat), lng: round2(pos.lng), source: pos.source },
           area: { name: row.areaName, centerLat: row.centerLat, centerLng: row.centerLng, radiusKm: row.radiusKm },
@@ -255,6 +260,7 @@ export class MatchingService {
       summary: {
         available: views.filter((v) => v.selectable).length,
         busy: views.filter((v) => v.status === 'BUSY').length,
+        unsuitable: views.filter((v) => v.status === 'UNSUITABLE').length,
         offline: views.filter((v) => v.status === 'OFFLINE').length,
       },
     };

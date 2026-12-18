@@ -8,7 +8,7 @@ import { auth, Ctx, PARIS } from './helpers';
 
 jest.setTimeout(120_000);
 
-interface MapProvider { id: string; name: string; status: string; selectable: boolean; alreadyContacted: boolean; approxPriceCents: number | null; priceBasis: string; etaSeconds: number | null; position: { lat: number; lng: number; source: string }; area: { name: string } }
+interface MapProvider { id: string; name: string; status: string; unsuitableReason: string | null; selectable: boolean; alreadyContacted: boolean; approxPriceCents: number | null; priceBasis: string; etaSeconds: number | null; position: { lat: number; lng: number; source: string }; area: { name: string } }
 
 describe('Carte des dépanneurs et choix par le client', () => {
   const ctx = new Ctx();
@@ -32,7 +32,7 @@ describe('Carte des dépanneurs et choix par le client', () => {
     const opts = await ctx.http.post('/requests/options').set(auth(token)).send(base).expect(200);
     const opt = opts.body.services.find((s: { service: { code: string } }) => s.service.code === code);
     const map = await ctx.http.post('/requests/providers-map').set(auth(token)).send({ ...base, serviceId: opt.service.id }).expect(200);
-    return { base, opt, map: map.body as { estimate: { minCents: number; maxCents: number; recommendedCents: number }; providers: MapProvider[]; summary: { available: number; busy: number; offline: number } } };
+    return { base, opt, map: map.body as { estimate: { minCents: number; maxCents: number; recommendedCents: number }; providers: MapProvider[]; summary: { available: number; busy: number; unsuitable: number; offline: number } } };
   };
 
   it('affiche les dépanneurs couvrant le lieu avec disponibilité et prix approximatif', async () => {
@@ -47,7 +47,7 @@ describe('Carte des dépanneurs et choix par le client', () => {
     expect(paul.etaSeconds).toBeGreaterThan(0);
     // Position arrondie au centième de degré (vie privée)
     expect(Math.round(paul.position.lat * 100) / 100).toBe(paul.position.lat);
-    expect(map.summary).toEqual({ available: 2, busy: 0, offline: 0 });
+    expect(map.summary).toEqual({ available: 2, busy: 0, unsuitable: 0, offline: 0 });
     // Hors des zones couvertes : aucun dépanneur
     const far = await mapFor(c.token, c.vehicleId, 'BATTERY_START', { ...location, lat: 43.6, lng: 1.44, postalCode: '31000', city: 'Toulouse', address: 'Toulouse' });
     expect(far.map.providers).toHaveLength(0);
@@ -63,12 +63,40 @@ describe('Carte des dépanneurs et choix par le client', () => {
       expect(map.providers.find((p) => p.id === paulId)).toMatchObject({ status: 'OFFLINE', selectable: false });
       expect(map.providers.find((p) => p.id === paulId)!.position.source).toBe('AREA');
       expect(map.providers.find((p) => p.id === tomId)).toMatchObject({ status: 'BUSY', selectable: false });
-      expect(map.summary).toEqual({ available: 0, busy: 1, offline: 1 });
+      expect(map.summary).toEqual({ available: 0, busy: 1, unsuitable: 0, offline: 1 });
       expect(opt.available).toBe(false);
       const res = await ctx.http.post('/requests').set(auth(c.token)).send({ ...base, serviceId: opt.service.id, providerId: paulId });
       expect(res.status).toBe(422);
     } finally {
       await ctx.prisma.providerProfile.updateMany({ where: { id: { in: [paulId, tomId] } }, data: { availability: 'EN_LIGNE', lastLocationAt: new Date() } });
+    }
+  });
+
+  it('en ligne mais pas pour cette prestation : motif affiché (véhicule ou justificatif), jamais « hors ligne »', async () => {
+    const c = await ctx.newCustomer();
+    const paul = await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: paulId } });
+    const service = await ctx.prisma.service.findUniqueOrThrow({ where: { code: 'BATTERY_START' } });
+    // Véhicule actif sans booster (un autre véhicule équipé existe)
+    const small = await ctx.prisma.providerVehicle.create({ data: { ownerProviderId: paulId, type: 'CAR', plate: 'PX999ZZ', supportedVehicleTypes: [], equipment: ['JACK'] } });
+    await ctx.prisma.providerProfile.update({ where: { id: paulId }, data: { activeVehicleId: small.id } });
+    try {
+      const { map } = await mapFor(c.token, c.vehicleId, 'BATTERY_START');
+      expect(map.providers.find((p) => p.id === paulId)).toMatchObject({ status: 'UNSUITABLE', unsuitableReason: 'VEHICLE', selectable: false });
+    } finally {
+      await ctx.prisma.providerProfile.update({ where: { id: paulId }, data: { activeVehicleId: paul.activeVehicleId } });
+    }
+    // Justificatif exigé par la prestation (ex. attestation de capacité) : Paul ne l'a pas, l'entreprise de Tom oui
+    await ctx.prisma.service.update({ where: { id: service.id }, data: { requiredDocuments: ['PROFESSIONAL_CERTIFICATE'] } });
+    try {
+      const { map } = await mapFor(c.token, c.vehicleId, 'BATTERY_START');
+      expect(map.providers.find((p) => p.id === paulId)).toMatchObject({ status: 'UNSUITABLE', unsuitableReason: 'DOCUMENTS', selectable: false });
+      expect(map.providers.find((p) => p.id === tomId)).toMatchObject({ status: 'AVAILABLE', unsuitableReason: null });
+      expect(map.summary).toMatchObject({ available: 1, unsuitable: 1 });
+      // Le dépanneur voit quelle prestation est bloquée et pourquoi
+      const me = (await ctx.http.get('/providers/me').set(auth(pro)).expect(200)).body;
+      expect(me.serviceDocumentGaps).toEqual([expect.objectContaining({ code: 'BATTERY_START', missing: ['PROFESSIONAL_CERTIFICATE'] })]);
+    } finally {
+      await ctx.prisma.service.update({ where: { id: service.id }, data: { requiredDocuments: [] } });
     }
   });
 

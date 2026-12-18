@@ -10,7 +10,7 @@ import { blockerLabel, DOC_TYPES, EQUIPMENT, PROVIDER_VEHICLES, VERIFICATION } f
 
 interface P {
   id: string; kind: string; verificationStatus: string; availability: string; siret?: string; legalStatus?: string; address?: string; ratingAvg: number; ratingCount: number;
-  completedMissions?: number; rejectionReason?: string; blockers: string[]; documentsRequired: boolean; missingDocuments: string[];
+  completedMissions?: number; rejectionReason?: string; blockers: string[]; documentsRequired: boolean; missingDocuments: string[]; serviceDocumentGaps: Array<{ name: string; missing: string[] }>;
   user: { firstName: string; lastName: string; phone: string; email?: string; createdAt: string }; company?: { id: string; legalName: string; verificationStatus: string };
   services: Array<{ serviceId: string; service: { name: string } }>; ownedVehicles: Array<{ id: string; type: string; plate: string; equipment: string[] }>; activeVehicle?: { plate: string; type: string };
   serviceAreas: Array<{ name: string; radiusKm: number }>;
@@ -36,6 +36,9 @@ function Inner() {
       <PageHeader title={`${p.user.firstName} ${p.user.lastName}`} subtitle={<>{p.kind === 'INDEPENDENT' ? 'Indépendant' : `Collaborateur de ${p.company?.legalName}`} · <Badge tone={p.verificationStatus === 'APPROUVE' ? 'green' : 'amber'}>{VERIFICATION[p.verificationStatus]}</Badge> · {p.availability}</>} />
       <DecisionBar status={p.verificationStatus} path={`/admin/providers/${id}/decision`} onDone={reload} />
       {p.blockers.length > 0 && <Alert tone="amber">Blocages d’éligibilité : {p.blockers.map(blockerLabel).join(' · ')}</Alert>}
+      {p.serviceDocumentGaps.length > 0 && (
+        <Alert tone="amber">Prestations bloquées (justificatif réglementaire manquant, le professionnel apparaît « non disponible pour ce service » aux clients) : {p.serviceDocumentGaps.map((g) => `${g.name} — ${g.missing.map((d) => DOC_TYPES[d] ?? d).join(', ')}`).join(' · ')}</Alert>
+      )}
       {p.missingDocuments.length > 0 && (
         <Alert tone={p.documentsRequired ? 'amber' : 'blue'}>
           Justificatifs manquants ou non validés : {p.missingDocuments.map((d) => DOC_TYPES[d] ?? d).join(', ')}.{' '}

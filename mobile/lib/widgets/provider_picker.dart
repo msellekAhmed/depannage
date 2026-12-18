@@ -8,8 +8,10 @@ import 'map_view.dart';
 const _statusUi = {
   'AVAILABLE': ('Disponible', Color(0xFF10B981)),
   'BUSY': ('En mission', Color(0xFFF59E0B)),
+  'UNSUITABLE': ('Non disponible pour ce service', Color(0xFF94A3B8)),
   'OFFLINE': ('Hors ligne', Color(0xFFA8A29E)),
 };
+const _unsuitableWhy = {'VEHICLE': 'en ligne, mais son véhicule n’est pas équipé pour ce service', 'DOCUMENTS': 'en ligne, mais pas encore habilité pour ce service'};
 const _basis = {'REGULATED': 'tarif réglementé', 'REFERENCE': 'prix de référence', 'HISTORY': 'selon ses tarifs habituels'};
 
 /// Carte + liste des dépanneurs dont la zone couvre le lieu : disponibilité, distance, prix approximatif.
@@ -73,7 +75,7 @@ class _ProviderTile extends StatelessWidget {
     final ui = _statusUi[p['status']] ?? ('—', Colors.grey);
     final contacted = p['alreadyContacted'] == true;
     final rating = (p['ratingCount'] as num? ?? 0) > 0 ? '★ ${(p['ratingAvg'] as num).toStringAsFixed(1)} (${p['ratingCount']} avis)' : 'Nouveau';
-    final where = p['status'] == 'AVAILABLE' && p['etaSeconds'] != null ? '${km(p['distanceMeters'])} · arrivée ~${minutes(p['etaSeconds'])}' : 'zone : ${p['area']['name']}';
+    final where = p['status'] == 'AVAILABLE' && p['etaSeconds'] != null ? '${km(p['distanceMeters'])} · arrivée ~${minutes(p['etaSeconds'])}' : p['status'] == 'UNSUITABLE' ? (_unsuitableWhy[p['unsuitableReason']] ?? _unsuitableWhy['VEHICLE']!) : 'zone : ${p['area']['name']}';
     return Opacity(
       opacity: onTap == null ? .55 : 1,
       child: Card(
