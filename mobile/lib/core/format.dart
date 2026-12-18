@@ -1,7 +1,11 @@
 import 'package:intl/intl.dart';
 
-final _eur = NumberFormat.currency(locale: 'fr_FR', symbol: '€');
-String eur(num? cents) => cents == null ? '—' : _eur.format(cents / 100);
+/// Montant (centimes / unités mineures) dans la devise indiquée, euro par défaut.
+String eur(num? cents, [String? currency]) {
+  if (cents == null) return '—';
+  final whole = cents % 100 == 0;
+  return NumberFormat.simpleCurrency(locale: 'fr_FR', name: currency ?? 'EUR', decimalDigits: whole ? 0 : 2).format(cents / 100);
+}
 String dateTime(String? iso) => iso == null ? '—' : DateFormat('dd/MM/yyyy HH:mm', 'fr_FR').format(DateTime.parse(iso).toLocal());
 String minutes(num? s) {
   if (s == null) return '—';

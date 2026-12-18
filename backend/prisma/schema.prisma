@@ -231,6 +231,8 @@ model User {
   id                String    @id @default(uuid()) @db.Uuid
   email             String?   @unique
   phone             String    @unique
+  /// Pays de l'utilisateur (ISO 3166-1 alpha-2) : indicatif, adresses, devise
+  countryCode         String    @default("FR") @db.VarChar(2)
   phoneVerifiedAt   DateTime?
   firstName         String
   lastName          String
@@ -330,6 +332,8 @@ model Company {
   legalName           String
   tradeName           String?
   siret               String             @unique
+  /// Pays d'immatriculation (le champ siret contient le numéro d'entreprise local hors France)
+  countryCode         String             @default("FR") @db.VarChar(2)
   vatNumber           String?
   headOfficeAddress   String
   legalRepresentative String
@@ -379,6 +383,7 @@ model ProviderProfile {
   rejectionReason     String?
   legalStatus         String?
   siret               String?
+  countryCode         String?            @default("FR") @db.VarChar(2)
   address             String?
   bio                 String?
   availability        Availability       @default(HORS_LIGNE)
@@ -593,6 +598,9 @@ model ServiceRequest {
   address            String
   city               String?
   postalCode         String?
+  countryCode        String    @default("FR") @db.VarChar(2)
+  /// Devise des montants de la demande (estimation, prix annoncé, encaissement)
+  currency           String    @default("EUR") @db.VarChar(3)
   addressComplement  String?
   destinationType    DestinationType?
   destLat            Float?
@@ -889,4 +897,26 @@ model StoredFile {
   documents ProviderDocument[]
 
   @@map("files")
+}
+
+/// Pays où le service est proposé (Europe, Afrique du Nord…) — administrable.
+model Country {
+  code             String  @id @db.VarChar(2)
+  name             String
+  /// Indicatif téléphonique, ex. "+33"
+  phonePrefix      String
+  /// Devise ISO 4217 des montants (estimation, prix, encaissement)
+  currency         String  @db.VarChar(3)
+  /// Prix de référence (barème France, en euros) × facteur = montants en devise locale
+  priceFactor      Float   @default(1)
+  /// Tarif réglementé autoroute (France)
+  highwayRegulated Boolean @default(false)
+  /// Libellé de l'identifiant d'entreprise (SIRET, BCE, ICE…)
+  businessIdLabel  String  @default("Numéro d’entreprise")
+  active           Boolean @default(true)
+  sortOrder        Int     @default(100)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("countries")
 }

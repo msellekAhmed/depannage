@@ -2,15 +2,20 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { CountrySelect } from '@/components/CountrySelect';
 import { OtpForm } from '@/components/OtpForm';
 import { Alert, Button, Card, Field, Input, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useCountry } from '@/lib/country';
 
 export default function ProRegister() {
   const { setSession } = useAuth();
   const router = useRouter();
   const [kind, setKind] = useState<'INDEPENDENT' | 'COMPANY'>('INDEPENDENT');
+  const { code: cc, country, hint } = useCountry();
+  const bizLabel = country?.businessIdLabel ?? 'SIRET';
+  const fr = cc === 'FR';
   const [acc, setAcc] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
   const [ind, setInd] = useState({ siret: '', legalStatus: 'Micro-entreprise', address: '' });
   const [co, setCo] = useState({ legalName: '', tradeName: '', siret: '', vatNumber: '', headOfficeAddress: '', legalRepresentative: '', billingEmail: '', billingAddress: '' });
@@ -42,23 +47,24 @@ export default function ProRegister() {
       <Card className="space-y-5">
         <div>
           <h1 className="text-2xl font-bold">Devenir dépanneur partenaire</h1>
-          <p className="text-sm text-slate-600">Recevez des missions près de chez vous. Votre dossier (identité, SIRET, assurances, véhicules) est vérifié avant activation.</p>
+          <p className="text-sm text-slate-600">Recevez des missions près de chez vous. Votre dossier (identité, numéro d’entreprise, véhicules) est vérifié avant activation.</p>
         </div>
         {otp ? (
           <OtpForm phone={otp.phone} devCode={otp.devCode} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push(b.user.roles.includes('PROVIDER') ? '/pro/onboarding' : '/pro/entreprise'); }} />
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <Tabs tabs={[['INDEPENDENT', 'Dépanneur indépendant'], ['COMPANY', 'Entreprise de dépannage']]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
+            <Field label="Pays d’activité"><CountrySelect /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Prénom"><Input value={acc.firstName} onChange={a('firstName')} required /></Field>
               <Field label="Nom"><Input value={acc.lastName} onChange={a('lastName')} required /></Field>
-              <Field label="Téléphone mobile"><Input type="tel" value={acc.phone} onChange={a('phone')} required /></Field>
+              <Field label={`Téléphone mobile${country ? ` (${country.phonePrefix})` : ''}`}><Input type="tel" value={acc.phone} onChange={a('phone')} placeholder={hint.phone} required /></Field>
               <Field label="E-mail"><Input type="email" value={acc.email} onChange={a('email')} required /></Field>
               <div className="sm:col-span-2"><Field label="Mot de passe" hint="10 caractères, majuscule, minuscule, chiffre"><Input type="password" value={acc.password} onChange={a('password')} required /></Field></div>
             </div>
             {kind === 'INDEPENDENT' ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="SIRET"><Input value={ind.siret} onChange={(e) => setInd({ ...ind, siret: e.target.value.replace(/\s/g, '') })} maxLength={14} required /></Field>
+                <Field label={bizLabel} hint={fr ? '14 chiffres' : undefined}><Input value={ind.siret} onChange={(e) => setInd({ ...ind, siret: fr ? e.target.value.replace(/\s/g, '') : e.target.value })} maxLength={fr ? 14 : 30} required /></Field>
                 <Field label="Statut juridique"><Input value={ind.legalStatus} onChange={(e) => setInd({ ...ind, legalStatus: e.target.value })} /></Field>
                 <div className="sm:col-span-2"><Field label="Adresse professionnelle"><Input value={ind.address} onChange={(e) => setInd({ ...ind, address: e.target.value })} /></Field></div>
               </div>
@@ -66,7 +72,7 @@ export default function ProRegister() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Raison sociale"><Input value={co.legalName} onChange={(e) => setCo({ ...co, legalName: e.target.value })} required /></Field>
                 <Field label="Nom commercial"><Input value={co.tradeName} onChange={(e) => setCo({ ...co, tradeName: e.target.value })} /></Field>
-                <Field label="SIRET"><Input value={co.siret} onChange={(e) => setCo({ ...co, siret: e.target.value.replace(/\s/g, '') })} maxLength={14} required /></Field>
+                <Field label={bizLabel} hint={fr ? '14 chiffres' : undefined}><Input value={co.siret} onChange={(e) => setCo({ ...co, siret: fr ? e.target.value.replace(/\s/g, '') : e.target.value })} maxLength={fr ? 14 : 30} required /></Field>
                 <Field label="N° TVA intracommunautaire"><Input value={co.vatNumber} onChange={(e) => setCo({ ...co, vatNumber: e.target.value })} /></Field>
                 <div className="sm:col-span-2"><Field label="Adresse du siège"><Input value={co.headOfficeAddress} onChange={(e) => setCo({ ...co, headOfficeAddress: e.target.value })} required /></Field></div>
                 <Field label="Représentant légal"><Input value={co.legalRepresentative} onChange={(e) => setCo({ ...co, legalRepresentative: e.target.value })} placeholder="Vous par défaut" /></Field>

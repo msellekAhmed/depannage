@@ -13,7 +13,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { GuestStartDto, LoginDto, RegisterDto, ResetPasswordDto } from './auth.dto';
 import { OtpService } from './otp.service';
-import { normalizePhone } from './phone';
+import { currentCountry } from '../../common/context/request-context';
+import { DIAL_PREFIX, normalizePhone } from './phone';
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
@@ -31,9 +32,15 @@ export class AuthService {
   ) {}
 
   phone(raw: string): string {
-    const p = normalizePhone(raw);
+    const p = normalizePhone(raw, currentCountry());
     if (!p) throw Errors.invalid('PHONE_INVALID', 'Numéro de téléphone invalide');
     return p;
+  }
+
+  /** Pays de l'utilisateur : celui choisi dans l'application (en-tête X-Country), France par défaut. */
+  country(): string {
+    const c = currentCountry();
+    return c && DIAL_PREFIX[c] ? c : 'FR';
   }
 
   async register(dto: RegisterDto) {
@@ -47,6 +54,7 @@ export class AuthService {
       lastName: dto.lastName.trim(),
       email,
       phone,
+      countryCode: this.country(),
       passwordHash: await bcrypt.hash(dto.password, 12),
       isGuest: false,
       termsAcceptedAt: now,
@@ -77,7 +85,7 @@ export class AuthService {
 
   async login(dto: LoginDto, userAgent?: string, ip?: string) {
     const id = dto.identifier.trim().toLowerCase();
-    const phone = normalizePhone(id);
+    const phone = normalizePhone(id, currentCountry());
     const user = await this.prisma.user.findFirst({ where: { deletedAt: null, OR: [{ email: id }, ...(phone ? [{ phone }] : [])] } });
     const ipHits = await this.redis.hit(`login-ip:${ip ?? 'na'}`, 300);
     if (ipHits > 30) throw new DomainError('TOO_MANY_ATTEMPTS', 'Trop de tentatives', HttpStatus.TOO_MANY_REQUESTS);

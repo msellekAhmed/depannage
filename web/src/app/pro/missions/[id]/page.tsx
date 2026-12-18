@@ -13,7 +13,7 @@ import { CATEGORY_ICONS, GEARBOX, INCIDENTS, LOCATION_TYPES, MOTORISATIONS, VEHI
 import { useRealtime } from '@/lib/realtime';
 
 interface Quote { id: string; version: number; status: string; priceType: string; reason?: string; subtotalHtCents: number; vatCents: number; totalTtcCents: number; items: Array<{ label: string; totalHtCents: number; kind: string }> }
-interface Detail {
+interface Detail { currency?: string;
   id: string; reference: string; status: string; category: string; lat: number; lng: number; address: string; addressComplement?: string; accessNotes?: string; locationType: string; vehicleAccessible: boolean;
   destAddress?: string; destLat?: number; destLng?: number; description?: string; dangerReported: boolean; diagnosticAnswers?: Record<string, unknown>;
   service: { name: string; code: string; requiresDestination: boolean }; vehicle: { brand: string; model: string; plate?: string; type: string; motorisation: string; gearbox?: string; comments?: string };
@@ -102,9 +102,9 @@ function Mission() {
             {r.status === 'ACCEPTED' && <Button size="lg" busy={busy} onClick={() => act('departure')}>🚚 Je pars vers le client</Button>}
             {r.status === 'EN_ROUTE' && <Button size="lg" busy={busy} onClick={() => act('arrival')}>📍 Je suis arrivé</Button>}
             {r.status === 'ARRIVED' && <Button size="lg" busy={busy} onClick={() => act('diagnosis')}>🔍 Commencer le diagnostic</Button>}
-            {['DIAGNOSIS', 'APPROVED'].includes(r.status) && <Button size="lg" busy={busy} onClick={() => act('start', {})}>🔧 Démarrer l’intervention ({current ? eur(current.totalTtcCents) : '—'})</Button>}
+            {['DIAGNOSIS', 'APPROVED'].includes(r.status) && <Button size="lg" busy={busy} onClick={() => act('start', {})}>🔧 Démarrer l’intervention ({current ? eur(current.totalTtcCents, r.currency) : '—'})</Button>}
             {['ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS'].includes(r.status) && <Button size="lg" variant="secondary" onClick={() => setQuoteOpen(true)}>📝 Nouveau devis</Button>}
-            {r.status === 'AWAITING_APPROVAL' && <Alert tone="amber">Devis v{proposed?.version} ({proposed && eur(proposed.totalTtcCents)}) en attente d’accord du client. N’effectuez aucun travail supplémentaire avant acceptation.</Alert>}
+            {r.status === 'AWAITING_APPROVAL' && <Alert tone="amber">Devis v{proposed?.version} ({proposed && eur(proposed.totalTtcCents, r.currency)}) en attente d’accord du client. N’effectuez aucun travail supplémentaire avant acceptation.</Alert>}
             {r.status === 'IN_PROGRESS' && <Button size="lg" variant="accent" onClick={() => setCompleteOpen(true)}>✅ Terminer l’intervention</Button>}
             {!isActive && <div className="text-sm text-slate-600">Mission clôturée.</div>}
           </div>
@@ -145,7 +145,7 @@ function Mission() {
               <div className="flex items-center gap-2 font-semibold">Prix convenu avec le client <Badge>v{current.version}</Badge></div>
               <Badge tone="green">💶 Espèces · 0 % commission</Badge>
             </div>
-            <div className="font-display text-3xl font-bold text-brand-900">{eur(r.payment.finalPriceCents ?? current.totalTtcCents)} <span className="text-sm font-normal text-slate-500">{r.payment.finalPriceCents != null ? 'encaissé' : 'TTC à encaisser sur place'}</span></div>
+            <div className="font-display text-3xl font-bold text-brand-900">{eur(r.payment.finalPriceCents ?? current.totalTtcCents, r.currency)} <span className="text-sm font-normal text-slate-500">{r.payment.finalPriceCents != null ? 'encaissé' : 'TTC à encaisser sur place'}</span></div>
             {current.items.length > 1 && <div className="mt-3"><PriceBreakdown quote={current} /></div>}
           </Card>
         )}
@@ -168,9 +168,9 @@ function Mission() {
         </Card>
       </aside>
 
-      <QuoteModal open={quoteOpen} onClose={() => setQuoteOpen(false)} id={id} currentCents={current?.totalTtcCents ?? 0} onDone={reload} />
+      <QuoteModal currency={r.currency} open={quoteOpen} onClose={() => setQuoteOpen(false)} id={id} currentCents={current?.totalTtcCents ?? 0} onDone={reload} />
       <IncidentModal open={incidentOpen} onClose={() => setIncidentOpen(false)} id={id} onDone={reload} />
-      <CompleteModal open={completeOpen} onClose={() => setCompleteOpen(false)} id={id} towing={r.service.requiresDestination} dest={r.destAddress} agreedCents={current?.totalTtcCents ?? null} onDone={reload} />
+      <CompleteModal currency={r.currency} open={completeOpen} onClose={() => setCompleteOpen(false)} id={id} towing={r.service.requiresDestination} dest={r.destAddress} agreedCents={current?.totalTtcCents ?? null} onDone={reload} />
     </div>
   );
 }
@@ -193,7 +193,7 @@ function Photos({ ids }: { ids: string[] }) {
 
 const KINDS = { SERVICE: 'Main-d’œuvre', PARTS: 'Pièce', EXTRA: 'Supplément', DISTANCE: 'Kilomètres', TRAVEL: 'Déplacement' };
 
-function QuoteModal({ open, onClose, id, currentCents, onDone }: { open: boolean; onClose: () => void; id: string; currentCents: number; onDone: () => void }) {
+function QuoteModal({ open, onClose, id, currentCents, onDone, currency }: { open: boolean; onClose: () => void; id: string; currentCents: number; onDone: () => void; currency?: string }) {
   const [reason, setReason] = useState('');
   const [priceType, setPriceType] = useState('FIXED');
   const [items, setItems] = useState([{ kind: 'PARTS', label: '', quantity: 1, unit: '' }]);
@@ -220,12 +220,12 @@ function QuoteModal({ open, onClose, id, currentCents, onDone }: { open: boolean
             <Select value={it.kind} options={KINDS} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, kind: e.target.value } : x)))} />
             <Input placeholder="Libellé" value={it.label} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, label: e.target.value } : x)))} />
             <Input type="number" min={1} value={it.quantity} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, quantity: Number(e.target.value) || 1 } : x)))} />
-            <Input placeholder="PU TTC €" inputMode="decimal" value={it.unit} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, unit: e.target.value } : x)))} />
+            <Input placeholder="PU TTC" inputMode="decimal" value={it.unit} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, unit: e.target.value } : x)))} />
             <button onClick={() => setItems(items.filter((_, j) => j !== k))} className="p-2 text-slate-400" aria-label="Supprimer la ligne">✕</button>
           </div>
         ))}
         <Button size="sm" variant="ghost" onClick={() => setItems([...items, { kind: 'SERVICE', label: '', quantity: 1, unit: '' }])}>+ Ajouter une ligne</Button>
-        <div className="text-right text-sm">Supplément : <strong>{eur(extra)} TTC</strong> · Nouveau total à encaisser : <strong>{eur(currentCents + extra)}</strong></div>
+        <div className="text-right text-sm">Supplément : <strong>{eur(extra, currency)} TTC</strong> · Nouveau total à encaisser : <strong>{eur(currentCents + extra, currency)}</strong></div>
         <Alert>{error}</Alert>
         <Button className="w-full" onClick={submit} disabled={reason.length < 5 || !items.length || items.some((i) => i.label.length < 2 || !i.unit)}>Envoyer au client</Button>
       </div>
@@ -260,7 +260,7 @@ function IncidentModal({ open, onClose, id, onDone }: { open: boolean; onClose: 
   );
 }
 
-function CompleteModal({ open, onClose, id, towing, dest, agreedCents, onDone }: { open: boolean; onClose: () => void; id: string; towing: boolean; dest?: string; agreedCents: number | null; onDone: () => void }) {
+function CompleteModal({ open, onClose, id, towing, dest, agreedCents, onDone, currency }: { open: boolean; onClose: () => void; id: string; towing: boolean; dest?: string; agreedCents: number | null; onDone: () => void; currency?: string }) {
   const [note, setNote] = useState('');
   const [cash, setCash] = useState(agreedCents != null ? (agreedCents / 100).toFixed(2).replace('.', ',') : '');
   const cashCents = Math.round(parseFloat(cash.replace(',', '.')) * 100);
@@ -299,7 +299,7 @@ function CompleteModal({ open, onClose, id, towing, dest, agreedCents, onDone }:
   return (
     <Modal open={open} onClose={onClose} title="Clôturer l’intervention">
       <div className="space-y-3">
-        <Field label="Montant encaissé en espèces (€ TTC)" hint={agreedCents != null ? `Prix convenu : ${eur(agreedCents)} — vous pouvez encaisser moins, jamais plus.` : undefined} error={agreedCents != null && cashCents > agreedCents ? 'Supérieur au prix convenu : proposez d’abord un nouveau devis au client.' : null}>
+        <Field label="Montant encaissé en espèces (TTC)" hint={agreedCents != null ? `Prix convenu : ${eur(agreedCents, currency)} — vous pouvez encaisser moins, jamais plus.` : undefined} error={agreedCents != null && cashCents > agreedCents ? 'Supérieur au prix convenu : proposez d’abord un nouveau devis au client.' : null}>
           <Input inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} />
         </Field>
         {towing && (
@@ -311,7 +311,7 @@ function CompleteModal({ open, onClose, id, towing, dest, agreedCents, onDone }:
         )}
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Compte rendu (facultatif)" />
         <Alert>{error}</Alert>
-        <Button variant="accent" className="w-full" size="lg" busy={busy} disabled={cashInvalid} onClick={submit}>Clôturer — {Number.isFinite(cashCents) ? eur(cashCents) : '—'} encaissés</Button>
+        <Button variant="accent" className="w-full" size="lg" busy={busy} disabled={cashInvalid} onClick={submit}>Clôturer — {Number.isFinite(cashCents) ? eur(cashCents, currency) : '—'} encaissés</Button>
       </div>
     </Modal>
   );

@@ -274,9 +274,9 @@ class _OfferCardState extends State<_OfferCard> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(o['regulated'] == true ? 'TARIF RÉGLEMENTÉ' : 'PRIX RECOMMANDÉ', style: const TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                Text(eur(o['recommendedPriceCents']), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.petrol)),
-                if (o['estimate'] != null && o['regulated'] != true) Text('Client : ${eur(o['estimate']['minCents'])} – ${eur(o['estimate']['maxCents'])}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text('Espèces · 0 % commission${o['maxAllowedCents'] != null ? ' · max ${eur(o['maxAllowedCents'])}' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(eur(o['recommendedPriceCents'], o['currency']), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.petrol)),
+                if (o['estimate'] != null && o['regulated'] != true) Text('Client : ${eur(o['estimate']['minCents'], o['currency'])} – ${eur(o['estimate']['maxCents'], o['currency'])}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text('Espèces · 0 % commission${o['maxAllowedCents'] != null ? ' · max ${eur(o['maxAllowedCents'], o['currency'])}' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
               ])),
               SizedBox(width: 110, child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18), decoration: const InputDecoration(labelText: 'Votre prix €', isDense: true))),
             ]),
@@ -285,7 +285,7 @@ class _OfferCardState extends State<_OfferCard> {
           Row(children: [
             Expanded(child: BusyButton('Refuser', outlined: true, onPressed: widget.busy || left == 0 ? null : () async => widget.onReject())),
             const SizedBox(width: 8),
-            Expanded(flex: 2, child: BusyButton(cents != null ? 'Accepter à ${eur(cents)}' : 'Accepter', busy: widget.busy, onPressed: left == 0 || invalid ? null : () async => widget.onAccept(cents!))),
+            Expanded(flex: 2, child: BusyButton(cents != null ? 'Accepter à ${eur(cents, o['currency'])}' : 'Accepter', busy: widget.busy, onPressed: left == 0 || invalid ? null : () async => widget.onAccept(cents!))),
           ]),
         ]),
       ),

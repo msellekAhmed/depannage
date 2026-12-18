@@ -24,9 +24,19 @@ export class ProvidersService {
 
   /** Inscription professionnelle (DEP-001, parcours C et D). */
   async register(dto: RegisterProviderDto, current?: AuthUser) {
+    const countryCode = this.auth.country();
+    // Identifiant d'entreprise : SIRET à 14 chiffres en France, numéro local ailleurs
+    const bizId = (v?: string) => {
+      if (!v) return v;
+      const clean = v.replace(/\s+/g, '').toUpperCase();
+      if (countryCode === 'FR' && !/^\d{14}$/.test(clean)) throw Errors.invalid('SIRET_INVALID', 'SIRET invalide (14 chiffres)');
+      return clean;
+    };
+    dto.siret = bizId(dto.siret);
+    if (dto.company) dto.company.siret = bizId(dto.company.siret)!;
     if (dto.accountType === 'COMPANY' && !dto.company) throw Errors.invalid('COMPANY_REQUIRED', 'Informations entreprise obligatoires');
     if (dto.accountType === 'COMPANY' && (await this.prisma.company.findUnique({ where: { siret: dto.company!.siret } }))) {
-      throw Errors.conflict('SIRET_TAKEN', 'Une entreprise est déjà inscrite avec ce SIRET');
+      throw Errors.conflict('SIRET_TAKEN', 'Une entreprise est déjà inscrite avec ce numéro');
     }
     let userId = current?.id;
     let otpInfo: Record<string, unknown> = {};
@@ -38,7 +48,7 @@ export class ProvidersService {
       const now = new Date();
       const u = await this.prisma.user.create({
         data: {
-          firstName: dto.account.firstName, lastName: dto.account.lastName, phone, email, roles: [],
+          firstName: dto.account.firstName, lastName: dto.account.lastName, phone, email, roles: [], countryCode,
           passwordHash: await bcrypt.hash(dto.account.password, 12), termsAcceptedAt: now, privacyAcceptedAt: now,
         },
       });
@@ -53,17 +63,17 @@ export class ProvidersService {
       if (dto.accountType === 'INDEPENDENT') {
         roles.add('PROVIDER');
         await tx.user.update({ where: { id: user.id }, data: { roles: [...roles] } });
-        const p = await tx.providerProfile.create({ data: { userId: user.id, kind: 'INDEPENDENT', siret: dto.siret, legalStatus: dto.legalStatus, address: dto.address } });
+        const p = await tx.providerProfile.create({ data: { userId: user.id, kind: 'INDEPENDENT', siret: dto.siret, legalStatus: dto.legalStatus, address: dto.address, countryCode } });
         return { providerId: p.id };
       }
       const c = dto.company!;
       roles.add('COMPANY_ADMIN');
       if (dto.ownerIsTechnician) roles.add('PROVIDER');
       await tx.user.update({ where: { id: user.id }, data: { roles: [...roles] } });
-      const company = await tx.company.create({ data: { ...c, members: { create: { userId: user.id, role: 'OWNER' } } } });
+      const company = await tx.company.create({ data: { ...c, countryCode, members: { create: { userId: user.id, role: 'OWNER' } } } });
       let providerId: string | undefined;
       if (dto.ownerIsTechnician) {
-        const p = await tx.providerProfile.create({ data: { userId: user.id, kind: 'COMPANY_MEMBER', companyId: company.id, authorizedByCompany: true } });
+        const p = await tx.providerProfile.create({ data: { userId: user.id, kind: 'COMPANY_MEMBER', companyId: company.id, authorizedByCompany: true, countryCode } });
         providerId = p.id;
       }
       return { companyId: company.id, providerId };

@@ -1,3 +1,4 @@
+import { countryMiddleware } from './common/context/request-context';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
@@ -6,6 +7,7 @@ import { AppConfig } from './config/app-config';
 export function configureApp(app: INestApplication) {
   const cfg = app.get(AppConfig);
   app.use(helmet());
+  app.use(countryMiddleware);
   app.enableCors({ origin: cfg.corsOrigins, credentials: true });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.getHttpAdapter().getInstance().set('trust proxy', 1);

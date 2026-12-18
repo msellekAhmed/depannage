@@ -11,7 +11,7 @@ import { dateTime, eur } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { CATEGORY_ICONS, GEARBOX, MOTORISATIONS, VEHICLE_TYPES } from '@/lib/labels';
 
-interface Req { id: string; reference: string; status: string; category: string; createdAt: string; address: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number }>; intervention?: { finalPriceCents: number | null } | null }
+interface Req { currency?: string; id: string; reference: string; status: string; category: string; createdAt: string; address: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number }>; intervention?: { finalPriceCents: number | null } | null }
 interface Vehicle { id: string; type: string; brand: string; model: string; plate?: string; motorisation: string; gearbox?: string; year?: number }
 
 export default function AccountPage() {
@@ -60,7 +60,7 @@ function Requests() {
             </div>
             <div className="text-right">
               <StatusBadge status={r.status} />
-              {(r.intervention?.finalPriceCents ?? r.quotes.at(-1)?.totalTtcCents) != null && <div className="mt-1 text-sm font-semibold">{eur(r.intervention?.finalPriceCents ?? r.quotes.at(-1)!.totalTtcCents)} <span className="text-xs font-normal text-slate-500">espèces</span></div>}
+              {(r.intervention?.finalPriceCents ?? r.quotes.at(-1)?.totalTtcCents) != null && <div className="mt-1 text-sm font-semibold">{eur(r.intervention?.finalPriceCents ?? r.quotes.at(-1)!.totalTtcCents, r.currency)} <span className="text-xs font-normal text-slate-500">espèces</span></div>}
             </div>
           </Card>
         </Link>

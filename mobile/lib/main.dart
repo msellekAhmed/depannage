@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/api.dart';
+import 'core/country.dart';
 import 'core/theme.dart';
 import 'core/realtime.dart';
 import 'screens/auth/login_screen.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
   await Api.I.init();
+  await CountryStore.I.init();
   runApp(const DepannageApp());
 }
 

@@ -17,7 +17,8 @@ export class LocationInputDto {
   @ApiProperty() @IsLongitude() lng: number;
   @ApiProperty() @IsString() @Length(3, 300) address: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) city?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(/^\d{5}$/) postalCode?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/) postalCode?: string;
+  @ApiPropertyOptional({ description: 'Pays (ISO 3166-1 alpha-2), FR par défaut' }) @IsOptional() @Matches(/^[A-Za-z]{2}$/) countryCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) complement?: string;
   @ApiProperty({ enum: LocationType }) @IsEnum(LocationType) locationType: LocationType;
   @ApiProperty({ description: 'Le véhicule est-il accessible au dépanneur ?' }) @IsBoolean() vehicleAccessible: boolean;

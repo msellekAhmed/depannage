@@ -119,7 +119,7 @@ class _RequestScreenState extends State<RequestScreen> {
             if (status == 'EN_ROUTE' && track?['etaSeconds'] != null) Text('Arrivée dans ~${minutes(track!['etaSeconds'])}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Brand.coral)),
             if (status == 'CANCELLED') Text(r['cancellationReason'] == 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel disponible. Vous n’avez rien à régler.' : 'Motif : ${r['cancellationReason'] ?? '—'} · annulation gratuite'),
           ]),
-          if (sel?['awaitingChoice'] == true) _ChooseAgain(id: widget.id, center: me, declined: sel!['declinedCount'] ?? 0, onDone: _load),
+          if (sel?['awaitingChoice'] == true) _ChooseAgain(id: widget.id, currency: r['currency'], center: me, declined: sel!['declinedCount'] ?? 0, onDone: _load),
           if (r['dangerReported'] == true && live) const InfoBanner('Restez en sécurité, à l’écart de la circulation. Urgence : 112.', color: Colors.red),
           MapView(center: pro ?? me, zoom: pro != null ? 13 : 15, pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', Brand.teal)], line: pro != null ? [pro, me] : null),
           const SizedBox(height: 12),
@@ -127,7 +127,7 @@ class _RequestScreenState extends State<RequestScreen> {
             Section(title: 'Nouveau devis — votre accord est nécessaire', color: const Color(0xFFFFF2EE), children: [
               if (proposed['reason'] != null) Text('Motif : « ${proposed['reason']} »'),
               PriceBreakdown(proposed),
-              if (accepted.isNotEmpty) Text('Prix convenu jusqu’ici : ${eur(accepted['totalTtcCents'])} TTC · réglé en espèces', style: const TextStyle(color: Colors.grey)),
+              if (accepted.isNotEmpty) Text('Prix convenu jusqu’ici : ${eur(accepted['totalTtcCents'], r['currency'])} TTC · réglé en espèces', style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: BusyButton('Refuser', outlined: true, onPressed: () async { await runAction(context, () => Api.I.post('/quotes/${proposed['id']}/reject')); _load(); })),
@@ -201,7 +201,7 @@ class _PriceCard extends StatelessWidget {
     if (['CANCELLED', 'FAILED'].contains(status) && finalPrice == null) return const SizedBox.shrink();
     final min = r['estimateMinCents'], max = r['estimateMaxCents'];
     final title = finalPrice != null ? 'MONTANT À RÉGLER AU DÉPANNEUR' : agreed != null ? 'PRIX ANNONCÉ PAR VOTRE DÉPANNEUR' : 'ESTIMATION';
-    final value = finalPrice != null ? eur(finalPrice) : agreed != null ? eur(agreed) : min != null ? (min == max ? eur(min) : '${eur(min)} – ${eur(max)}') : '—';
+    final value = finalPrice != null ? eur(finalPrice, r['currency']) : agreed != null ? eur(agreed, r['currency']) : min != null ? (min == max ? eur(min, r['currency']) : '${eur(min, r['currency'])} – ${eur(max, r['currency'])}') : '—';
     final text = finalPrice != null
         ? 'Réglez ce montant directement au dépanneur, en espèces. Aucun paiement ne transite par l’application.'
         : agreed != null
@@ -262,9 +262,10 @@ class _WaitingForState extends State<_WaitingFor> {
 class _ChooseAgain extends StatefulWidget {
   final String id;
   final LatLng center;
+  final String? currency;
   final int declined;
   final VoidCallback onDone;
-  const _ChooseAgain({required this.id, required this.center, required this.declined, required this.onDone});
+  const _ChooseAgain({required this.id, this.currency, required this.center, required this.declined, required this.onDone});
   @override
   State<_ChooseAgain> createState() => _ChooseAgainState();
 }
@@ -298,7 +299,7 @@ class _ChooseAgainState extends State<_ChooseAgain> {
     return Section(title: 'Choisissez un autre dépanneur', color: const Color(0xFFFFF2EE), children: [
       Text(widget.declined > 0 ? 'Le dépanneur choisi n’a pas pu prendre votre demande. Elle reste active : choisissez-en un autre ou laissez-nous trouver le plus proche.' : 'Le dépanneur choisi n’est plus disponible. Choisissez-en un autre.'),
       const SizedBox(height: 10),
-      if (providers == null) const Center(child: CircularProgressIndicator()) else ProviderPicker(center: widget.center, providers: providers!, selectedId: pick, onSelect: (id) => setState(() => pick = id)),
+      if (providers == null) const Center(child: CircularProgressIndicator()) else ProviderPicker(center: widget.center, currency: widget.currency, providers: providers!, selectedId: pick, onSelect: (id) => setState(() => pick = id)),
       const SizedBox(height: 8),
       BusyButton(chosen != null ? 'Envoyer à ${chosen['name']}' : 'Choisir un dépanneur', color: Brand.coral, onPressed: chosen?['selectable'] == true
           ? () async {

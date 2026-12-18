@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, RequestStatus, VerificationStatus } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
+import { CountriesService } from '../geo/countries.service';
+import { CountryDto } from './admin.dto';
 import { AuthUser } from '../../common/auth/auth-user';
 import { Errors } from '../../common/http/errors';
 import { paged } from '../../common/http/pagination';
@@ -49,6 +51,7 @@ export class AdminService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private countriesSvc: CountriesService,
     private settings: SettingsService,
     private notifications: NotificationsService,
     private lifecycle: LifecycleService,
@@ -352,5 +355,23 @@ export class AdminService {
     await this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
     await this.audit.log(u, grant ? 'staff.grant' : 'staff.revoke', 'user', userId, { before: { roles: target.roles }, after: { roles } });
     return { roles };
+  }
+
+  async countries() {
+    return this.prisma.country.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+  }
+
+  async saveCountry(u: AuthUser, rawCode: string, dto: CountryDto) {
+    const code = rawCode.toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) throw Errors.invalid('COUNTRY_INVALID', 'Code pays invalide (2 lettres)');
+    if (code === 'FR' && dto.active === false) throw Errors.invalid('COUNTRY_REQUIRED', 'La France ne peut pas être désactivée');
+    const before = await this.prisma.country.findUnique({ where: { code } });
+    if (!before && (!dto.name || !dto.phonePrefix || !dto.currency)) throw Errors.invalid('COUNTRY_INCOMPLETE', 'Nom, indicatif et devise obligatoires');
+    const c = before
+      ? await this.prisma.country.update({ where: { code }, data: dto })
+      : await this.prisma.country.create({ data: { code, name: dto.name!, phonePrefix: dto.phonePrefix!, currency: dto.currency!, ...dto } });
+    this.countriesSvc.invalidate();
+    await this.audit.log(u, 'country.saved', 'country', code, { before, after: dto });
+    return c;
   }
 }

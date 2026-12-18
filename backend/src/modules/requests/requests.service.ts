@@ -7,7 +7,8 @@ import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { suggestServices } from '../../domain/diagnostic';
-import { isValidFrenchishCoordinate } from '../../domain/geo';
+import { isInServiceRegion } from '../../domain/geo';
+import { CountriesService } from '../geo/countries.service';
 import { ACTIVE_MISSION, TERMINAL } from '../../domain/request-state-machine';
 import { CatalogService } from '../catalog/catalog.service';
 import { RoutingService } from '../geo/routing.service';
@@ -28,6 +29,7 @@ export class RequestsService {
     private lifecycle: LifecycleService,
     private files: FilesService,
     private notifications: NotificationsService,
+    private countries: CountriesService,
   ) {}
 
   private async vehicleOf(u: AuthUser, vehicleId: string) {
@@ -41,7 +43,7 @@ export class RequestsService {
    * avec l'estimation de prix présentée avant confirmation (CLI-003 étapes 5 à 7, REG-021).
    */
   async options(u: AuthUser, dto: RequestOptionsDto) {
-    if (!isValidFrenchishCoordinate(dto.location)) throw Errors.invalid('LOCATION_OUT_OF_AREA', 'Localisation hors zone de service');
+    if (!isInServiceRegion(dto.location)) throw Errors.invalid('LOCATION_OUT_OF_AREA', 'Localisation hors zone de service');
     const vehicle = await this.vehicleOf(u, dto.vehicleId);
     const services = await this.prisma.service.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
     const suggested = suggestServices(dto.category, dto.answers ?? {}, vehicle.motorisation);
@@ -76,7 +78,7 @@ export class RequestsService {
       lat: dto.location.lat, lng: dto.location.lng, postalCode: dto.location.postalCode, locationType: dto.location.locationType, service: s,
       vehicle, towDistanceKm: routeMeters != null ? routeMeters / 1000 : undefined,
     };
-    const est = await this.pricing.estimate({ service: s, postalCode: dto.location.postalCode, locationType: dto.location.locationType, towDistanceKm: subject.towDistanceKm });
+    const est = await this.pricing.estimate({ service: s, postalCode: dto.location.postalCode, countryCode: dto.location.countryCode, locationType: dto.location.locationType, towDistanceKm: subject.towDistanceKm });
     // Disponibilité = dépanneurs en ligne dont la zone couvre le lieu (ceux que le client pourra choisir sur la carte)
     const map = await this.matching.providerMap(subject, est);
     const etas = map.providers.filter((p) => p.selectable && p.etaSeconds != null).map((p) => p.etaSeconds!);
@@ -87,6 +89,7 @@ export class RequestsService {
       bestEta: etas.length ? Math.min(...etas) : null,
       map,
       estimate: est && {
+        currency: est.currency,
         minCents: est.minCents, maxCents: est.maxCents, recommendedCents: est.recommendedCents, regulated: est.regulated,
         priceType: est.priceType, flags: est.flags, paymentMethod: 'CASH' as const, platformFeesCents: 0,
         note: est.regulated
@@ -98,7 +101,7 @@ export class RequestsService {
 
   /** Carte : dépanneurs couvrant le lieu, disponibilité et prix approximatif, avant confirmation. */
   async providersMap(u: AuthUser, dto: ProvidersMapDto) {
-    if (!isValidFrenchishCoordinate(dto.location)) throw Errors.invalid('LOCATION_OUT_OF_AREA', 'Localisation hors zone de service');
+    if (!isInServiceRegion(dto.location)) throw Errors.invalid('LOCATION_OUT_OF_AREA', 'Localisation hors zone de service');
     const vehicle = await this.vehicleOf(u, dto.vehicleId);
     const service = await this.prisma.service.findUnique({ where: { id: dto.serviceId } });
     if (!service || !service.active || !CatalogService.isCompatible(service, vehicle)) throw Errors.invalid('SERVICE_INCOMPATIBLE', 'Prestation incompatible avec ce véhicule');
@@ -115,8 +118,8 @@ export class RequestsService {
       requestId: r.id, lat: r.lat, lng: r.lng, postalCode: r.postalCode, locationType: r.locationType, service: r.service, vehicle: r.vehicle,
       towDistanceKm: r.routeDistanceMeters ? r.routeDistanceMeters / 1000 : undefined,
     };
-    const est = await this.pricing.estimate({ service: r.service, postalCode: r.postalCode, locationType: r.locationType, towDistanceKm: subject.towDistanceKm });
-    return { estimate: est && { minCents: est.minCents, maxCents: est.maxCents, recommendedCents: est.recommendedCents, regulated: est.regulated }, ...(await this.matching.providerMap(subject, est)) };
+    const est = await this.pricing.estimate({ service: r.service, postalCode: r.postalCode, countryCode: r.countryCode, locationType: r.locationType, towDistanceKm: subject.towDistanceKm });
+    return { estimate: est && { currency: est.currency, minCents: est.minCents, maxCents: est.maxCents, recommendedCents: est.recommendedCents, regulated: est.regulated }, ...(await this.matching.providerMap(subject, est)) };
   }
 
   /** Le client choisit (ou rechoisit) un dépanneur pour sa demande en attente. */
@@ -166,6 +169,7 @@ export class RequestsService {
     const service = await this.prisma.service.findUnique({ where: { id: dto.serviceId } });
     if (!service || !service.active) throw Errors.invalid('SERVICE_UNAVAILABLE', 'Prestation indisponible');
     if (service.requiresDestination && !dto.destination) throw Errors.invalid('DESTINATION_REQUIRED', 'Destination obligatoire pour un remorquage');
+    const country = await this.countries.require(dto.location.countryCode);
     const options = await this.options(u, dto);
     const opt = options.services.find((s) => s.service.id === dto.serviceId);
     if (!opt) throw Errors.invalid('SERVICE_INCOMPATIBLE', 'Prestation incompatible avec ce véhicule');
@@ -191,6 +195,7 @@ export class RequestsService {
           diagnosticAnswers: (dto.answers ?? {}) as never, description: dto.description, accessNotes: dto.accessNotes, dangerReported: !!dto.dangerReported,
           locationType: dto.location.locationType, vehicleAccessible: dto.location.vehicleAccessible,
           lat: dto.location.lat, lng: dto.location.lng, address: dto.location.address, city: dto.location.city, postalCode: dto.location.postalCode, addressComplement: dto.location.complement,
+          countryCode: country.code, currency: country.currency,
           destinationType: dto.destination?.type, destLat: dto.destination?.lat, destLng: dto.destination?.lng, destAddress: dto.destination?.address,
           routeDistanceMeters: options.route?.distanceMeters, status: 'PENDING',
           estimateMinCents: estimate?.minCents, estimateMaxCents: estimate?.maxCents, recommendedPriceCents: estimate?.recommendedCents,

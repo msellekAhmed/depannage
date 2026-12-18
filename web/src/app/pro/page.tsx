@@ -14,7 +14,7 @@ import { blockerLabel, CATEGORY_ICONS, DOC_TYPES, VERIFICATION } from '@/lib/lab
 import { useRealtime } from '@/lib/realtime';
 
 interface Me { id: string; kind: string; verificationStatus: string; availability: string; blockers: string[]; missingDocuments: string[]; serviceDocumentGaps: Array<{ name: string; missing: string[] }>; ratingAvg: number; ratingCount: number; activeVehicleId?: string; ownedVehicles: Array<{ id: string; plate: string; type: string }>; companyVehicles: Array<{ id: string; plate: string; type: string }>; company?: { legalName: string } }
-interface Mission { id: string; reference: string; status: string; category: string; address: string; createdAt: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number; status: string }>; intervention?: { finalPriceCents: number | null; completedAt: string | null } | null }
+interface Mission { id: string; reference: string; currency?: string; status: string; category: string; address: string; createdAt: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number; status: string }>; intervention?: { finalPriceCents: number | null; completedAt: string | null } | null }
 const agreedOf = (m: Mission) => m.quotes.find((q) => q.status === 'ACCEPTED')?.totalTtcCents ?? null;
 
 export default function ProPage() {
@@ -206,7 +206,7 @@ function MissionList({ data, empty }: { data: Mission[] | null; empty: string })
             </div>
             <div className="text-right">
               <StatusBadge status={m.status} />
-              {(m.intervention?.finalPriceCents ?? agreedOf(m)) != null && <div className="mt-1 text-sm font-semibold">{eur(m.intervention?.finalPriceCents ?? agreedOf(m))}{m.intervention?.finalPriceCents != null && <span className="text-xs font-normal text-slate-500"> encaissé</span>}</div>}
+              {(m.intervention?.finalPriceCents ?? agreedOf(m)) != null && <div className="mt-1 text-sm font-semibold">{eur(m.intervention?.finalPriceCents ?? agreedOf(m), m.currency)}{m.intervention?.finalPriceCents != null && <span className="text-xs font-normal text-slate-500"> encaissé</span>}</div>}
             </div>
           </Card>
         </Link>
@@ -232,11 +232,11 @@ function Earnings() {
       <div className="text-sm text-slate-500">30 derniers jours</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Missions réalisées" value={d.completedMissions} hint={`${d.missions} reçues`} />
-        <Stat label="Encaissé (espèces)" value={eur(d.cashCollectedCents)} hint="Montants déclarés à la clôture" />
-        <Stat label="Prix moyen" value={eur(d.averagePriceCents)} />
-        <Stat label="Frais plateforme" value={eur(d.platformFeesCents)} hint="Gratuit pendant le lancement" />
+        <Stat label="Encaissé (espèces)" value={eur(d.cashCollectedCents, rows[0]?.currency)} hint="Montants déclarés à la clôture" />
+        <Stat label="Prix moyen" value={eur(d.averagePriceCents, rows[0]?.currency)} />
+        <Stat label="Frais plateforme" value={eur(d.platformFeesCents, rows[0]?.currency)} hint="Gratuit pendant le lancement" />
       </div>
-      <Table head={['Date', 'Mission', 'Prix convenu', 'Encaissé']} rows={rows.map((m) => [dateTime(m.intervention?.completedAt ?? m.createdAt), `${m.service.name} · ${m.reference}`, eur(agreedOf(m)), <strong key="c">{eur(m.intervention!.finalPriceCents)}</strong>])} empty="Aucune mission encaissée" />
+      <Table head={['Date', 'Mission', 'Prix convenu', 'Encaissé']} rows={rows.map((m) => [dateTime(m.intervention?.completedAt ?? m.createdAt), `${m.service.name} · ${m.reference}`, eur(agreedOf(m), m.currency), <strong key="c">{eur(m.intervention!.finalPriceCents, m.currency)}</strong>])} empty="Aucune mission encaissée" />
     </div>
   );
 }

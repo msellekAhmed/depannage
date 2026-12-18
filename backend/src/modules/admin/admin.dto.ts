@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { BreakdownCategory, DocumentStatus, DocumentType, EquipmentType, LocationType, Motorisation, PriceType, RequestStatus, VehicleType, VerificationStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { PageQuery } from '../../common/http/pagination';
 
 export class DashboardQuery {
@@ -98,4 +98,16 @@ export class AuditQuery extends PageQuery {
 export class StaffDto {
   @IsIn(['ADMIN', 'SUPPORT']) role: 'ADMIN' | 'SUPPORT';
   @Type(() => Boolean) @IsBoolean() grant: boolean;
+}
+
+/** Pays desservi (création ou mise à jour). */
+export class CountryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 80) name?: string;
+  @ApiPropertyOptional({ example: '+212' }) @IsOptional() @Matches(/^\+[1-9]\d{0,3}$/) phonePrefix?: string;
+  @ApiPropertyOptional({ example: 'MAD' }) @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
+  @ApiPropertyOptional({ description: 'Barème France (euros) × facteur = montants en devise locale' }) @IsOptional() @IsNumber() @Min(0.01) @Max(100000) priceFactor?: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() highwayRegulated?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 60) businessIdLabel?: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() active?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsInt() sortOrder?: number;
 }

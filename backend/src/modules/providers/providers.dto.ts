@@ -6,7 +6,8 @@ import {
   IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 
-const SIRET = /^\d{14}$/;
+/** Identifiant d'entreprise : SIRET (France, contrôlé à l'inscription) ou numéro local (BCE, ICE, NIF…). */
+const SIRET = /^[A-Za-z0-9][A-Za-z0-9 .\/-]{3,29}$/;
 
 export class ProviderAccountDto {
   @ApiProperty() @IsString() @Length(1, 80) firstName: string;
@@ -21,7 +22,7 @@ export class ProviderAccountDto {
 export class CompanyInfoDto {
   @ApiProperty() @IsString() @Length(2, 160) legalName: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(160) tradeName?: string;
-  @ApiProperty() @Matches(SIRET, { message: 'SIRET invalide (14 chiffres)' }) siret: string;
+  @ApiProperty() @Matches(SIRET, { message: 'Numéro d’entreprise invalide' }) siret: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) vatNumber?: string;
   @ApiProperty() @IsString() @Length(5, 300) headOfficeAddress: string;
   @ApiProperty() @IsString() @Length(2, 160) legalRepresentative: string;
@@ -33,7 +34,7 @@ export class RegisterProviderDto {
   @ApiProperty({ enum: ['INDEPENDENT', 'COMPANY'] }) @IsIn(['INDEPENDENT', 'COMPANY']) accountType: 'INDEPENDENT' | 'COMPANY';
   @ApiPropertyOptional({ type: ProviderAccountDto, description: 'Omis si l’appelant est déjà authentifié' })
   @IsOptional() @ValidateNested() @Type(() => ProviderAccountDto) account?: ProviderAccountDto;
-  @ApiPropertyOptional({ description: 'Indépendant : SIRET' }) @IsOptional() @Matches(SIRET, { message: 'SIRET invalide' }) siret?: string;
+  @ApiPropertyOptional({ description: 'Indépendant : SIRET' }) @IsOptional() @Matches(SIRET, { message: 'Numéro d’entreprise invalide' }) siret?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) legalStatus?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) address?: string;
   @ApiPropertyOptional({ type: CompanyInfoDto }) @IsOptional() @ValidateNested() @Type(() => CompanyInfoDto) company?: CompanyInfoDto;

@@ -13,7 +13,7 @@ import { useApi } from '@/lib/hooks';
 import { CATEGORY_ICONS, LOCATION_TYPES, STATUS } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
-interface R {
+interface R { currency?: string;
   id: string; reference: string; status: string; category: string; lat: number; lng: number; address: string; locationType: string; destAddress?: string; description?: string; dangerReported: boolean; createdAt: string;
   cancellationReason?: string; failureReason?: string; searchRound: number; searchRadiusKm?: number;
   estimateMinCents?: number | null; estimateMaxCents?: number | null; recommendedPriceCents?: number | null; intervention?: { finalPriceCents: number | null; completedAt?: string | null } | null;
@@ -99,10 +99,10 @@ function Inner() {
           </Card>
           <Card className="space-y-2 text-sm">
             <div className="font-semibold">Prix (règlement en espèces, sans frais)</div>
-            <div className="flex justify-between"><span>Estimation affichée</span><span>{r.estimateMinCents != null ? `${eur(r.estimateMinCents)} – ${eur(r.estimateMaxCents)}` : '—'}</span></div>
-            <div className="flex justify-between"><span>Prix recommandé</span><span>{eur(r.recommendedPriceCents)}</span></div>
-            <div className="flex justify-between"><span>Prix convenu</span><span>{eur([...r.quotes].reverse().find((q) => q.status === 'ACCEPTED')?.totalTtcCents)}</span></div>
-            <div className="flex justify-between font-semibold"><span>Encaissé (déclaré)</span><span>{eur(r.intervention?.finalPriceCents)}</span></div>
+            <div className="flex justify-between"><span>Estimation affichée</span><span>{r.estimateMinCents != null ? `${eur(r.estimateMinCents, r.currency)} – ${eur(r.estimateMaxCents, r.currency)}` : '—'}</span></div>
+            <div className="flex justify-between"><span>Prix recommandé</span><span>{eur(r.recommendedPriceCents, r.currency)}</span></div>
+            <div className="flex justify-between"><span>Prix convenu</span><span>{eur([...r.quotes].reverse().find((q) => q.status === 'ACCEPTED')?.totalTtcCents, r.currency)}</span></div>
+            <div className="flex justify-between font-semibold"><span>Encaissé (déclaré)</span><span>{eur(r.intervention?.finalPriceCents, r.currency)}</span></div>
           </Card>
           <Card className="space-y-2 text-sm">
             <div className="font-semibold">Messages ({r.messages.length})</div>

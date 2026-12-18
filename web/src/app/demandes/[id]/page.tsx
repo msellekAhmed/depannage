@@ -16,7 +16,7 @@ import { useRealtime } from '@/lib/realtime';
 
 interface QuoteItem { label: string; totalHtCents: number; quantity: number; unitPriceCents: number; kind: string; isAdditional: boolean }
 interface Quote { id: string; version: number; kind: string; status: string; priceType: string; reason?: string; subtotalHtCents: number; vatCents: number; totalTtcCents: number; items: QuoteItem[]; proposedAt: string }
-interface Detail {
+interface Detail { currency?: string;
   id: string; reference: string; status: string; category: string; address: string; locationType: string; lat: number; lng: number; destAddress?: string; destLat?: number; destLng?: number;
   description?: string; dangerReported: boolean; createdAt: string; cancellationReason?: string; failureReason?: string;
   estimateMinCents: number | null; estimateMaxCents: number | null; recommendedPriceCents: number | null;
@@ -145,7 +145,7 @@ function Inner() {
           {isLive && track?.etaSeconds != null && r.status === 'EN_ROUTE' && <div className="text-3xl font-black text-brand-700">Arrivée dans ~{minutes(track.etaSeconds)}</div>}
         </Card>
 
-        {r.selection?.awaitingChoice && <ChooseAgain id={r.id} center={[r.lat, r.lng]} declined={r.selection.declinedCount} onDone={reload} />}
+        {r.selection?.awaitingChoice && <ChooseAgain currency={r.currency} id={r.id} center={[r.lat, r.lng]} declined={r.selection.declinedCount} onDone={reload} />}
 
         <DynamicMap
           center={track && r.status === 'EN_ROUTE' ? [(track.lat + r.lat) / 2, (track.lng + r.lng) / 2] : [r.lat, r.lng]}
@@ -164,7 +164,7 @@ function Inner() {
             <div className="flex items-center gap-2"><Badge tone="amber">Nouveau devis</Badge><span className="font-semibold">Votre accord est nécessaire</span></div>
             {proposed.reason && <p className="text-sm text-slate-700">Motif du dépanneur : « {proposed.reason} »</p>}
             <PriceBreakdown quote={proposed} />
-            {accepted && <p className="text-sm text-slate-500">Prix convenu jusqu’ici : {eur(accepted.totalTtcCents)} TTC · à régler en espèces sur place</p>}
+            {accepted && <p className="text-sm text-slate-500">Prix convenu jusqu’ici : {eur(accepted.totalTtcCents, r.currency)} TTC · à régler en espèces sur place</p>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => act(() => api(`/quotes/${proposed.id}/approve`, { method: 'POST' }))}>Accepter le devis</Button>
               <Button variant="secondary" onClick={() => act(() => api(`/quotes/${proposed.id}/reject`, { method: 'POST' }))}>Refuser</Button>
@@ -262,7 +262,7 @@ function WaitingFor({ provider, expiresAt }: { provider: { name: string; company
 }
 
 /** Le dépanneur choisi a refusé ou n'a pas répondu : le client en choisit un autre, ou laisse la plateforme choisir. */
-function ChooseAgain({ id, center, declined, onDone }: { id: string; center: [number, number]; declined: number; onDone: () => void }) {
+function ChooseAgain({ id, center, declined, onDone, currency }: { id: string; center: [number, number]; declined: number; onDone: () => void; currency?: string }) {
   const [providers, setProviders] = useState<MapProvider[] | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -297,7 +297,7 @@ function ChooseAgain({ id, center, declined, onDone }: { id: string; center: [nu
         <h2 className="text-lg font-semibold">Choisissez un autre dépanneur</h2>
         <p className="text-sm text-slate-600">{declined > 0 ? 'Le dépanneur choisi n’a pas pu prendre votre demande (refus ou absence de réponse).' : 'Le dépanneur choisi n’est plus disponible.'} Votre demande reste active : choisissez-en un autre, ou laissez-nous trouver le plus proche.</p>
       </div>
-      {providers ? <ProviderPicker center={center} providers={providers} selectedId={pick} onSelect={setPick} /> : <Spinner />}
+      {providers ? <ProviderPicker center={center} currency={currency} providers={providers} selectedId={pick} onSelect={setPick} /> : <Spinner />}
       <Alert>{error}</Alert>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={load}>↻ Actualiser</Button>
@@ -323,7 +323,7 @@ function PriceCard({ r }: { r: Detail }) {
             {final != null ? 'Montant à régler au dépanneur' : agreed != null ? 'Prix annoncé par votre dépanneur' : 'Estimation'}
           </div>
           <div className="font-display text-3xl font-bold tabular-nums text-brand-900">
-            {final != null ? eur(final) : agreed != null ? eur(agreed) : r.estimateMinCents != null ? (r.estimateMinCents === r.estimateMaxCents ? eur(r.estimateMinCents) : `${eur(r.estimateMinCents)} – ${eur(r.estimateMaxCents)}`) : '—'}
+            {final != null ? eur(final, r.currency) : agreed != null ? eur(agreed, r.currency) : r.estimateMinCents != null ? (r.estimateMinCents === r.estimateMaxCents ? eur(r.estimateMinCents, r.currency) : `${eur(r.estimateMinCents, r.currency)} – ${eur(r.estimateMaxCents, r.currency)}`) : '—'}
           </div>
           <p className="text-sm text-slate-600">
             {final != null
@@ -334,7 +334,7 @@ function PriceCard({ r }: { r: Detail }) {
                   ? 'Le dépanneur qui accepte vous annoncera son prix ferme avant de partir.'
                   : 'Fourchette indicative.'}
           </p>
-          {final != null && agreed != null && final < agreed && <p className="text-xs text-emerald-700">Le dépanneur a appliqué un montant inférieur au prix convenu ({eur(agreed)}).</p>}
+          {final != null && agreed != null && final < agreed && <p className="text-xs text-emerald-700">Le dépanneur a appliqué un montant inférieur au prix convenu ({eur(agreed, r.currency)}).</p>}
         </div>
         <div className="flex flex-row gap-2 border-t border-sand-200 bg-sand-50 p-5 text-xs font-semibold text-brand-800 sm:flex-col sm:border-l sm:border-t-0">
           <span>💶 Espèces</span><span>0 € de frais</span><span>Annulation gratuite</span>

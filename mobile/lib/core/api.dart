@@ -42,6 +42,8 @@ class Api extends ChangeNotifier {
   final _storage = const FlutterSecureStorage();
   final dio = Dio(BaseOptions(baseUrl: AppConfig.apiUrl, connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 30)));
   String? accessToken;
+  /// Pays choisi (numéros nationaux, recherche d'adresses)
+  String country = 'FR';
   String? _refreshToken;
   SessionUser? user;
   Future<bool>? _refreshing;
@@ -100,7 +102,7 @@ class Api extends ChangeNotifier {
       final r = await dio.request(path,
           data: body,
           queryParameters: query,
-          options: Options(method: method, headers: accessToken != null ? {'authorization': 'Bearer $accessToken'} : null, responseType: bytes ? ResponseType.bytes : ResponseType.json));
+          options: Options(method: method, headers: {'x-country': country, if (accessToken != null) 'authorization': 'Bearer $accessToken'}, responseType: bytes ? ResponseType.bytes : ResponseType.json));
       return r.data;
     } on DioException catch (e) {
       final status = e.response?.statusCode ?? 0;

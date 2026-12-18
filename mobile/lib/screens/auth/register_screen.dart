@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/country.dart';
+import '../../widgets/address_search.dart';
 
 import '../../core/api.dart';
 import '../../widgets/common.dart';
@@ -40,7 +42,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         body: ListView(padding: const EdgeInsets.all(20), children: [
           TextField(controller: first, decoration: const InputDecoration(labelText: 'Prénom')),
           TextField(controller: last, decoration: const InputDecoration(labelText: 'Nom')),
-          TextField(controller: phone, decoration: const InputDecoration(labelText: 'Téléphone mobile', hintText: '06 12 34 56 78'), keyboardType: TextInputType.phone),
+          Row(children: [const CountryPicker(), const SizedBox(width: 8), Expanded(child: ListenableBuilder(listenable: CountryStore.I, builder: (_, __) => TextField(controller: phone, decoration: InputDecoration(labelText: 'Téléphone mobile${CountryStore.I.current != null ? ' (${CountryStore.I.current!['phonePrefix']})' : ''}', hintText: CountryStore.I.phoneHint), keyboardType: TextInputType.phone)))]),
           if (!widget.guest) ...[
             TextField(controller: email, decoration: const InputDecoration(labelText: 'E-mail'), keyboardType: TextInputType.emailAddress),
             TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe', helperText: '10 caractères, majuscule, minuscule, chiffre'), obscureText: true),

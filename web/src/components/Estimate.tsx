@@ -1,6 +1,6 @@
 import { eur } from '@/lib/format';
 
-export interface Estimate {
+export interface Estimate { currency?: string;
   minCents: number;
   maxCents: number;
   recommendedCents: number;
@@ -20,7 +20,7 @@ export function EstimateCard({ estimate, compact }: { estimate: Estimate; compac
       <div className="ticket relative overflow-hidden rounded-3xl border border-brand-100 bg-gradient-to-br from-brand-50 to-white p-6 text-brand-900" style={{ ['--notch' as string]: '#ffffff' }}>
         <div className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-600">{estimate.regulated ? 'Tarif réglementé' : 'Estimation indicative'}</div>
         <div className="mt-2 font-display text-4xl font-bold tabular-nums">
-          {estimate.regulated ? eur(estimate.minCents) : <>{eur(estimate.minCents)} <span className="text-brand-200">–</span> {eur(estimate.maxCents)}</>}
+          {estimate.regulated ? eur(estimate.minCents, estimate.currency) : <>{eur(estimate.minCents, estimate.currency)} <span className="text-brand-200">–</span> {eur(estimate.maxCents, estimate.currency)}</>}
         </div>
         {!estimate.regulated && (
           <div className="mt-5">
@@ -28,7 +28,7 @@ export function EstimateCard({ estimate, compact }: { estimate: Estimate; compac
               <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-accent-400 to-accent-500" style={{ width: '100%' }} />
               <div className="absolute -top-1.5 h-5 w-5 -translate-x-1/2 rounded-full border-4 border-white bg-brand-500 shadow" style={{ left: `${pos}%` }} />
             </div>
-            <div className="mt-2 flex justify-between text-xs text-slate-500"><span>bas de fourchette</span><span>prix habituel ≈ {eur(estimate.recommendedCents)}</span><span>haut</span></div>
+            <div className="mt-2 flex justify-between text-xs text-slate-500"><span>bas de fourchette</span><span>prix habituel ≈ {eur(estimate.recommendedCents, estimate.currency)}</span><span>haut</span></div>
           </div>
         )}
         <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">

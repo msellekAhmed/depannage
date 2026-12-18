@@ -21,7 +21,8 @@ class ProviderPicker extends StatelessWidget {
   final List<Map<String, dynamic>> providers;
   final String? selectedId;
   final void Function(String) onSelect;
-  const ProviderPicker({super.key, required this.center, required this.providers, required this.selectedId, required this.onSelect});
+  final String? currency;
+  const ProviderPicker({super.key, required this.center, required this.providers, required this.selectedId, required this.onSelect, this.currency});
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +61,7 @@ class ProviderPicker extends StatelessWidget {
           Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10, height: 10, decoration: BoxDecoration(color: s.$2, shape: BoxShape.circle)), const SizedBox(width: 4), Text(s.$1, style: const TextStyle(fontSize: 12))]),
       ]),
       const SizedBox(height: 8),
-      for (final p in shown) _ProviderTile(p: p, selected: p['id'] == selectedId, onTap: p['selectable'] == true ? () => onSelect(p['id']) : null),
+      for (final p in shown) _ProviderTile(p: p, currency: currency, selected: p['id'] == selectedId, onTap: p['selectable'] == true ? () => onSelect(p['id']) : null),
     ]);
   }
 }
@@ -69,7 +70,8 @@ class _ProviderTile extends StatelessWidget {
   final Map<String, dynamic> p;
   final bool selected;
   final VoidCallback? onTap;
-  const _ProviderTile({required this.p, required this.selected, this.onTap});
+  final String? currency;
+  const _ProviderTile({required this.p, required this.selected, this.onTap, this.currency});
   @override
   Widget build(BuildContext context) {
     final ui = _statusUi[p['status']] ?? ('—', Colors.grey);
@@ -106,7 +108,7 @@ class _ProviderTile extends StatelessWidget {
               ),
               if (p['approxPriceCents'] != null)
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('≈ ${eur(p['approxPriceCents'])}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Brand.teal)),
+                  Text('≈ ${eur(p['approxPriceCents'], currency)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Brand.teal)),
                   Text(_basis[p['priceBasis']] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ]),
             ]),

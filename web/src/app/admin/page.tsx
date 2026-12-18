@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Audit, Catalog, Settings, Users } from '@/components/admin/Config';
+import { Audit, Catalog, Settings, Users, Countries } from '@/components/admin/Config';
 import { Dashboard } from '@/components/admin/Dashboard';
 import { Tickets } from '@/components/admin/Tickets';
 import { CompaniesList, ProvidersList, RequestsList } from '@/components/admin/Lists';
@@ -22,7 +22,7 @@ function Admin() {
   const [tab, setTab] = useState('dashboard');
   const tabs: Array<[string, string]> = [
     ['dashboard', 'Tableau de bord'], ['requests', 'Demandes'], ['providers', 'Professionnels'], ['companies', 'Entreprises'], ['tickets', 'Réclamations'],
-    ...(admin ? ([['catalog', 'Prestations & prix de référence'], ['users', 'Utilisateurs'], ['settings', 'Paramètres'], ['audit', 'Journal d’audit']] as Array<[string, string]>) : []),
+    ...(admin ? ([['catalog', 'Prestations & prix de référence'], ['users', 'Utilisateurs'], ['countries', 'Pays'], ['settings', 'Paramètres'], ['audit', 'Journal d’audit']] as Array<[string, string]>) : []),
   ];
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
@@ -36,6 +36,7 @@ function Admin() {
         {tab === 'tickets' && <Tickets />}
         {tab === 'catalog' && <Catalog />}
         {tab === 'users' && <Users />}
+        {tab === 'countries' && <Countries />}
         {tab === 'settings' && <Settings />}
         {tab === 'audit' && <Audit />}
       </div>

@@ -4,7 +4,7 @@ import { eur, km, minutes } from '@/lib/format';
 import { CATEGORY_ICONS, LOCATION_TYPES, MOTORISATIONS, VEHICLE_TYPES } from '@/lib/labels';
 import { Badge, Button, Card } from './ui';
 
-export interface Offer {
+export interface Offer { currency?: string;
   offerId: string; requestId: string; reference: string; expiresAt: string; service: { name: string; code: string }; category: string;
   approxLocation: { lat: number; lng: number; city?: string; postalCode?: string }; locationType: string; vehicleAccessible: boolean; dangerReported: boolean;
   distanceMeters: number; etaSeconds: number; vehicle: { type: string; brand: string; model: string; motorisation: string };
@@ -48,8 +48,8 @@ export function OfferCard({ offer, onAccept, onReject, busy }: { offer: Offer; o
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="text-sm">
             <div className="text-xs font-semibold uppercase tracking-[0.15em] text-accent-600">{offer.regulated ? 'Tarif réglementé' : 'Prix recommandé'}</div>
-            <div className="font-display text-2xl font-bold text-brand-900">{eur(offer.recommendedPriceCents)}</div>
-            {offer.estimate && !offer.regulated && <div className="text-xs text-slate-500">Estimation affichée au client : {eur(offer.estimate.minCents)} – {eur(offer.estimate.maxCents)}</div>}
+            <div className="font-display text-2xl font-bold text-brand-900">{eur(offer.recommendedPriceCents, offer.currency)}</div>
+            {offer.estimate && !offer.regulated && <div className="text-xs text-slate-500">Estimation affichée au client : {eur(offer.estimate.minCents, offer.currency)} – {eur(offer.estimate.maxCents, offer.currency)}</div>}
           </div>
           <label className="text-sm">
             <span className="mb-1 block text-xs font-semibold text-slate-600">Votre prix TTC (€)</span>
@@ -61,11 +61,11 @@ export function OfferCard({ offer, onAccept, onReject, busy }: { offer: Offer; o
         </div>
         <p className="mt-2 text-xs text-slate-600">
           Payé en espèces par le client à la fin de l’intervention · 0 % de commission.
-          {offer.maxAllowedCents != null && <> Maximum autorisé : <strong>{eur(offer.maxAllowedCents)}</strong>.</>}
+          {offer.maxAllowedCents != null && <> Maximum autorisé : <strong>{eur(offer.maxAllowedCents, offer.currency)}</strong>.</>}
         </p>
       </div>
       <div className="flex gap-2">
-        <Button className="flex-1" size="lg" onClick={() => onAccept(cents)} busy={busy} disabled={left === 0 || invalid}>Accepter à {Number.isFinite(cents) ? eur(cents) : '—'}</Button>
+        <Button className="flex-1" size="lg" onClick={() => onAccept(cents)} busy={busy} disabled={left === 0 || invalid}>Accepter à {Number.isFinite(cents) ? eur(cents, offer.currency) : '—'}</Button>
         <Button variant="secondary" size="lg" onClick={onReject} disabled={busy || left === 0}>Refuser</Button>
       </div>
     </Card>

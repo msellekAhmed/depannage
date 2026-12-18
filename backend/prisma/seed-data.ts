@@ -19,7 +19,29 @@ export const SERVICES = [
 export const DEV_ADMIN_TOTP_SECRET = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
 export const DEMO_PASSWORD = 'Demo-Password-2026';
 
+/** Pays desservis (identiques à la migration 20261220090000_pays_international). */
+export const COUNTRIES = [
+  { code: 'FR', name: 'France', phonePrefix: '+33', currency: 'EUR', priceFactor: 1, highwayRegulated: true, businessIdLabel: 'SIRET', sortOrder: 1 },
+  { code: 'BE', name: 'Belgique', phonePrefix: '+32', currency: 'EUR', priceFactor: 1.05, highwayRegulated: false, businessIdLabel: 'Numéro d’entreprise (BCE)', sortOrder: 10 },
+  { code: 'LU', name: 'Luxembourg', phonePrefix: '+352', currency: 'EUR', priceFactor: 1.2, highwayRegulated: false, businessIdLabel: 'Numéro RCS', sortOrder: 11 },
+  { code: 'CH', name: 'Suisse', phonePrefix: '+41', currency: 'CHF', priceFactor: 1.4, highwayRegulated: false, businessIdLabel: 'Numéro IDE', sortOrder: 12 },
+  { code: 'MC', name: 'Monaco', phonePrefix: '+377', currency: 'EUR', priceFactor: 1.2, highwayRegulated: false, businessIdLabel: 'Numéro RCI', sortOrder: 13 },
+  { code: 'DE', name: 'Allemagne', phonePrefix: '+49', currency: 'EUR', priceFactor: 1.05, highwayRegulated: false, businessIdLabel: 'Handelsregisternummer', sortOrder: 20 },
+  { code: 'NL', name: 'Pays-Bas', phonePrefix: '+31', currency: 'EUR', priceFactor: 1.05, highwayRegulated: false, businessIdLabel: 'Numéro KvK', sortOrder: 21 },
+  { code: 'AT', name: 'Autriche', phonePrefix: '+43', currency: 'EUR', priceFactor: 1.05, highwayRegulated: false, businessIdLabel: 'Firmenbuchnummer', sortOrder: 22 },
+  { code: 'ES', name: 'Espagne', phonePrefix: '+34', currency: 'EUR', priceFactor: 0.85, highwayRegulated: false, businessIdLabel: 'NIF / CIF', sortOrder: 23 },
+  { code: 'PT', name: 'Portugal', phonePrefix: '+351', currency: 'EUR', priceFactor: 0.75, highwayRegulated: false, businessIdLabel: 'NIF / NIPC', sortOrder: 24 },
+  { code: 'IT', name: 'Italie', phonePrefix: '+39', currency: 'EUR', priceFactor: 0.9, highwayRegulated: false, businessIdLabel: 'Partita IVA', sortOrder: 25 },
+  { code: 'IE', name: 'Irlande', phonePrefix: '+353', currency: 'EUR', priceFactor: 1.1, highwayRegulated: false, businessIdLabel: 'CRO number', sortOrder: 26 },
+  { code: 'GB', name: 'Royaume-Uni', phonePrefix: '+44', currency: 'GBP', priceFactor: 0.95, highwayRegulated: false, businessIdLabel: 'Company number', sortOrder: 27 },
+  { code: 'PL', name: 'Pologne', phonePrefix: '+48', currency: 'PLN', priceFactor: 2.6, highwayRegulated: false, businessIdLabel: 'NIP', sortOrder: 28 },
+  { code: 'MA', name: 'Maroc', phonePrefix: '+212', currency: 'MAD', priceFactor: 4, highwayRegulated: false, businessIdLabel: 'ICE', sortOrder: 40 },
+  { code: 'DZ', name: 'Algérie', phonePrefix: '+213', currency: 'DZD', priceFactor: 60, highwayRegulated: false, businessIdLabel: 'Numéro RC / NIF', sortOrder: 41 },
+  { code: 'TN', name: 'Tunisie', phonePrefix: '+216', currency: 'TND', priceFactor: 1.2, highwayRegulated: false, businessIdLabel: 'Matricule fiscal', sortOrder: 42 },
+];
+
 export async function seedCatalog(prisma: PrismaClient) {
+  for (const c of COUNTRIES) await prisma.country.upsert({ where: { code: c.code }, create: c, update: {} });
   for (const s of SERVICES) {
     const data = {
       code: s.code, name: s.name, categories: [...s.categories] as never, requiresDestination: 'requiresDestination' in s ? s.requiresDestination : false,

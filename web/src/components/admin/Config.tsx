@@ -235,3 +235,62 @@ export function Users() {
     </div>
   );
 }
+
+interface CountryRow { code: string; name: string; phonePrefix: string; currency: string; priceFactor: number; highwayRegulated: boolean; businessIdLabel: string; active: boolean; sortOrder: number }
+
+/** Pays desservis : activation, devise, conversion du barème de référence (France, euros). */
+export function Countries() {
+  const list = useApi<CountryRow[]>('/admin/countries');
+  const [edit, setEdit] = useState<(Partial<CountryRow> & { isNew?: boolean; factor?: string }) | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (!edit?.code) return;
+    setError(null);
+    try {
+      const { code, isNew, factor, ...rest } = edit;
+      void isNew;
+      await api(`/admin/countries/${code.toUpperCase()}`, { method: 'PUT', body: { name: rest.name, phonePrefix: rest.phonePrefix, currency: rest.currency?.toUpperCase(), priceFactor: Number((factor ?? String(rest.priceFactor ?? 1)).replace(',', '.')), highwayRegulated: rest.highwayRegulated, businessIdLabel: rest.businessIdLabel, active: rest.active } });
+      setEdit(null);
+      void list.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  // Exemple : prix recommandé d'un démarrage batterie (barème de démo 65 € + 20 € HT, TVA 20 %)
+  const sample = (c: CountryRow) => eur(Math.round((10_200 * c.priceFactor) / 100) * 100, c.currency);
+  return (
+    <div className="space-y-3">
+      <Alert tone="blue">
+        Le barème de référence est saisi en euros (France). Pour chaque pays, il est multiplié par le <strong>facteur de prix</strong> et affiché dans la devise locale
+        (ex. Maroc : facteur 4 → 85 € deviennent ≈ 340 MAD). Le tarif réglementé autoroute ne s’applique que dans les pays cochés.
+      </Alert>
+      <Table
+        head={['Pays', 'Indicatif', 'Devise', 'Facteur', 'Ex. démarrage batterie', 'Identifiant entreprise', 'Autoroute réglementée', 'Statut', '']}
+        rows={(list.data ?? []).map((c) => [
+          <strong key="n">{c.name} <span className="font-normal text-slate-400">{c.code}</span></strong>, c.phonePrefix, c.currency, String(c.priceFactor), sample(c), c.businessIdLabel,
+          c.highwayRegulated ? 'Oui' : '—', <Badge key="s" tone={c.active ? 'green' : 'gray'}>{c.active ? 'Actif' : 'Inactif'}</Badge>,
+          <Button key="e" size="sm" variant="secondary" onClick={() => setEdit({ ...c, factor: String(c.priceFactor) })}>Modifier</Button>,
+        ])}
+      />
+      <Button onClick={() => setEdit({ isNew: true, code: '', name: '', phonePrefix: '+', currency: 'EUR', factor: '1', businessIdLabel: 'Numéro d’entreprise', active: true, highwayRegulated: false })}>Ajouter un pays</Button>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.isNew ? 'Nouveau pays' : `Pays — ${edit?.name ?? ''}`}>
+        {edit && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Code ISO (2 lettres)"><Input value={edit.code} maxLength={2} disabled={!edit.isNew} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
+              <Field label="Nom"><Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+              <Field label="Indicatif"><Input value={edit.phonePrefix} onChange={(e) => setEdit({ ...edit, phonePrefix: e.target.value })} /></Field>
+              <Field label="Devise (ISO 4217)"><Input value={edit.currency} maxLength={3} onChange={(e) => setEdit({ ...edit, currency: e.target.value.toUpperCase() })} /></Field>
+              <Field label="Facteur de prix" hint="Barème France × facteur"><Input value={edit.factor} inputMode="decimal" onChange={(e) => setEdit({ ...edit, factor: e.target.value })} /></Field>
+              <Field label="Libellé identifiant entreprise"><Input value={edit.businessIdLabel} onChange={(e) => setEdit({ ...edit, businessIdLabel: e.target.value })} /></Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Pays actif (proposé aux clients et aux dépanneurs)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.highwayRegulated} onChange={(e) => setEdit({ ...edit, highwayRegulated: e.target.checked })} /> Tarif réglementé sur autoroute</label>
+            <Alert>{error}</Alert>
+            <Button className="w-full" onClick={save}>Enregistrer</Button>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

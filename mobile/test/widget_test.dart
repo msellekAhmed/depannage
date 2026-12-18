@@ -42,7 +42,7 @@ void main() {
 
   testWidgets('estimation : fourchette, espèces, sans frais', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: EstimateTicket({'minCents': 7500, 'maxCents': 10500, 'recommendedCents': 9000, 'regulated': false}))));
-    expect(find.textContaining('75,00'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'75\s€')), findsOneWidget);
     expect(find.textContaining('Espèces'), findsOneWidget);
     expect(find.text('0 € de frais'), findsOneWidget);
   });
@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Paul D.'), findsOneWidget);
     expect(find.text('EN MISSION'), findsOneWidget);
     expect(find.text('DÉJÀ SOLLICITÉ'), findsOneWidget);
-    expect(find.textContaining('≈ 95,00'), findsNWidgets(3));
+    expect(find.textContaining(RegExp(r'≈ 95\s€')), findsNWidgets(3));
     await tester.tap(find.text('Tom T.'));
     expect(picked, isNull);
     await tester.tap(find.text('Paul D.'));

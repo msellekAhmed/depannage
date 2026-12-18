@@ -6,9 +6,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/api.dart';
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
 import '../../core/theme.dart';
+import '../../widgets/address_search.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_view.dart';
 import '../../widgets/provider_picker.dart';
@@ -27,7 +29,8 @@ class _OrderWizardState extends State<OrderWizard> {
   int step = 0;
   bool busy = false;
 
-  LatLng pos = const LatLng(48.8566, 2.3522);
+  LatLng pos = CountryStore.I.center;
+  String countryCode = '';
   bool located = false;
   String address = '', city = '', postalCode = '', locationType = 'PUBLIC_ROAD';
   final complement = TextEditingController(), description = TextEditingController(), accessNotes = TextEditingController();
@@ -50,8 +53,20 @@ class _OrderWizardState extends State<OrderWizard> {
   @override
   void initState() {
     super.initState();
+    CountryStore.I.addListener(_onCountry);
     _loadRefs();
     _locate();
+  }
+
+  /// Carte recentrée sur le pays choisi tant que la position n'est pas connue.
+  void _onCountry() {
+    if (!located && mounted) setState(() => pos = CountryStore.I.center);
+  }
+
+  @override
+  void dispose() {
+    CountryStore.I.removeListener(_onCountry);
+    super.dispose();
   }
 
   Future<void> _loadRefs() async {
@@ -88,13 +103,19 @@ class _OrderWizardState extends State<OrderWizard> {
     });
     try {
       final a = await Api.I.get('/geo/reverse', query: {'lat': p.latitude, 'lng': p.longitude});
-      if (a is Map && mounted) setState(() { address = a['label'] ?? ''; city = a['city'] ?? ''; postalCode = a['postalCode'] ?? ''; });
+      if (a is Map && mounted) {
+        setState(() { address = a['label'] ?? ''; city = a['city'] ?? ''; postalCode = a['postalCode'] ?? ''; countryCode = a['countryCode'] ?? ''; });
+        // Position dans un autre pays desservi : bascule du pays (adresses, devise)
+        final cc = a['countryCode'];
+        if (cc is String && cc != CountryStore.I.code && CountryStore.I.countries.any((c) => c['code'] == cc)) await CountryStore.I.set(cc);
+      }
     } catch (_) {}
   }
 
   Map<String, dynamic> get location => {
         'lat': pos.latitude, 'lng': pos.longitude, 'address': address.isNotEmpty ? address : '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}',
-        if (city.isNotEmpty) 'city': city, if (RegExp(r'^\d{5}$').hasMatch(postalCode)) 'postalCode': postalCode,
+        if (city.isNotEmpty) 'city': city, if (RegExp(r'^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$').hasMatch(postalCode)) 'postalCode': postalCode,
+        'countryCode': countryCode.isNotEmpty ? countryCode : CountryStore.I.code,
         if (complement.text.isNotEmpty) 'complement': complement.text, 'locationType': locationType, 'vehicleAccessible': accessible,
       };
 
@@ -181,7 +202,7 @@ class _OrderWizardState extends State<OrderWizard> {
       body: Column(children: [
         LinearProgressIndicator(value: (step + 1) / steps.length),
         Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (danger) const InfoBanner('Mettez-vous en sécurité derrière les glissières, gilet et triangle si possible. En cas d’urgence : 112.', color: Colors.red, icon: Icons.warning_amber),
+          if (danger) InfoBanner('Mettez-vous en sécurité derrière les glissières, gilet et triangle si possible. En cas d’urgence : ${emergencyNumber(countryCode.isNotEmpty ? countryCode : CountryStore.I.code)}.', color: Colors.red, icon: Icons.warning_amber),
           ..._stepBody(),
         ])),
         SafeArea(
@@ -209,10 +230,22 @@ class _OrderWizardState extends State<OrderWizard> {
           MapView(center: pos, pins: [MapPin(pos, '🚗', Colors.red)], onTap: _move, height: 300),
           const SizedBox(height: 6),
           Row(children: [const Expanded(child: Text('Touchez la carte pour corriger la position.', style: TextStyle(fontSize: 12, color: Colors.grey))), TextButton.icon(onPressed: _locate, icon: const Icon(Icons.my_location), label: const Text('GPS'))]),
+          Row(children: [
+            const CountryPicker(),
+            const SizedBox(width: 8),
+            Expanded(child: AddressSearch(label: 'Rechercher une adresse, ville, code postal', near: located ? pos : null, onPick: (p) {
+              setState(() {
+                pos = LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
+                located = true;
+                address = p['label'] ?? ''; city = p['city'] ?? ''; postalCode = p['postalCode'] ?? ''; countryCode = p['countryCode'] ?? CountryStore.I.code;
+              });
+            })),
+          ]),
+          const SizedBox(height: 8),
           TextField(controller: TextEditingController(text: address), onChanged: (v) => address = v, decoration: const InputDecoration(labelText: 'Adresse ou repère')),
           const SizedBox(height: 12),
           DropdownButtonFormField(value: locationType, decoration: const InputDecoration(labelText: 'Type d’emplacement'), items: [for (final e in locationTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => locationType = v!)),
-          if (locationType == 'HIGHWAY') const Padding(padding: EdgeInsets.only(top: 8), child: InfoBanner('Sur autoroute, seuls les dépanneurs agréés interviennent, au tarif réglementé.')),
+          if (locationType == 'HIGHWAY') Padding(padding: const EdgeInsets.only(top: 8), child: InfoBanner(countryCode == 'FR' ? 'Sur autoroute, seuls les dépanneurs agréés interviennent, au tarif réglementé.' : 'Sur autoroute, mettez-vous en sécurité derrière la glissière et appelez le ${emergencyNumber(countryCode)} en cas de danger.')),
           if (locationType == 'UNDERGROUND_PARKING') const Padding(padding: EdgeInsets.only(top: 8), child: InfoBanner('Parking souterrain : précisez le niveau et la hauteur maximale si affichée.')),
           const SizedBox(height: 12),
           TextField(controller: complement, decoration: const InputDecoration(labelText: 'Complément (niveau, place, repère)')),
@@ -289,7 +322,7 @@ class _OrderWizardState extends State<OrderWizard> {
                 value: o['service']['id'],
                 groupValue: serviceId,
                 onChanged: o['available'] == true || o['needsDestination'] == true ? (v) => setState(() => serviceId = v) : null,
-                title: Row(children: [Expanded(child: Text(o['service']['name'], style: const TextStyle(fontWeight: FontWeight.w600))), if (o['estimate'] != null) Text(o['estimate']['regulated'] == true ? eur(o['estimate']['minCents']) : '${eur(o['estimate']['minCents'])}–${eur(o['estimate']['maxCents'])}', style: const TextStyle(fontWeight: FontWeight.bold))]),
+                title: Row(children: [Expanded(child: Text(o['service']['name'], style: const TextStyle(fontWeight: FontWeight.w600))), if (o['estimate'] != null) Text(o['estimate']['regulated'] == true ? eur(o['estimate']['minCents'], o['estimate']['currency']) : '${eur(o['estimate']['minCents'], o['estimate']['currency'])}–${eur(o['estimate']['maxCents'], o['estimate']['currency'])}', style: const TextStyle(fontWeight: FontWeight.bold))]),
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (o['suggested'] == true) const Text('Recommandé', style: TextStyle(color: Brand.coralDark, fontWeight: FontWeight.w700)),
                   if (o['available'] == true) Text('${o['availableProviders']} dépanneur(s) disponible(s)${o['bestEtaSeconds'] != null ? ' · dès ${minutes(o['bestEtaSeconds'])}' : ''}'),
@@ -303,7 +336,7 @@ class _OrderWizardState extends State<OrderWizard> {
             Section(title: 'Destination du remorquage', children: [
               SegmentedButton(segments: const [ButtonSegment(value: 'GARAGE', label: Text('Garage')), ButtonSegment(value: 'HOME', label: Text('Domicile')), ButtonSegment(value: 'CUSTOM', label: Text('Autre'))], selected: {destType}, onSelectionChanged: (s) => setState(() => destType = s.first)),
               const SizedBox(height: 8),
-              _AddressSearch(onPick: (p) async {
+              AddressSearch(label: 'Adresse de destination (garage, domicile…)', near: pos, onPick: (p) async {
                 destination = {'type': destType, 'lat': p['lat'], 'lng': p['lng'], 'address': p['label']};
                 await _loadOptions();
               }),
@@ -322,7 +355,7 @@ class _OrderWizardState extends State<OrderWizard> {
           const SizedBox(height: 12),
           EstimateTicket(est),
           const SizedBox(height: 12),
-          if (providers == null) const Center(child: CircularProgressIndicator()) else ProviderPicker(center: pos, providers: providers!, selectedId: providerId, onSelect: (id) => setState(() => providerId = id)),
+          if (providers == null) const Center(child: CircularProgressIndicator()) else ProviderPicker(center: pos, currency: selected?['estimate']?['currency'], providers: providers!, selectedId: providerId, onSelect: (id) => setState(() => providerId = id)),
           if (providers != null && providers!.isNotEmpty && !providers!.any((p) => p['selectable'] == true))
             const InfoBanner('Aucun dépanneur de votre secteur n’est disponible pour le moment. Réessayez dans quelques minutes.'),
           const SizedBox(height: 8),
@@ -336,48 +369,14 @@ class _OrderWizardState extends State<OrderWizard> {
             if (v != null) Text('🚗 ${v['brand']} ${v['model']}'),
             Text('${categoryIcons[category]} ${categories.where((c) => c['code'] == category).firstOrNull?['label'] ?? ''}'),
             Text('🔧 ${selected!['service']['name']}'),
-            if (chosen != null) Text('🛻 ${chosen!['name']}${chosen!['company'] != null ? ' · ${chosen!['company']}' : ''}${chosen!['approxPriceCents'] != null ? ' · ≈ ${eur(chosen!['approxPriceCents'])}' : ''}'),
+            if (chosen != null) Text('🛻 ${chosen!['name']}${chosen!['company'] != null ? ' · ${chosen!['company']}' : ''}${chosen!['approxPriceCents'] != null ? ' · ≈ ${eur(chosen!['approxPriceCents'], selected!['estimate']['currency'])}' : ''}'),
             if (destination != null) Text('🏁 ${destination!['address']}'),
             const Divider(),
-            Text(selected!['estimate']['regulated'] == true ? 'Tarif réglementé : ${eur(selected!['estimate']['minCents'])}' : 'Estimation : ${eur(selected!['estimate']['minCents'])} – ${eur(selected!['estimate']['maxCents'])}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(selected!['estimate']['regulated'] == true ? 'Tarif réglementé : ${eur(selected!['estimate']['minCents'], selected!['estimate']['currency'])}' : 'Estimation : ${eur(selected!['estimate']['minCents'], selected!['estimate']['currency'])} – ${eur(selected!['estimate']['maxCents'], selected!['estimate']['currency'])}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const Text('Réglé en espèces au dépanneur · 0 € de frais de service'),
           ]),
           const Text('Si le dépanneur choisi ne peut pas accepter, vous pourrez en choisir un autre. Annulation gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir. En confirmant, vous acceptez les CGU.', style: TextStyle(fontSize: 12, color: Colors.grey)),
         ];
     }
   }
-}
-
-class _AddressSearch extends StatefulWidget {
-  final void Function(Map<String, dynamic>) onPick;
-  const _AddressSearch({required this.onPick});
-  @override
-  State<_AddressSearch> createState() => _AddressSearchState();
-}
-
-class _AddressSearchState extends State<_AddressSearch> {
-  List<dynamic> results = [];
-  Timer? _t;
-  final ctl = TextEditingController();
-  @override
-  Widget build(BuildContext context) => Column(children: [
-        TextField(
-          controller: ctl,
-          decoration: const InputDecoration(labelText: 'Adresse de destination', prefixIcon: Icon(Icons.search)),
-          onChanged: (q) {
-            _t?.cancel();
-            if (q.trim().length < 4) return;
-            _t = Timer(const Duration(milliseconds: 400), () async {
-              final r = await Api.I.get('/geo/search', query: {'q': q});
-              if (mounted) setState(() => results = List.from(r));
-            });
-          },
-        ),
-        for (final r in results)
-          ListTile(dense: true, title: Text(r['label']), onTap: () {
-            ctl.text = r['label'];
-            setState(() => results = []);
-            widget.onPick(Map<String, dynamic>.from(r));
-          }),
-      ]);
 }

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { AddressSearch, Place } from '@/components/AddressSearch';
+import { CountrySelect } from '@/components/CountrySelect';
+import { emergencyNumber, setCountry, useCountry } from '@/lib/country';
 import { DynamicMap } from '@/components/DynamicMap';
 import { OtpForm } from '@/components/OtpForm';
 import { MapProvider, ProviderPicker } from '@/components/ProviderPicker';
@@ -31,8 +33,13 @@ export default function OrderPage() {
 
   // Étape 1 — localisation
   const geo = useGeolocation();
-  const [loc, setLoc] = useState({ lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1], address: '', city: '', postalCode: '', complement: '', locationType: 'PUBLIC_ROAD', vehicleAccessible: true });
+  const [loc, setLoc] = useState({ lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1], address: '', city: '', postalCode: '', countryCode: '', complement: '', locationType: 'PUBLIC_ROAD', vehicleAccessible: true });
   const [located, setLocated] = useState(false);
+  const { code: countryCode, countries, hint } = useCountry();
+  // Carte centrée sur le pays choisi tant que la position n'est pas connue
+  useEffect(() => {
+    if (!located) setLoc((l) => ({ ...l, lat: hint.center[0], lng: hint.center[1] }));
+  }, [countryCode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [danger, setDanger] = useState(false);
   // Étape 2 — véhicule
   const vehicles = useApi<Vehicle[]>(user ? '/customers/vehicles' : null, [user?.id]);
@@ -60,16 +67,20 @@ export default function OrderPage() {
     if (geo.pos) {
       setLoc((l) => ({ ...l, lat: geo.pos!.lat, lng: geo.pos!.lng }));
       setLocated(true);
-      reverse(geo.pos.lat, geo.pos.lng);
+      void reverse(geo.pos.lat, geo.pos.lng);
     }
-  }, [geo.pos]);
+  }, [geo.pos]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (vehicles.data?.length && !vehicleId) setVehicleId(vehicles.data[0].id);
   }, [vehicles.data, vehicleId]);
 
   const reverse = async (lat: number, lng: number) => {
     const a = await api<Place | null>(`/geo/reverse?lat=${lat}&lng=${lng}`).catch(() => null);
-    if (a) setLoc((l) => ({ ...l, address: a.label, city: a.city ?? '', postalCode: a.postalCode ?? '' }));
+    if (a) {
+      setLoc((l) => ({ ...l, address: a.label, city: a.city ?? '', postalCode: a.postalCode ?? '', countryCode: a.countryCode ?? '' }));
+      // Position dans un autre pays desservi : on bascule le pays (adresses, devise)
+      if (a.countryCode && a.countryCode !== countryCode && countries.some((c) => c.code === a.countryCode)) setCountry(a.countryCode);
+    }
   };
   const move = (lat: number, lng: number) => {
     setLoc((l) => ({ ...l, lat, lng }));
@@ -79,9 +90,10 @@ export default function OrderPage() {
 
   const location = useMemo(() => ({
     lat: loc.lat, lng: loc.lng, address: loc.address || `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`,
-    city: loc.city || undefined, postalCode: /^\d{5}$/.test(loc.postalCode) ? loc.postalCode : undefined,
+    city: loc.city || undefined, postalCode: /^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/.test(loc.postalCode) ? loc.postalCode : undefined,
+    countryCode: loc.countryCode || countryCode,
     complement: loc.complement || undefined, locationType: loc.locationType, vehicleAccessible: loc.vehicleAccessible,
-  }), [loc]);
+  }), [loc, countryCode]);
 
   const loadOptions = async (destination = dest) => {
     setBusy(true);
@@ -200,7 +212,7 @@ export default function OrderPage() {
         ))}
       </ol>
 
-      {danger && <Alert tone="amber">⚠️ Situation dangereuse : mettez-vous en sécurité derrière les glissières, gilet jaune et triangle si possible. <strong>En cas d’urgence, appelez le 112.</strong> Sur autoroute, utilisez une borne d’appel d’urgence.</Alert>}
+      {danger && <Alert tone="amber">⚠️ Situation dangereuse : mettez-vous en sécurité derrière les glissières, gilet jaune et triangle si possible. <strong>En cas d’urgence, appelez le {emergencyNumber(loc.countryCode || countryCode)}.</strong> Sur autoroute, utilisez une borne d’appel d’urgence.</Alert>}
 
       <Card className="mt-4 space-y-5">
         {step === 0 && (
@@ -208,7 +220,8 @@ export default function OrderPage() {
             <h1 className="text-xl font-bold">Où êtes-vous ?</h1>
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={geo.locate}>📍 Utiliser ma position GPS</Button>
-              <div className="min-w-[240px] flex-1"><AddressSearch onPick={(p) => { setLoc((l) => ({ ...l, lat: p.lat, lng: p.lng, address: p.label, city: p.city ?? '', postalCode: p.postalCode ?? '' })); setLocated(true); }} /></div>
+              <CountrySelect />
+              <div className="min-w-[240px] flex-1"><AddressSearch near={located ? loc : null} onPick={(p) => { setLoc((l) => ({ ...l, lat: p.lat, lng: p.lng, address: p.label, city: p.city ?? '', postalCode: p.postalCode ?? '', countryCode: p.countryCode ?? countryCode })); setLocated(true); }} /></div>
             </div>
             {geo.error && <Alert tone="amber">{geo.error}</Alert>}
             <DynamicMap center={[loc.lat, loc.lng]} draggable onMove={move} className="h-80" />
@@ -219,7 +232,7 @@ export default function OrderPage() {
               <Field label="Complément (étage, n° de place, repère…)"><Input value={loc.complement} onChange={(e) => setLoc({ ...loc, complement: e.target.value })} /></Field>
             </div>
             {loc.locationType === 'UNDERGROUND_PARKING' && <Alert tone="amber">Parking souterrain : indiquez la hauteur maximale si elle est affichée. Le remorquage peut nécessiter un véhicule adapté.</Alert>}
-            {loc.locationType === 'HIGHWAY' && <Alert tone="amber">Sur autoroute et certaines voies rapides, le dépannage est réglementé : seuls les dépanneurs agréés peuvent intervenir, au tarif réglementé.</Alert>}
+            {loc.locationType === 'HIGHWAY' && <Alert tone="amber">{(loc.countryCode || countryCode) === 'FR' ? 'Sur autoroute et certaines voies rapides, le dépannage est réglementé : seuls les dépanneurs agréés peuvent intervenir, au tarif réglementé.' : 'Sur autoroute, seuls les dépanneurs autorisés par l’exploitant peuvent intervenir.'}</Alert>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={loc.vehicleAccessible} onChange={(e) => setLoc({ ...loc, vehicleAccessible: e.target.checked })} /> Le véhicule est accessible au dépanneur</label>
             <label className="flex items-center gap-2 text-sm font-medium text-red-700"><input type="checkbox" checked={danger} onChange={(e) => setDanger(e.target.checked)} /> Je suis dans une situation dangereuse</label>
           </>
@@ -335,7 +348,7 @@ export default function OrderPage() {
                   </div>
                   {o.estimate && (
                     <div className="text-right">
-                      <div className="font-bold tabular-nums">{o.estimate.regulated ? eur(o.estimate.minCents) : `${eur(o.estimate.minCents)} – ${eur(o.estimate.maxCents)}`}</div>
+                      <div className="font-bold tabular-nums">{o.estimate.regulated ? eur(o.estimate.minCents, o.estimate.currency) : `${eur(o.estimate.minCents, o.estimate.currency)} – ${eur(o.estimate.maxCents, o.estimate.currency)}`}</div>
                       <div className="text-xs text-slate-500">{o.estimate.regulated ? 'tarif réglementé' : 'estimation · espèces'}</div>
                     </div>
                   )}
@@ -346,7 +359,7 @@ export default function OrderPage() {
               <div className="space-y-3 rounded-xl bg-slate-50 p-4">
                 <div className="font-semibold">Destination du remorquage</div>
                 <Select value={destType} options={{ GARAGE: 'Garage', HOME: 'Domicile', CUSTOM: 'Autre adresse' }} onChange={(e) => setDestType(e.target.value)} />
-                <AddressSearch placeholder="Adresse de destination" onPick={(p) => { const d = { type: destType, lat: p.lat, lng: p.lng, address: p.label }; setDest(d); void loadOptions(d); }} />
+                <AddressSearch near={loc} placeholder="Adresse de destination (garage, domicile…)" onPick={(p) => { const d = { type: destType, lat: p.lat, lng: p.lng, address: p.label }; setDest(d); void loadOptions(d); }} />
                 {dest && options?.route && <div className="text-sm text-slate-600">Distance de remorquage : {km(options.route.distanceMeters)}</div>}
               </div>
             )}
@@ -367,7 +380,7 @@ export default function OrderPage() {
             </div>
             <EstimateCard estimate={selected.estimate} compact />
             {providers ? (
-              <ProviderPicker center={[loc.lat, loc.lng]} providers={providers} selectedId={providerId} onSelect={setProviderId} />
+              <ProviderPicker center={[loc.lat, loc.lng]} currency={selected?.estimate?.currency} providers={providers} selectedId={providerId} onSelect={setProviderId} />
             ) : <Spinner />}
             {providers && providers.length > 0 && !providers.some((p) => p.selectable) && (
               <Alert tone="amber">Aucun dépanneur de votre secteur n’est disponible pour le moment. Réessayez dans quelques minutes (bouton « Actualiser ») ou <Link href="/compte?tab=support" className="underline">contactez l’assistance</Link>.</Alert>
@@ -386,7 +399,7 @@ export default function OrderPage() {
               <dt className="text-slate-500">Prestation</dt><dd>{selected.service.name}</dd>
               {chosen && (<><dt className="text-slate-500">Dépanneur</dt><dd><strong>{chosen.name}</strong>{chosen.company ? ` · ${chosen.company}` : ''}{chosen.etaSeconds != null ? ` · arrivée ~${minutes(chosen.etaSeconds)}` : ''}{chosen.approxPriceCents != null ? ` · ≈ ${eur(chosen.approxPriceCents)}` : ''}</dd></>)}
               {dest && (<><dt className="text-slate-500">Destination</dt><dd>{dest.address}</dd></>)}
-              <dt className="text-slate-500">Estimation</dt><dd className="text-lg font-bold">{selected.estimate.regulated ? `${eur(selected.estimate.minCents)} (tarif réglementé)` : `${eur(selected.estimate.minCents)} – ${eur(selected.estimate.maxCents)}`}</dd>
+              <dt className="text-slate-500">Estimation</dt><dd className="text-lg font-bold">{selected.estimate.regulated ? `${eur(selected.estimate.minCents, selected.estimate.currency)} (tarif réglementé)` : `${eur(selected.estimate.minCents, selected.estimate.currency)} – ${eur(selected.estimate.maxCents, selected.estimate.currency)}`}</dd>
               <dt className="text-slate-500">Règlement</dt><dd>En espèces, directement au dépanneur, à la fin de l’intervention. Aucun frais de service.</dd>
             </dl>
             <p className="text-xs text-slate-500">En confirmant, vous acceptez les <Link href="/legal/cgu" className="underline">CGU</Link> et les conditions d’utilisation. Votre demande est envoyée à {chosen ? chosen.name : 'votre dépanneur'} ; s’il ne peut pas la prendre, vous pourrez en choisir un autre. L’annulation est gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir ; tout supplément sur place nécessite votre accord.</p>

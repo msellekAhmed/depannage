@@ -68,6 +68,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   const s = session.get();
   const headers: Record<string, string> = {};
   if (s) headers.authorization = `Bearer ${s.accessToken}`;
+  // Pays choisi : numéros nationaux, recherche d'adresses
+  if (typeof window !== 'undefined') headers['x-country'] = localStorage.getItem('dep.country') ?? 'FR';
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   const res = await fetch(`${API_URL}${path}`, {
     method: opts.method ?? (opts.body !== undefined || opts.form ? 'POST' : 'GET'),

@@ -62,7 +62,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                       leading: Text(categoryIcons[r['category']] ?? '🚗', style: const TextStyle(fontSize: 28)),
                       title: Text(r['service']['name']),
                       subtitle: Text('${r['reference']} · ${dateTime(r['createdAt'])}'),
-                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [StatusChip(r['status']), if (r['intervention']?['finalPriceCents'] != null || quotes.isNotEmpty) Text(eur(r['intervention']?['finalPriceCents'] ?? quotes.last['totalTtcCents']))]),
+                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [StatusChip(r['status']), if (r['intervention']?['finalPriceCents'] != null || quotes.isNotEmpty) Text(eur(r['intervention']?['finalPriceCents'] ?? quotes.last['totalTtcCents'], r['currency']))]),
                       onTap: () async {
                         await Navigator.push(context, MaterialPageRoute(builder: (_) => RequestScreen(id: r['id'])));
                         reload();

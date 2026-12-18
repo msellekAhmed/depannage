@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { disconnectRealtime } from '@/lib/realtime';
+import { CountrySelect } from './CountrySelect';
 import { Logo } from './Logo';
 
 export function Header() {
@@ -31,6 +32,7 @@ export function Header() {
               {label}
             </Link>
           ))}
+          <CountrySelect compact className="self-start md:self-auto" />
           {user ? (
             <button
               onClick={async () => { await logout(); disconnectRealtime(); router.push('/'); }}

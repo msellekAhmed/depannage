@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser, RequireMfa, Roles } from '../../common/auth/decorators';
 import {
-  AdminCancelDto, AdminStatusDto, AuditQuery, DashboardQuery, DocumentReviewDto, PricingRuleDto, ProvidersQuery, RequestsQuery,
+  AdminCancelDto, AdminStatusDto, CountryDto, AuditQuery, DashboardQuery, DocumentReviewDto, PricingRuleDto, ProvidersQuery, RequestsQuery,
   ServiceDto, SettingsDto, StaffDto, VerificationDecisionDto, ZoneDto,
 } from './admin.dto';
 import { AdminService } from './admin.service';
@@ -79,6 +79,13 @@ export class AdminController {
 
   @Roles('ADMIN') @Get('pricing-rules') pricingRules() {
     return this.svc.pricingRules();
+  }
+  @Roles('ADMIN', 'SUPPORT') @Get('countries') countries() {
+    return this.svc.countries();
+  }
+  /** Création ou mise à jour d'un pays (code ISO 3166-1 alpha-2). */
+  @Roles('ADMIN') @RequireMfa() @Put('countries/:code') saveCountry(@CurrentUser() u: AuthUser, @Param('code') code: string, @Body() dto: CountryDto) {
+    return this.svc.saveCountry(u, code, dto);
   }
   @Roles('ADMIN') @RequireMfa() @Post('pricing-rules') createPricing(@CurrentUser() u: AuthUser, @Body() dto: PricingRuleDto) {
     return this.svc.createPricingRule(u, dto);

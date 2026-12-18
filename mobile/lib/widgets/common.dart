@@ -159,8 +159,8 @@ class EstimateTicket extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(regulated ? 'TARIF RÉGLEMENTÉ' : 'ESTIMATION INDICATIVE', style: const TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
         const SizedBox(height: 6),
-        Text(regulated ? eur(estimate['minCents']) : '${eur(estimate['minCents'])} – ${eur(estimate['maxCents'])}', style: const TextStyle(color: Brand.petrol, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-        if (!regulated) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prix habituel ≈ ${eur(estimate['recommendedCents'])}', style: const TextStyle(color: Color(0xFF57534E)))),
+        Text(regulated ? eur(estimate['minCents'], estimate['currency']) : '${eur(estimate['minCents'], estimate['currency'])} – ${eur(estimate['maxCents'], estimate['currency'])}', style: const TextStyle(color: Brand.petrol, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+        if (!regulated) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prix habituel ≈ ${eur(estimate['recommendedCents'], estimate['currency'])}', style: const TextStyle(color: Color(0xFF57534E)))),
         const SizedBox(height: 8),
         Wrap(children: [pill('💶 Espèces, sur place'), pill('0 € de frais'), pill('Annulation gratuite')]),
       ]),

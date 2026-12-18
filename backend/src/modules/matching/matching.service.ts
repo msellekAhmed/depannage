@@ -406,6 +406,7 @@ export class MatchingService {
       description: r.description, diagnosticAnswers: r.diagnosticAnswers, photoIds: r.photos.map((p) => p.id),
       destination: r.destAddress ? { address: r.destAddress, distanceMeters: r.routeDistanceMeters } : null,
       // Prix libre : recommandation issue des règles plateforme, plafond éventuel, règlement en espèces au pro
+      currency: r.currency,
       recommendedPriceCents: o.recommendedPriceCents,
       estimate: r.estimateMinCents != null ? { minCents: r.estimateMinCents, maxCents: r.estimateMaxCents } : null,
       maxAllowedCents: bounds.maxAllowedCents,
@@ -417,7 +418,7 @@ export class MatchingService {
   /** Plafond et tarif réglementé applicables (recalculés à partir des règles en vigueur). */
   private async priceBounds(r: ServiceRequest & { service: Service }) {
     const est = await this.pricing.estimate({
-      service: r.service, postalCode: r.postalCode, locationType: r.locationType, towDistanceKm: r.routeDistanceMeters ? r.routeDistanceMeters / 1000 : undefined, at: r.createdAt,
+      service: r.service, postalCode: r.postalCode, countryCode: r.countryCode, locationType: r.locationType, towDistanceKm: r.routeDistanceMeters ? r.routeDistanceMeters / 1000 : undefined, at: r.createdAt,
     });
     return { maxAllowedCents: est?.maxAllowedCents ?? null, regulated: est?.regulated ?? false };
   }

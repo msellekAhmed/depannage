@@ -81,7 +81,7 @@ function Inner() {
           <h2 className="text-lg font-semibold">Identité de l’entreprise</h2>
           <p className="text-sm text-slate-600">Pas de coordonnées bancaires ni de grille tarifaire à fournir : vous annoncez librement votre prix à chaque mission (un prix recommandé vous est proposé) et le client vous règle en espèces sur place.</p>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="SIRET"><Input value={info.siret} onChange={(e) => setInfo({ ...info, siret: e.target.value })} /></Field>
+            <Field label="Numéro d’entreprise (SIRET, BCE, ICE…)"><Input value={info.siret} onChange={(e) => setInfo({ ...info, siret: e.target.value })} /></Field>
             <Field label="Statut juridique"><Input value={info.legalStatus} onChange={(e) => setInfo({ ...info, legalStatus: e.target.value })} /></Field>
             <Field label="Adresse"><Input value={info.address} onChange={(e) => setInfo({ ...info, address: e.target.value })} /></Field>
           </div>

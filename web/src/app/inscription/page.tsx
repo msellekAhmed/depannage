@@ -2,14 +2,17 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { CountrySelect } from '@/components/CountrySelect';
 import { OtpForm } from '@/components/OtpForm';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useCountry } from '@/lib/country';
 
 export default function RegisterPage() {
   const { setSession } = useAuth();
   const router = useRouter();
+  const { country, hint } = useCountry();
   const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
   const [otp, setOtp] = useState<{ phone: string; devCode?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,8 @@ export default function RegisterPage() {
               <Field label="Prénom"><Input value={f.firstName} onChange={set('firstName')} required /></Field>
               <Field label="Nom"><Input value={f.lastName} onChange={set('lastName')} required /></Field>
             </div>
-            <Field label="Téléphone mobile"><Input type="tel" value={f.phone} onChange={set('phone')} placeholder="06 12 34 56 78" required /></Field>
+            <Field label="Pays"><CountrySelect /></Field>
+            <Field label={`Téléphone mobile${country ? ` (${country.phonePrefix})` : ''}`}><Input type="tel" value={f.phone} onChange={set('phone')} placeholder={hint.phone} required /></Field>
             <Field label="E-mail"><Input type="email" value={f.email} onChange={set('email')} required /></Field>
             <Field label="Mot de passe" hint="10 caractères minimum, avec majuscule, minuscule et chiffre"><Input type="password" value={f.password} onChange={set('password')} autoComplete="new-password" required /></Field>
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={f.acceptTerms} onChange={set('acceptTerms')} required /> J’accepte les <Link href="/legal/cgu" className="text-brand-700 underline">conditions générales d’utilisation</Link></label>

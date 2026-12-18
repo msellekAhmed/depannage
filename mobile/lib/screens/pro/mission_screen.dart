@@ -106,8 +106,8 @@ class _MissionScreenState extends State<MissionScreen> {
             if (status == 'ACCEPTED') BusyButton('🚚 Je pars vers le client', busy: busy, onPressed: () => _act('departure')),
             if (status == 'EN_ROUTE') BusyButton('📍 Je suis arrivé', busy: busy, onPressed: () => _act('arrival')),
             if (status == 'ARRIVED') BusyButton('🔍 Commencer le diagnostic', busy: busy, onPressed: () => _act('diagnosis')),
-            if (status == 'DIAGNOSIS' || status == 'APPROVED') BusyButton('🔧 Démarrer l’intervention (${eur(current['totalTtcCents'])})', busy: busy, onPressed: () => _act('start')),
-            if (status == 'AWAITING_APPROVAL') InfoBanner('Devis v${proposed?['version']} (${eur(proposed?['totalTtcCents'])}) en attente d’accord du client. Aucun travail supplémentaire avant acceptation.'),
+            if (status == 'DIAGNOSIS' || status == 'APPROVED') BusyButton('🔧 Démarrer l’intervention (${eur(current['totalTtcCents'], r['currency'])})', busy: busy, onPressed: () => _act('start')),
+            if (status == 'AWAITING_APPROVAL') InfoBanner('Devis v${proposed?['version']} (${eur(proposed?['totalTtcCents'], r['currency'])}) en attente d’accord du client. Aucun travail supplémentaire avant acceptation.'),
             if (status == 'IN_PROGRESS') BusyButton('✅ Terminer l’intervention', busy: busy, color: Brand.coral, onPressed: () => _complete(r['service']['requiresDestination'] == true, r['destAddress'], current['totalTtcCents'] as int?)),
             if (['ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS'].contains(status)) ...[const SizedBox(height: 8), BusyButton('📝 Proposer un nouveau devis', outlined: true, onPressed: _quote)],
             if (!active) const Text('Mission clôturée.'),
@@ -135,7 +135,7 @@ class _MissionScreenState extends State<MissionScreen> {
           ]),
           if (current.isNotEmpty)
             Section(title: 'Prix convenu avec le client (v${current['version']})', children: [
-              Text(eur(r['payment']?['finalPriceCents'] ?? current['totalTtcCents']), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.petrol)),
+              Text(eur(r['payment']?['finalPriceCents'] ?? current['totalTtcCents'], r['currency']), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.petrol)),
               Text(r['payment']?['finalPriceCents'] != null ? 'Encaissé en espèces' : 'TTC à encaisser en espèces sur place · 0 % commission', style: const TextStyle(color: Colors.black54)),
               if ((current['items'] as List).length > 1) ...[const SizedBox(height: 8), PriceBreakdown(current)],
             ]),
@@ -205,13 +205,14 @@ class _MissionScreenState extends State<MissionScreen> {
   }
 
   Future<void> _complete(bool towing, String? dest, int? agreedCents) async {
+    final currency = r?['currency'] as String?;
     final cash = TextEditingController(text: agreedCents != null ? (agreedCents / 100).toStringAsFixed(2).replaceAll('.', ',') : '');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Montant encaissé'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (agreedCents != null) Text('Prix convenu : ${eur(agreedCents)}. Vous pouvez encaisser moins, jamais plus.'),
+          if (agreedCents != null) Text('Prix convenu : ${eur(agreedCents, currency)}. Vous pouvez encaisser moins, jamais plus.'),
           const SizedBox(height: 8),
           TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Montant en espèces (€ TTC)')),
         ]),

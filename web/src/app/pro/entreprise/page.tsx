@@ -54,7 +54,7 @@ function Inner() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <PageHeader title={co.tradeName ?? co.legalName} subtitle={<>SIRET {co.siret} · <Badge tone={co.verificationStatus === 'APPROUVE' ? 'green' : 'amber'}>{VERIFICATION[co.verificationStatus]}</Badge></>} />
+      <PageHeader title={co.tradeName ?? co.legalName} subtitle={<>N° d’entreprise {co.siret} · <Badge tone={co.verificationStatus === 'APPROUVE' ? 'green' : 'amber'}>{VERIFICATION[co.verificationStatus]}</Badge></>} />
       {co.verificationStatus === 'COMPLEMENT_REQUIRED' && <Alert tone="amber">Compléments demandés : {co.rejectionReason}</Alert>}
       {(['KBIS', 'INSURANCE_RC_PRO'] as const).some((t) => !co.documents.some((d) => d.type === t && d.status !== 'REJECTED')) && (
         <Alert tone="blue">

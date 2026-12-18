@@ -13,7 +13,7 @@ export function haversineMeters(a: LatLng, b: LatLng): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-export function isValidFrenchishCoordinate(p: LatLng): boolean {
-  // France métropolitaine + Corse (+ marge). Les DROM pourront être ajoutés par configuration.
-  return p.lat >= 41 && p.lat <= 51.5 && p.lng >= -5.8 && p.lng <= 10;
+/** Zone desservie : Europe et Afrique du Nord (Canaries, Açores et Islande compris). Le pays précis est contrôlé à part. */
+export function isInServiceRegion(p: LatLng): boolean {
+  return p.lat >= 18 && p.lat <= 72 && p.lng >= -32 && p.lng <= 45;
 }

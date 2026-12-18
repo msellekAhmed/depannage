@@ -37,8 +37,9 @@ const BASIS: Record<string, string> = { REGULATED: 'tarif réglementé', REFEREN
  * Carte + liste des dépanneurs dont la zone couvre le lieu de la panne. Le client voit qui est disponible,
  * à quelle distance, et un prix approximatif ; il choisit lui-même son dépanneur.
  */
-export function ProviderPicker({ center, providers, selectedId, onSelect }: {
+export function ProviderPicker({ center, providers, selectedId, onSelect, currency }: {
   center: [number, number];
+  currency?: string;
   providers: MapProvider[];
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -62,7 +63,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect }: {
             ...shown.map((p) => ({
               id: p.id, lat: p.position.lat, lng: p.position.lng,
               custom: { color: p.alreadyContacted ? '#a8a29e' : STATUS_UI[p.status].color, emoji: '🛻', size: p.id === selectedId ? 46 : 34, ring: p.id === selectedId ? '#ff5a36' : 'white' },
-              label: `${p.name} — ${p.alreadyContacted ? 'déjà sollicité' : STATUS_UI[p.status].label}${p.approxPriceCents != null ? ` · ≈ ${eur(p.approxPriceCents)}` : ''}`,
+              label: `${p.name} — ${p.alreadyContacted ? 'déjà sollicité' : STATUS_UI[p.status].label}${p.approxPriceCents != null ? ` · ≈ ${eur(p.approxPriceCents, currency)}` : ''}`,
               onClick: p.selectable ? () => onSelect(p.id) : undefined,
             })),
           ]}
@@ -103,7 +104,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect }: {
                 </span>
                 {p.approxPriceCents != null && (
                   <span className="text-right">
-                    <span className="block font-display text-lg font-bold tabular-nums text-brand-800">≈ {eur(p.approxPriceCents)}</span>
+                    <span className="block font-display text-lg font-bold tabular-nums text-brand-800">≈ {eur(p.approxPriceCents, currency)}</span>
                     <span className="block text-[11px] text-slate-500">{p.priceBasis ? BASIS[p.priceBasis] : ''}</span>
                   </span>
                 )}

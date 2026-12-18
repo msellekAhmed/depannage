@@ -2,7 +2,8 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect } from 'react';
-import { Circle, MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { Circle, MapContainer, Marker, Polyline, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { BaseMap } from './BaseMap';
 
 export const pin = (color: string, emoji: string, size = 36, ring = 'white') =>
   L.divIcon({
@@ -47,7 +48,7 @@ function ClickToMove({ onMove }: { onMove: (lat: number, lng: number) => void })
 }
 
 /**
- * Carte (Leaflet). Fournisseur de tuiles configurable (OSM par défaut, Mapbox/Google via NEXT_PUBLIC_MAP_TILES_URL).
+ * Carte (Leaflet + fond vectoriel MapLibre). Style configurable (NEXT_PUBLIC_MAP_STYLE_URL) ou tuiles raster (NEXT_PUBLIC_MAP_TILES_URL).
  * `draggable` : l'utilisateur corrige manuellement sa position (REG-042).
  */
 export default function Map({
@@ -68,7 +69,7 @@ export default function Map({
 }) {
   return (
     <MapContainer center={center} zoom={zoom} className={`${className} w-full rounded-2xl`} scrollWheelZoom>
-      <TileLayer url={process.env.NEXT_PUBLIC_MAP_TILES_URL ?? 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'} attribution={process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '© OpenStreetMap'} />
+      <BaseMap />
       {fit && fit.length > 1 ? <FitBounds points={fit} /> : <Recenter center={center} />}
       {draggable && onMove && (
         <>

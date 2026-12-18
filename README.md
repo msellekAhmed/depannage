@@ -139,10 +139,16 @@ clôture avec montant encaissé en espèces → avis ; parcours admin avec MFA).
 | SMS / OTP | Console + `devCode` | Brancher un fournisseur SMS (`SMS_PROVIDER`) |
 | Notifications push | Temps réel Socket.IO uniquement | `FCM_SERVICE_ACCOUNT_B64` + configuration Firebase (google-services.json / GoogleService-Info.plist) |
 | Itinéraires / ETA | Estimation à vol d'oiseau | `ROUTING_PROVIDER=google` ou `mapbox` + clé |
-| Cartes | Tuiles OpenStreetMap | Fournisseur de tuiles avec contrat (Mapbox…) |
+| Cartes (web) | Carte vectorielle OpenFreeMap (`NEXT_PUBLIC_MAP_STYLE_URL`), libellés en français ; repli raster CARTO | Style MapLibre de votre choix (MapTiler, Stadia, OpenFreeMap…) |
+| Cartes (mobile) | Tuiles raster CARTO Voyager | `--dart-define MAP_TILES_URL=…` avec un fournisseur sous contrat (l'usage commercial de CARTO nécessite une licence) |
+| Adresses | France : Géoplateforme IGN / BAN (`GEOCODER_FR_URL`) ; autres pays : Photon (`GEOCODER_PHOTON_URL`) | Idem, ou `GEOCODER_PROVIDER=google`/`mapbox` + clé |
 | Stockage des fichiers | Disque local (`STORAGE_DIR`) | Stockage objet chiffré |
 
 En `NODE_ENV=production`, l'API refuse de démarrer sans `DATA_ENCRYPTION_KEY` et sans secrets JWT forts.
+
+### Pays
+
+L'application fonctionne en Europe et en Afrique du Nord (17 pays pré-configurés : France, Belgique, Suisse, Maroc, Algérie, Tunisie…). Le pays est choisi dans l'en-tête (web) ou à côté de la saisie d'adresse (mobile) et transmis à l'API par l'en-tête `X-Country`. Il détermine : les suggestions d'adresses, l'indicatif téléphonique, l'identifiant d'entreprise (SIRET obligatoire à 14 chiffres en France seulement), la devise, le numéro d'urgence et le coefficient appliqué aux prix de référence. Le tarif autoroute réglementé ne s'applique qu'en France. Back-office → onglet **Pays** : activer/désactiver un pays, devise, coefficient de prix (les coefficients livrés sont indicatifs, à ajuster).
 
 ### Points à valider avant mise en production
 
