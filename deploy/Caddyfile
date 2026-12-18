@@ -1,0 +1,32 @@
+# Certificats HTTPS Let's Encrypt obtenus et renouvelés automatiquement.
+{
+	email {$ACME_EMAIL}
+}
+
+(securite) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+{$DOMAIN} {
+	import securite
+	reverse_proxy web:3000
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+api.{$DOMAIN} {
+	import securite
+	request_body {
+		max_size 25MB
+	}
+	# HTTP + WebSocket (Socket.IO, suivi en temps réel)
+	reverse_proxy api:4000
+}

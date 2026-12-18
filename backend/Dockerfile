@@ -1,6 +1,6 @@
 # ── Build ──
 # Image complète : OpenSSL (requis par Prisma) déjà présent, aucun apt-get nécessaire
-FROM node:20-bookworm AS build
+FROM node:22-bookworm AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -8,7 +8,7 @@ COPY . .
 RUN npx prisma generate && npx nest build
 
 # ── Exécution ──
-FROM node:20-bookworm
+FROM node:22-bookworm
 WORKDIR /app
 ENV NODE_ENV=production
 # node_modules complet : la CLI Prisma (migrations) et ts-node (seed de démonstration) en ont besoin

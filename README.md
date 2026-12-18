@@ -132,11 +132,15 @@ clôture avec montant encaissé en espèces → avis ; parcours admin avec MFA).
 
 ---
 
+## Mise en production
+
+Guide pas à pas (nom de domaine, serveur unique, HTTPS, SMS, sauvegardes, applications mobiles) : **[docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)**. Fichiers : `deploy/`.
+
 ## 5. Ce qui est simulé en développement / à brancher pour la production
 
 | Sujet | Développement | Production |
 |---|---|---|
-| SMS / OTP | Console + `devCode` | Brancher un fournisseur SMS (`SMS_PROVIDER`) |
+| SMS / OTP | Console + `devCode` | `SMS_PROVIDER=brevo` (ou `twilio`) + clé API |
 | Notifications push | Temps réel Socket.IO uniquement | `FCM_SERVICE_ACCOUNT_B64` + configuration Firebase (google-services.json / GoogleService-Info.plist) |
 | Itinéraires / ETA | Estimation à vol d'oiseau | `ROUTING_PROVIDER=google` ou `mapbox` + clé |
 | Cartes (web) | Carte vectorielle OpenFreeMap (`NEXT_PUBLIC_MAP_STYLE_URL`), libellés en français ; repli raster CARTO | Style MapLibre de votre choix (MapTiler, Stadia, OpenFreeMap…) |

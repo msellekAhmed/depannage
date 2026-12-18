@@ -40,9 +40,14 @@ export const COUNTRIES = [
   { code: 'TN', name: 'Tunisie', phonePrefix: '+216', currency: 'TND', priceFactor: 1.2, highwayRegulated: false, businessIdLabel: 'Matricule fiscal', sortOrder: 42 },
 ];
 
-export async function seedCatalog(prisma: PrismaClient) {
+/**
+ * Catalogue de départ. `overwrite: false` (production) : ne crée que ce qui manque, sans écraser les
+ * prestations et prix modifiés dans le back-office.
+ */
+export async function seedCatalog(prisma: PrismaClient, { overwrite = true } = {}) {
   for (const c of COUNTRIES) await prisma.country.upsert({ where: { code: c.code }, create: c, update: {} });
   for (const s of SERVICES) {
+    if (!overwrite && (await prisma.service.findUnique({ where: { code: s.code } }))) continue;
     const data = {
       code: s.code, name: s.name, categories: [...s.categories] as never, requiresDestination: 'requiresDestination' in s ? s.requiresDestination : false,
       requiredEquipment: [...s.requiredEquipment] as never, requiredDocuments: ('requiredDocuments' in s ? [...s.requiredDocuments] : []) as never,

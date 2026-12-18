@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "seed": "ts-node prisma/seed.ts",
+    "create-admin": "ts-node prisma/create-admin.ts",
     "openapi": "ts-node scripts/export-openapi.ts",
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",

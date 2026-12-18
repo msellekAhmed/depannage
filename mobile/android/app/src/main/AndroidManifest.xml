@@ -7,7 +7,6 @@
 
     <application
         android:label="Dépannage Express"
-        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

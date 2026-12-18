@@ -19,7 +19,7 @@ async function seedDemoNationalZones(prisma: PrismaClient) {
 
 async function main() {
   const prisma = new PrismaClient();
-  await seedCatalog(prisma);
+  await seedCatalog(prisma, { overwrite: process.env.NODE_ENV !== 'production' });
   if (process.env.NODE_ENV !== 'production') {
     await seedDemo(prisma, process.env.STORAGE_DIR ?? './storage');
     await seedDemoNationalZones(prisma);
