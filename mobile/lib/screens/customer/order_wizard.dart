@@ -11,10 +11,11 @@ import '../../core/labels.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_view.dart';
+import '../../widgets/provider_picker.dart';
 import 'request_screen.dart';
 import 'vehicles_screen.dart';
 
-/// Parcours de commande (CLI-003) : localisation → véhicule → panne → description/photos → prestation → prix → confirmation.
+/// Parcours de commande (CLI-003) : localisation → véhicule → panne → description/photos → prestation → choix du dépanneur sur la carte → confirmation.
 class OrderWizard extends StatefulWidget {
   const OrderWizard({super.key});
   @override
@@ -22,7 +23,7 @@ class OrderWizard extends StatefulWidget {
 }
 
 class _OrderWizardState extends State<OrderWizard> {
-  static const steps = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Estimation', 'Confirmation'];
+  static const steps = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Dépanneur', 'Confirmation'];
   int step = 0;
   bool busy = false;
 
@@ -43,6 +44,8 @@ class _OrderWizardState extends State<OrderWizard> {
   String? serviceId;
   Map<String, dynamic>? destination;
   String destType = 'GARAGE';
+  List<Map<String, dynamic>>? providers;
+  String? providerId;
 
   @override
   void initState() {
@@ -101,6 +104,21 @@ class _OrderWizardState extends State<OrderWizard> {
     if (mounted) setState(() { busy = false; if (r != null) options = Map<String, dynamic>.from(r); });
   }
 
+  Future<void> _loadProviders() async {
+    setState(() => busy = true);
+    final r = await runAction(context, () => Api.I.post('/requests/providers-map', {'location': location, 'vehicleId': vehicleId, 'category': category, 'answers': answers, 'serviceId': serviceId, if (destination != null) 'destination': destination}));
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      if (r == null) return;
+      providers = (r['providers'] as List).cast<Map<String, dynamic>>();
+      final still = providers!.any((p) => p['id'] == providerId && p['selectable'] == true);
+      if (!still) providerId = providers!.where((p) => p['selectable'] == true).firstOrNull?['id'];
+    });
+  }
+
+  Map<String, dynamic>? get chosen => providers?.where((p) => p['id'] == providerId).firstOrNull;
+
   Map<String, dynamic>? get selected => (options?['services'] as List?)?.cast<Map<String, dynamic>>().where((o) => o['service']['id'] == serviceId).firstOrNull;
 
   Future<void> _addPhoto(ImageSource src) async {
@@ -118,12 +136,18 @@ class _OrderWizardState extends State<OrderWizard> {
         'location': location, 'vehicleId': vehicleId, 'category': category, 'answers': answers, 'serviceId': serviceId, if (destination != null) 'destination': destination,
         if (description.text.isNotEmpty) 'description': description.text, if (accessNotes.text.isNotEmpty) 'accessNotes': accessNotes.text,
         'dangerReported': danger, 'photoIds': photos.map((p) => p['id']).toList(), 'displayedEstimateMaxCents': est['maxCents'],
+        if (providerId != null) 'providerId': providerId,
       });
       if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RequestScreen(id: r['id'])));
     } on ApiException catch (e) {
       if (e.code == 'PRICE_CHANGED') {
         _snack('L’estimation a été mise à jour : merci de la vérifier.');
         await _loadOptions();
+        await _loadProviders();
+        setState(() => step = 5);
+      } else if (e.code == 'PROVIDER_NOT_AVAILABLE') {
+        _snack('Ce dépanneur n’est plus disponible : choisissez-en un autre.');
+        await _loadProviders();
         setState(() => step = 5);
       } else if (e.code == 'ACTIVE_REQUEST_EXISTS' && e.details is Map && mounted) {
         Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RequestScreen(id: e.details['requestId'])));
@@ -140,11 +164,13 @@ class _OrderWizardState extends State<OrderWizard> {
         1 => vehicleId != null,
         2 => category != null,
         4 => selected != null && selected!['available'] == true && selected!['estimate'] != null,
+        5 => chosen?['selectable'] == true,
         _ => true,
       };
 
   Future<void> _next() async {
     if (step == 3) await _loadOptions();
+    if (step == 4) await _loadProviders();
     setState(() => step++);
   }
 
@@ -167,7 +193,7 @@ class _OrderWizardState extends State<OrderWizard> {
                 flex: 2,
                 child: step < 6
                     ? BusyButton('Continuer', busy: busy, onPressed: canNext ? _next : null)
-                    : BusyButton('Confirmer et trouver un dépanneur', busy: busy, onPressed: _confirm, color: Brand.coral),
+                    : BusyButton(chosen != null ? 'Envoyer à ${chosen!['name']}' : 'Confirmer ma demande', busy: busy, onPressed: _confirm, color: Brand.coral),
               ),
             ]),
           ),
@@ -266,9 +292,10 @@ class _OrderWizardState extends State<OrderWizard> {
                 title: Row(children: [Expanded(child: Text(o['service']['name'], style: const TextStyle(fontWeight: FontWeight.w600))), if (o['estimate'] != null) Text(o['estimate']['regulated'] == true ? eur(o['estimate']['minCents']) : '${eur(o['estimate']['minCents'])}–${eur(o['estimate']['maxCents'])}', style: const TextStyle(fontWeight: FontWeight.bold))]),
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (o['suggested'] == true) const Text('Recommandé', style: TextStyle(color: Brand.coralDark, fontWeight: FontWeight.w700)),
-                  if (o['available'] == true) Text('${o['availableProviders']} disponible(s) · arrivée ~${minutes(o['bestEtaSeconds'])}'),
+                  if (o['available'] == true) Text('${o['availableProviders']} dépanneur(s) disponible(s)${o['bestEtaSeconds'] != null ? ' · dès ${minutes(o['bestEtaSeconds'])}' : ''}'),
+                  if (o['available'] != true && (o['coveringProviders'] ?? 0) > 0) Text('${o['coveringProviders']} dans le secteur, aucun disponible'),
                   if (o['needsDestination'] == true) const Text('Indiquez la destination pour obtenir l’estimation', style: TextStyle(color: Colors.orange)),
-                  if (o['available'] != true && o['needsDestination'] != true) const Text('Indisponible à proximité'),
+                  if (o['available'] != true && o['needsDestination'] != true && (o['coveringProviders'] ?? 0) == 0) const Text('Aucun dépanneur dans le secteur'),
                 ]),
               ),
             ),
@@ -287,9 +314,19 @@ class _OrderWizardState extends State<OrderWizard> {
       case 5:
         final est = Map<String, dynamic>.from(selected!['estimate']);
         return [
+          Row(children: [
+            const Expanded(child: Text('Choisissez votre dépanneur', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+            TextButton.icon(onPressed: busy ? null : _loadProviders, icon: const Icon(Icons.refresh), label: const Text('Actualiser')),
+          ]),
+          const Text('Les dépanneurs de votre secteur, leur disponibilité et leur prix approximatif.', style: TextStyle(color: Colors.grey)),
+          const SizedBox(height: 12),
           EstimateTicket(est),
           const SizedBox(height: 12),
-          const InfoBanner('1. Un dépanneur accepte et vous annonce son prix ferme avant de partir.\n2. Tout supplément sur place nécessite votre accord.\n3. Vous réglez directement le dépanneur, en espèces, à la fin de l’intervention.', color: Brand.teal, icon: Icons.payments_outlined),
+          if (providers == null) const Center(child: CircularProgressIndicator()) else ProviderPicker(center: pos, providers: providers!, selectedId: providerId, onSelect: (id) => setState(() => providerId = id)),
+          if (providers != null && providers!.isNotEmpty && !providers!.any((p) => p['selectable'] == true))
+            const InfoBanner('Aucun dépanneur de votre secteur n’est disponible pour le moment. Réessayez dans quelques minutes.'),
+          const SizedBox(height: 8),
+          const Text('Le dépanneur vous annonce son prix ferme en acceptant ; vous le réglez sur place, en espèces, sans frais de service.', style: TextStyle(fontSize: 12, color: Colors.grey)),
         ];
       default:
         final v = vehicles.where((x) => x['id'] == vehicleId).firstOrNull;
@@ -299,12 +336,13 @@ class _OrderWizardState extends State<OrderWizard> {
             if (v != null) Text('🚗 ${v['brand']} ${v['model']}'),
             Text('${categoryIcons[category]} ${categories.where((c) => c['code'] == category).firstOrNull?['label'] ?? ''}'),
             Text('🔧 ${selected!['service']['name']}'),
+            if (chosen != null) Text('🛻 ${chosen!['name']}${chosen!['company'] != null ? ' · ${chosen!['company']}' : ''}${chosen!['approxPriceCents'] != null ? ' · ≈ ${eur(chosen!['approxPriceCents'])}' : ''}'),
             if (destination != null) Text('🏁 ${destination!['address']}'),
             const Divider(),
             Text(selected!['estimate']['regulated'] == true ? 'Tarif réglementé : ${eur(selected!['estimate']['minCents'])}' : 'Estimation : ${eur(selected!['estimate']['minCents'])} – ${eur(selected!['estimate']['maxCents'])}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const Text('Réglé en espèces au dépanneur · 0 € de frais de service'),
           ]),
-          const Text('Annulation gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir. En confirmant, vous acceptez les CGU.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const Text('Si le dépanneur choisi ne peut pas accepter, vous pourrez en choisir un autre. Annulation gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir. En confirmant, vous acceptez les CGU.', style: TextStyle(fontSize: 12, color: Colors.grey)),
         ];
     }
   }

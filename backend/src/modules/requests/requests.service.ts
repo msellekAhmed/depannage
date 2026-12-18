@@ -6,7 +6,6 @@ import { FilesService } from '../../common/files/files.service';
 import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
-import { SettingsService } from '../../common/settings/settings.service';
 import { suggestServices } from '../../domain/diagnostic';
 import { isValidFrenchishCoordinate } from '../../domain/geo';
 import { ACTIVE_MISSION, TERMINAL } from '../../domain/request-state-machine';
@@ -16,14 +15,13 @@ import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { MatchingService } from '../matching/matching.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PricingService } from '../pricing/pricing.service';
-import { CancelRequestDto, CreateRequestDto, RequestOptionsDto } from './requests.dto';
+import { CancelRequestDto, CreateRequestDto, ProvidersMapDto, RequestOptionsDto } from './requests.dto';
 
 @Injectable()
 export class RequestsService {
   constructor(
     private prisma: PrismaService,
     private redis: RedisService,
-    private settings: SettingsService,
     private routing: RoutingService,
     private pricing: PricingService,
     private matching: MatchingService,
@@ -48,17 +46,17 @@ export class RequestsService {
     const services = await this.prisma.service.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
     const suggested = suggestServices(dto.category, dto.answers ?? {}, vehicle.motorisation);
     const route = dto.destination ? await this.routing.estimate(dto.location, dto.destination) : null;
-    const maxRadius = Math.max(await this.settings.get('matching.initialRadiusKm'), ...((await this.settings.get('matching.radiusStepsKm')) as readonly number[]));
     const out = [];
     for (const s of services) {
       if (!CatalogService.isCompatible(s, vehicle)) continue;
-      const offer = await this.priceFor(s, dto, vehicle, route?.distanceMeters ?? null, maxRadius);
+      const offer = await this.priceFor(s, dto, vehicle, route?.distanceMeters ?? null);
       out.push({
         service: { id: s.id, code: s.code, name: s.name, description: s.description, requiresDestination: s.requiresDestination },
         suggested: suggested.includes(s.code),
         suggestionRank: suggested.indexOf(s.code),
         available: offer.available,
         availableProviders: offer.count,
+        coveringProviders: offer.covering,
         bestEtaSeconds: offer.bestEta,
         estimate: offer.estimate,
         needsDestination: s.requiresDestination && !dto.destination,
@@ -72,19 +70,22 @@ export class RequestsService {
    * Disponibilité et estimation : fourchette TTC calculée à partir des règles tarifaires administrées.
    * Le prix définitif est annoncé par le dépanneur en acceptant, puis réglé sur place en espèces, sans frais.
    */
-  private async priceFor(s: Service, dto: RequestOptionsDto, vehicle: Vehicle, routeMeters: number | null, maxRadius: number) {
-    if (s.requiresDestination && !dto.destination) return { available: false, count: 0, bestEta: null, estimate: null };
+  private async priceFor(s: Service, dto: RequestOptionsDto, vehicle: Vehicle, routeMeters: number | null) {
+    if (s.requiresDestination && !dto.destination) return { available: false, count: 0, covering: 0, bestEta: null, estimate: null, map: null };
     const subject = {
       lat: dto.location.lat, lng: dto.location.lng, postalCode: dto.location.postalCode, locationType: dto.location.locationType, service: s,
       vehicle, towDistanceKm: routeMeters != null ? routeMeters / 1000 : undefined,
     };
-    const candidates = await this.matching.eligibleCandidates(subject, maxRadius);
-    if (!candidates.length) return { available: false, count: 0, bestEta: null, estimate: null };
     const est = await this.pricing.estimate({ service: s, postalCode: dto.location.postalCode, locationType: dto.location.locationType, towDistanceKm: subject.towDistanceKm });
+    // Disponibilité = dépanneurs en ligne dont la zone couvre le lieu (ceux que le client pourra choisir sur la carte)
+    const map = await this.matching.providerMap(subject, est);
+    const etas = map.providers.filter((p) => p.selectable && p.etaSeconds != null).map((p) => p.etaSeconds!);
     return {
-      available: true,
-      count: candidates.length,
-      bestEta: Math.min(...candidates.map((c) => c.etaSeconds)),
+      available: map.summary.available > 0,
+      count: map.summary.available,
+      covering: map.providers.length,
+      bestEta: etas.length ? Math.min(...etas) : null,
+      map,
       estimate: est && {
         minCents: est.minCents, maxCents: est.maxCents, recommendedCents: est.recommendedCents, regulated: est.regulated,
         priceType: est.priceType, flags: est.flags, paymentMethod: 'CASH' as const, platformFeesCents: 0,
@@ -93,6 +94,61 @@ export class RequestsService {
           : 'Estimation indicative. Le dépanneur annonce son prix en acceptant ; vous le réglez sur place en espèces, sans frais de service.',
       },
     };
+  }
+
+  /** Carte : dépanneurs couvrant le lieu, disponibilité et prix approximatif, avant confirmation. */
+  async providersMap(u: AuthUser, dto: ProvidersMapDto) {
+    if (!isValidFrenchishCoordinate(dto.location)) throw Errors.invalid('LOCATION_OUT_OF_AREA', 'Localisation hors zone de service');
+    const vehicle = await this.vehicleOf(u, dto.vehicleId);
+    const service = await this.prisma.service.findUnique({ where: { id: dto.serviceId } });
+    if (!service || !service.active || !CatalogService.isCompatible(service, vehicle)) throw Errors.invalid('SERVICE_INCOMPATIBLE', 'Prestation incompatible avec ce véhicule');
+    const route = dto.destination ? await this.routing.estimate(dto.location, dto.destination) : null;
+    const r = await this.priceFor(service, dto, vehicle, route?.distanceMeters ?? null);
+    return { estimate: r.estimate, ...(r.map ?? { providers: [], summary: { available: 0, busy: 0, offline: 0 } }) };
+  }
+
+  /** Carte pour une demande en attente d'un nouveau choix (après refus ou absence de réponse). */
+  async requestProvidersMap(u: AuthUser, id: string) {
+    const r = await this.prisma.serviceRequest.findUnique({ where: { id }, include: { service: true, vehicle: true } });
+    if (!r || (r.customerId !== u.id && !isStaff(u))) throw Errors.notFound('Demande');
+    const subject = {
+      requestId: r.id, lat: r.lat, lng: r.lng, postalCode: r.postalCode, locationType: r.locationType, service: r.service, vehicle: r.vehicle,
+      towDistanceKm: r.routeDistanceMeters ? r.routeDistanceMeters / 1000 : undefined,
+    };
+    const est = await this.pricing.estimate({ service: r.service, postalCode: r.postalCode, locationType: r.locationType, towDistanceKm: subject.towDistanceKm });
+    return { estimate: est && { minCents: est.minCents, maxCents: est.maxCents, recommendedCents: est.recommendedCents, regulated: est.regulated }, ...(await this.matching.providerMap(subject, est)) };
+  }
+
+  /** Le client choisit (ou rechoisit) un dépanneur pour sa demande en attente. */
+  async selectProvider(u: AuthUser, id: string, providerId: string) {
+    const r = await this.prisma.serviceRequest.findUnique({ where: { id } });
+    if (!r || r.customerId !== u.id) throw Errors.notFound('Demande');
+    if (r.status !== 'SEARCHING' || r.selectedProviderId) throw Errors.conflict('NOT_AWAITING_CHOICE', 'Une réponse de dépanneur est déjà attendue pour cette demande');
+    const map = await this.requestProvidersMap(u, id);
+    const p = map.providers.find((x) => x.id === providerId);
+    if (!p || !p.selectable) throw Errors.invalid('PROVIDER_NOT_AVAILABLE', p?.alreadyContacted ? 'Ce dépanneur a déjà été sollicité pour cette demande' : 'Ce dépanneur n’est pas disponible actuellement');
+    const res = await this.prisma.serviceRequest.updateMany({
+      where: { id, status: 'SEARCHING', selectedProviderId: null },
+      data: { clientSelection: true, selectedProviderId: providerId, searchStartedAt: new Date() },
+    });
+    if (res.count !== 1) throw Errors.conflict('NOT_AWAITING_CHOICE', 'Une réponse de dépanneur est déjà attendue pour cette demande');
+    await this.lifecycle.event(null, id, 'selection.chosen', { type: 'CUSTOMER', userId: u.id }, { providerId });
+    await this.matching.dispatch(id);
+    return { ok: true };
+  }
+
+  /** Le client laisse la plateforme choisir le dépanneur (attribution automatique). */
+  async autoDispatch(u: AuthUser, id: string) {
+    const r = await this.prisma.serviceRequest.findUnique({ where: { id } });
+    if (!r || r.customerId !== u.id) throw Errors.notFound('Demande');
+    const res = await this.prisma.serviceRequest.updateMany({
+      where: { id, status: 'SEARCHING', selectedProviderId: null },
+      data: { clientSelection: false, searchRound: 0, searchStartedAt: new Date() },
+    });
+    if (res.count !== 1) throw Errors.conflict('NOT_AWAITING_CHOICE', 'Une réponse de dépanneur est déjà attendue pour cette demande');
+    await this.lifecycle.event(null, id, 'selection.auto', { type: 'CUSTOMER', userId: u.id }, {});
+    await this.matching.dispatch(id);
+    return { ok: true };
   }
 
   async uploadPhoto(u: AuthUser, file: Express.Multer.File | undefined) {
@@ -114,6 +170,10 @@ export class RequestsService {
     const opt = options.services.find((s) => s.service.id === dto.serviceId);
     if (!opt) throw Errors.invalid('SERVICE_INCOMPATIBLE', 'Prestation incompatible avec ce véhicule');
     if (!opt.available) throw Errors.invalid('NO_PROVIDER_AVAILABLE', 'Aucun professionnel disponible pour cette prestation actuellement');
+    if (dto.providerId) {
+      const chosen = (await this.providersMap(u, { ...dto, serviceId: dto.serviceId })).providers.find((p) => p.id === dto.providerId);
+      if (!chosen?.selectable) throw Errors.invalid('PROVIDER_NOT_AVAILABLE', 'Ce dépanneur n’est plus disponible, choisissez-en un autre sur la carte');
+    }
     if (dto.displayedEstimateMaxCents != null && (opt.estimate?.maxCents ?? 0) !== dto.displayedEstimateMaxCents) {
       throw new DomainError('PRICE_CHANGED', 'L’estimation a été mise à jour, veuillez la confirmer à nouveau', HttpStatus.CONFLICT, { estimate: opt.estimate });
     }
@@ -134,9 +194,10 @@ export class RequestsService {
           destinationType: dto.destination?.type, destLat: dto.destination?.lat, destLng: dto.destination?.lng, destAddress: dto.destination?.address,
           routeDistanceMeters: options.route?.distanceMeters, status: 'PENDING',
           estimateMinCents: estimate?.minCents, estimateMaxCents: estimate?.maxCents, recommendedPriceCents: estimate?.recommendedCents,
+          clientSelection: !!dto.providerId, selectedProviderId: dto.providerId ?? null,
         },
       });
-      await tx.interventionEvent.create({ data: { requestId: req.id, type: 'request.created', toStatus: 'PENDING', actorId: u.id, actorRole: 'CUSTOMER', payload: { serviceCode: service.code, estimateMinCents: estimate?.minCents ?? null, estimateMaxCents: estimate?.maxCents ?? null } } });
+      await tx.interventionEvent.create({ data: { requestId: req.id, type: 'request.created', toStatus: 'PENDING', actorId: u.id, actorRole: 'CUSTOMER', payload: { serviceCode: service.code, selectedProviderId: dto.providerId ?? null, estimateMinCents: estimate?.minCents ?? null, estimateMaxCents: estimate?.maxCents ?? null } } });
       if (dto.photoIds?.length) await tx.storedFile.updateMany({ where: { id: { in: dto.photoIds } }, data: { requestId: req.id } });
       await this.matching.startSearch(tx, after, req.id);
       return { id: req.id, reference: req.reference, status: 'SEARCHING' };
@@ -189,10 +250,24 @@ export class RequestsService {
         company: p.company?.tradeName ?? p.company?.legalName ?? null, ratingAvg: p.ratingAvg, ratingCount: p.ratingCount,
       };
     }
+    let selection = null;
+    if (r.clientSelection && ['SEARCHING', 'OFFERED'].includes(r.status)) {
+      const sp = r.selectedProviderId
+        ? await this.prisma.providerProfile.findUnique({ where: { id: r.selectedProviderId }, include: { user: { select: { firstName: true, lastName: true } }, company: { select: { tradeName: true, legalName: true } } } })
+        : null;
+      const pending = await this.prisma.missionOffer.findFirst({ where: { requestId: id, status: 'PENDING' }, select: { expiresAt: true } });
+      const declined = await this.prisma.missionOffer.count({ where: { requestId: id, status: { in: ['REJECTED', 'EXPIRED'] } } });
+      selection = {
+        awaitingChoice: r.status === 'SEARCHING' && !r.selectedProviderId,
+        provider: sp && { id: sp.id, name: `${sp.user.firstName} ${sp.user.lastName.charAt(0)}.`, company: sp.company?.tradeName ?? sp.company?.legalName ?? null, ratingAvg: sp.ratingAvg, ratingCount: sp.ratingCount },
+        responseExpiresAt: pending?.expiresAt ?? null,
+        declinedCount: declined,
+      };
+    }
     const tracking = await this.redis.getJson<{ lat: number; lng: number; at: string; etaSeconds?: number }>(`track:${id}`);
     const agreed = r.quotes.filter((q) => q.status === 'ACCEPTED').at(-1) ?? null;
     return {
-      ...r, provider, tracking,
+      ...r, provider, tracking, selection,
       // Règlement en espèces au dépanneur, sans frais de plateforme
       payment: { method: 'CASH', platformFeesCents: 0, agreedPriceCents: agreed?.totalTtcCents ?? null, finalPriceCents: r.intervention?.finalPriceCents ?? null },
       // Annulation gratuite tant que l'intervention n'a pas commencé

@@ -1,4 +1,4 @@
-import { announcedQuote, computeQuote, estimateFromReference, PlatformRuleInput, reviseQuote, TariffInput } from './pricing';
+import { announcedQuote, computeQuote, estimateFromReference, PlatformRuleInput, providerApproxPrice, reviseQuote, TariffInput } from './pricing';
 
 const tariff: TariffInput = {
   basePriceCents: 6000, travelFeeCents: 1500, perKmCents: 200, includedKm: 10, minimumCents: 0,
@@ -105,5 +105,24 @@ describe('Prix annoncé et nouveau devis', () => {
     const initial = announcedQuote('x', 1000, 2000);
     expect(() => reviseQuote(initial, [], 2000)).toThrow();
     expect(() => reviseQuote(initial, [{ kind: 'EXTRA', label: 'x', quantity: 1, unitPriceCents: -1 }], 2000)).toThrow();
+  });
+});
+
+describe('Prix approximatif par dépanneur (carte)', () => {
+  const est = { recommendedCents: 10_200, maxAllowedCents: 60_000, regulated: false };
+  it('sans historique : prix recommandé', () => {
+    expect(providerApproxPrice(est, null)).toEqual({ cents: 10_200, basis: 'REFERENCE' });
+    expect(providerApproxPrice(est, { ratio: 0.9, count: 0 })).toEqual({ cents: 10_200, basis: 'REFERENCE' });
+  });
+  it('avec historique : ajusté et arrondi à 5 €', () => {
+    expect(providerApproxPrice(est, { ratio: 0.95, count: 3 })).toEqual({ cents: 9_500, basis: 'HISTORY' });
+  });
+  it('écart borné à ±25 % et plafond respecté', () => {
+    expect(providerApproxPrice(est, { ratio: 3, count: 2 }).cents).toBe(13_000);
+    expect(providerApproxPrice(est, { ratio: 0.1, count: 2 }).cents).toBe(7_500);
+    expect(providerApproxPrice({ ...est, maxAllowedCents: 11_000 }, { ratio: 1.2, count: 2 }).cents).toBe(11_000);
+  });
+  it('tarif réglementé : prix unique', () => {
+    expect(providerApproxPrice({ recommendedCents: 14_950, maxAllowedCents: 14_950, regulated: true }, { ratio: 0.8, count: 5 })).toEqual({ cents: 14_950, basis: 'REGULATED' });
   });
 });

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AddressSearch, Place } from '@/components/AddressSearch';
 import { DynamicMap } from '@/components/DynamicMap';
 import { OtpForm } from '@/components/OtpForm';
+import { MapProvider, ProviderPicker } from '@/components/ProviderPicker';
 import { EstimateCard, Estimate } from '@/components/Estimate';
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -17,9 +18,9 @@ import { CATEGORY_ICONS, GEARBOX, LOCATION_TYPES, MOTORISATIONS, VEHICLE_TYPES }
 interface Vehicle { id: string; type: string; brand: string; model: string; plate?: string; motorisation: string; gearbox?: string }
 interface Question { id: string; label: string; type: 'boolean' | 'choice'; choices?: string[] }
 interface Category { code: string; label: string; questions: Question[] }
-interface Option { service: { id: string; code: string; name: string; description: string; requiresDestination: boolean }; suggested: boolean; available: boolean; availableProviders: number; bestEtaSeconds: number | null; estimate: Estimate | null; needsDestination: boolean }
+interface Option { service: { id: string; code: string; name: string; description: string; requiresDestination: boolean }; suggested: boolean; available: boolean; availableProviders: number; coveringProviders: number; bestEtaSeconds: number | null; estimate: Estimate | null; needsDestination: boolean }
 
-const STEPS = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Estimation', 'Confirmation'];
+const STEPS = ['Localisation', 'Véhicule', 'Panne', 'Description', 'Prestation', 'Dépanneur', 'Confirmation'];
 const DEFAULT_CENTER: [number, number] = [48.8566, 2.3522];
 
 export default function OrderPage() {
@@ -51,6 +52,9 @@ export default function OrderPage() {
   const [dest, setDest] = useState<{ type: string; lat: number; lng: number; address: string } | null>(null);
   const [destType, setDestType] = useState('GARAGE');
   const [busy, setBusy] = useState(false);
+  // Étape 6 — choix du dépanneur sur la carte
+  const [providers, setProviders] = useState<MapProvider[] | null>(null);
+  const [providerId, setProviderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (geo.pos) {
@@ -92,6 +96,22 @@ export default function OrderPage() {
   };
 
   const selected = options?.services.find((o) => o.service.id === serviceId) ?? null;
+  const chosen = providers?.find((p) => p.id === providerId) ?? null;
+
+  const loadProviders = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await api<{ providers: MapProvider[] }>('/requests/providers-map', { body: { location, vehicleId, category, answers, serviceId, ...(dest ? { destination: dest } : {}) } });
+      setProviders(m.providers);
+      // Garde le choix s'il est toujours possible, sinon propose le premier disponible
+      setProviderId((cur) => (cur && m.providers.some((p) => p.id === cur && p.selectable) ? cur : m.providers.find((p) => p.selectable)?.id ?? null));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const next = async () => {
     setError(null);
@@ -106,6 +126,7 @@ export default function OrderPage() {
       }
     }
     if (step === 3) await loadOptions();
+    if (step === 4) await loadProviders();
     setStep((s) => s + 1);
   };
 
@@ -118,6 +139,7 @@ export default function OrderPage() {
         body: {
           location, vehicleId, category, answers, serviceId, description: description || undefined, accessNotes: accessNotes || undefined,
           dangerReported: danger, photoIds: photos.map((p) => p.id), displayedEstimateMaxCents: selected.estimate.maxCents, ...(dest ? { destination: dest } : {}),
+          ...(providerId ? { providerId } : {}),
         },
       });
       router.push(`/demandes/${r.id}`);
@@ -126,6 +148,11 @@ export default function OrderPage() {
       if (ae.code === 'PRICE_CHANGED') {
         setError('L’estimation a été mise à jour depuis son affichage. Merci de vérifier la nouvelle fourchette.');
         await loadOptions();
+        await loadProviders();
+        setStep(5);
+      } else if (ae.code === 'PROVIDER_NOT_AVAILABLE') {
+        setError('Ce dépanneur n’est plus disponible. Choisissez-en un autre sur la carte.');
+        await loadProviders();
         setStep(5);
       } else if (ae.code === 'ACTIVE_REQUEST_EXISTS' && (ae.details as { requestId?: string })?.requestId) {
         router.push(`/demandes/${(ae.details as { requestId: string }).requestId}`);
@@ -159,7 +186,7 @@ export default function OrderPage() {
     !!category,
     true,
     !!selected?.available && !!selected.estimate,
-    !!selected?.estimate,
+    !!selected?.estimate && !!chosen?.selectable,
   ][step];
 
   return (
@@ -302,7 +329,8 @@ export default function OrderPage() {
                       {!o.available && !o.needsDestination && <Badge>Indisponible à proximité</Badge>}
                     </div>
                     <div className="text-sm text-slate-600">{o.service.description}</div>
-                    {o.available && <div className="mt-1 text-xs text-slate-500">{o.availableProviders} professionnel(s) disponible(s) · arrivée estimée {minutes(o.bestEtaSeconds)}</div>}
+                    {o.available && <div className="mt-1 text-xs text-slate-500">{o.availableProviders} dépanneur(s) disponible(s) dans votre secteur{o.bestEtaSeconds != null ? ` · arrivée dès ${minutes(o.bestEtaSeconds)}` : ''}</div>}
+                    {!o.available && o.coveringProviders > 0 && <div className="mt-1 text-xs text-slate-500">{o.coveringProviders} dépanneur(s) dans le secteur, aucun disponible pour l’instant</div>}
                     {o.needsDestination && <div className="mt-1 text-xs text-amber-700">Indiquez la destination pour obtenir l’estimation</div>}
                   </div>
                   {o.estimate && (
@@ -330,8 +358,21 @@ export default function OrderPage() {
 
         {step === 5 && selected?.estimate && (
           <>
-            <h1 className="text-xl font-bold">Estimation de votre intervention</h1>
-            <EstimateCard estimate={selected.estimate} />
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h1 className="text-xl font-bold">Choisissez votre dépanneur</h1>
+                <p className="text-sm text-slate-600">Les dépanneurs qui interviennent dans votre secteur, leur disponibilité et leur prix approximatif.</p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={loadProviders} busy={busy}>↻ Actualiser</Button>
+            </div>
+            <EstimateCard estimate={selected.estimate} compact />
+            {providers ? (
+              <ProviderPicker center={[loc.lat, loc.lng]} providers={providers} selectedId={providerId} onSelect={setProviderId} />
+            ) : <Spinner />}
+            {providers && providers.length > 0 && !providers.some((p) => p.selectable) && (
+              <Alert tone="amber">Aucun dépanneur de votre secteur n’est disponible pour le moment. Réessayez dans quelques minutes (bouton « Actualiser ») ou <Link href="/compte?tab=support" className="underline">contactez l’assistance</Link>.</Alert>
+            )}
+            <p className="text-xs text-slate-500">Prix approximatif : basé sur les prix de référence de la plateforme et les tarifs habituels du dépanneur. Il vous annonce son prix ferme en acceptant ; vous le réglez sur place, en espèces, sans frais de service.</p>
           </>
         )}
 
@@ -343,11 +384,12 @@ export default function OrderPage() {
               <dt className="text-slate-500">Véhicule</dt><dd>{vehicles.data?.find((v) => v.id === vehicleId)?.brand} {vehicles.data?.find((v) => v.id === vehicleId)?.model}</dd>
               <dt className="text-slate-500">Panne</dt><dd>{cat?.label}</dd>
               <dt className="text-slate-500">Prestation</dt><dd>{selected.service.name}</dd>
+              {chosen && (<><dt className="text-slate-500">Dépanneur</dt><dd><strong>{chosen.name}</strong>{chosen.company ? ` · ${chosen.company}` : ''}{chosen.etaSeconds != null ? ` · arrivée ~${minutes(chosen.etaSeconds)}` : ''}{chosen.approxPriceCents != null ? ` · ≈ ${eur(chosen.approxPriceCents)}` : ''}</dd></>)}
               {dest && (<><dt className="text-slate-500">Destination</dt><dd>{dest.address}</dd></>)}
               <dt className="text-slate-500">Estimation</dt><dd className="text-lg font-bold">{selected.estimate.regulated ? `${eur(selected.estimate.minCents)} (tarif réglementé)` : `${eur(selected.estimate.minCents)} – ${eur(selected.estimate.maxCents)}`}</dd>
               <dt className="text-slate-500">Règlement</dt><dd>En espèces, directement au dépanneur, à la fin de l’intervention. Aucun frais de service.</dd>
             </dl>
-            <p className="text-xs text-slate-500">En confirmant, vous acceptez les <Link href="/legal/cgu" className="underline">CGU</Link> et les conditions d’utilisation. L’annulation est gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir ; tout supplément sur place nécessite votre accord.</p>
+            <p className="text-xs text-slate-500">En confirmant, vous acceptez les <Link href="/legal/cgu" className="underline">CGU</Link> et les conditions d’utilisation. Votre demande est envoyée à {chosen ? chosen.name : 'votre dépanneur'} ; s’il ne peut pas la prendre, vous pourrez en choisir un autre. L’annulation est gratuite. Le dépanneur qui accepte vous annonce son prix ferme avant de partir ; tout supplément sur place nécessite votre accord.</p>
           </>
         )}
 
@@ -355,9 +397,9 @@ export default function OrderPage() {
         <div className="flex justify-between gap-2">
           <Button variant="secondary" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Retour</Button>
           {step < 6 ? (
-            <Button onClick={next} disabled={!canNext} busy={busy && step === 3}>Continuer</Button>
+            <Button onClick={next} disabled={!canNext} busy={busy && (step === 3 || step === 4)}>Continuer</Button>
           ) : (
-            <Button variant="accent" size="lg" onClick={confirm} busy={busy}>Confirmer et trouver un dépanneur</Button>
+            <Button variant="accent" size="lg" onClick={confirm} busy={busy}>{chosen ? `Envoyer ma demande à ${chosen.name}` : 'Confirmer ma demande'}</Button>
           )}
         </div>
       </Card>

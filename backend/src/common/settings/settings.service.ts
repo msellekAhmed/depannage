@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS = {
   'matching.initialRadiusKm': 15,
   'matching.radiusStepsKm': [30, 60],
   'matching.offerTimeoutSec': 45,
+  /** Délai de réponse d'un dépanneur choisi par le client sur la carte */
+  'matching.selectedOfferTimeoutSec': 120,
   'matching.maxOffersPerRound': 8,
   'matching.maxSearchDurationSec': 900,
   'matching.weights': { eta: 0.55, rating: 0.2, reliability: 0.15, technical: 0.1 },

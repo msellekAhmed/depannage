@@ -33,7 +33,7 @@ export function OfferCard({ offer, onAccept, onReject, busy }: { offer: Offer; o
           <div className="text-xs text-slate-500">Nouvelle mission · {offer.reference}</div>
           <div className="font-display text-lg font-bold">{CATEGORY_ICONS[offer.category]} {offer.service.name}</div>
         </div>
-        <div className={`rounded-full px-3 py-1 font-display text-lg font-bold tabular-nums ${left <= 10 ? 'bg-red-100 text-red-700' : 'bg-brand-900 text-white'}`}>{left}s</div>
+        <div className={`rounded-full px-3 py-1 font-display text-lg font-bold tabular-nums ${left <= 10 ? 'bg-red-100 text-red-700' : 'bg-brand-50 text-brand-700'}`}>{left}s</div>
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div>📍 {offer.approxLocation.city ?? 'Secteur'} {offer.approxLocation.postalCode} <span className="text-slate-500">(approx.)</span></div>

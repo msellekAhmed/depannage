@@ -50,6 +50,7 @@ class _ProHomeState extends State<ProHome> {
   void dispose() {
     _off?.call();
     _gps?.cancel();
+    _beat?.cancel();
     super.dispose();
   }
 
@@ -69,15 +70,32 @@ class _ProHomeState extends State<ProHome> {
   }
 
   /// Position transmise tant que le professionnel est en ligne (nécessaire au matching).
+  /// + signal de présence chaque minute même à l'arrêt (sinon mise hors ligne automatique après 15 min
+  /// et le pro n'apparaît plus « disponible » sur la carte des clients).
   void _syncGps() {
     final online = me?['availability'] == 'EN_LIGNE';
     if (online && _gps == null) {
-      _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 100))
-          .listen((p) => Api.I.post('/providers/location', {'lat': p.latitude, 'lng': p.longitude}).catchError((_) => null));
+      _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 100)).listen(_sendPos);
+      _beat = Timer.periodic(const Duration(minutes: 1), (_) async {
+        try {
+          _sendPos(await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 15))));
+        } catch (_) {
+          if (_last != null) _sendPos(_last!);
+        }
+      });
     } else if (!online && _gps != null) {
       _gps!.cancel();
       _gps = null;
+      _beat?.cancel();
+      _beat = null;
     }
+  }
+
+  Position? _last;
+  Timer? _beat;
+  void _sendPos(Position p) {
+    _last = p;
+    Api.I.post('/providers/location', {'lat': p.latitude, 'lng': p.longitude}).catchError((_) => null);
   }
 
   Future<void> _toggle() async {
@@ -228,7 +246,7 @@ class _OfferCardState extends State<_OfferCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${categoryIcons[o['category']]} ${o['service']['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-            CircleAvatar(backgroundColor: left <= 10 ? Colors.red : Brand.petrol, child: Text('$left', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            CircleAvatar(backgroundColor: left <= 10 ? Colors.red : Brand.teal, child: Text('$left', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
           ]),
           const SizedBox(height: 6),
           Text('📍 ${o['approxLocation']['city'] ?? 'Secteur'} ${o['approxLocation']['postalCode'] ?? ''} (approx.) · ${km(o['distanceMeters'])} · ${minutes(o['etaSeconds'])}'),

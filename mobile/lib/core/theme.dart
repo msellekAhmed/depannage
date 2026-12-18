@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Identité « Dépannage Express » : pétrole profond, corail signalisation, neutres sable chauds.
+/// Identité « Dépannage Express » (version claire) : fonds sable et menthe, sarcelle pour l'action, corail signalisation.
 class Brand {
   static const petrol = Color(0xFF0B2B2A);
   static const petrolDeep = Color(0xFF061A19);
@@ -10,16 +10,18 @@ class Brand {
   static const sand = Color(0xFFFBF8F3);
   static const sandLine = Color(0xFFEADFCF);
   static const sandDark = Color(0xFFF5EFE5);
+  static const mint = Color(0xFFEEF6F5);
+  static const mintLine = Color(0xFFD3E8E6);
 
   static ThemeData theme() {
-    final scheme = ColorScheme.fromSeed(seedColor: teal, primary: petrol, secondary: coral, surface: Colors.white, brightness: Brightness.light);
+    final scheme = ColorScheme.fromSeed(seedColor: teal, primary: teal, secondary: coral, surface: Colors.white, brightness: Brightness.light);
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       scaffoldBackgroundColor: sand,
-      appBarTheme: const AppBarTheme(backgroundColor: petrolDeep, foregroundColor: Colors.white, centerTitle: false, titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.3)),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: petrol, foregroundColor: Colors.white, shape: const StadiumBorder(), textStyle: const TextStyle(fontWeight: FontWeight.w700))),
-      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: petrol, shape: const StadiumBorder(), side: const BorderSide(color: Color(0x330B2B2A), width: 2))),
+      appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: petrol, surfaceTintColor: Colors.white, elevation: 0, scrolledUnderElevation: 1, centerTitle: false, shape: Border(bottom: BorderSide(color: sandLine)), titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: petrol, letterSpacing: -0.3)),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white, shape: const StadiumBorder(), textStyle: const TextStyle(fontWeight: FontWeight.w700))),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: teal, shape: const StadiumBorder(), side: const BorderSide(color: mintLine, width: 2))),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true, fillColor: Color(0xFFFDFBF8),
         border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: sandLine, width: 2)),
@@ -44,8 +46,8 @@ class HazardStripe extends StatelessWidget {
 class _HazardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Brand.petrol);
-    final p = Paint()..color = Brand.coral;
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFFFF2EE));
+    final p = Paint()..color = const Color(0xFFFF9B7D);
     for (double x = -size.height; x < size.width + size.height; x += 24) {
       final path = Path()
         ..moveTo(x, size.height)

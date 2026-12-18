@@ -5,9 +5,9 @@ import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttribu
 import { MONEY_STATUS, STATUS } from '@/lib/labels';
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-brand-900 text-white hover:bg-brand-700',
+  primary: 'bg-brand-500 text-white hover:bg-brand-600',
   accent: 'bg-accent-500 text-white hover:bg-accent-600',
-  secondary: 'border-2 border-brand-900/15 bg-white text-brand-900 hover:border-brand-900/40',
+  secondary: 'border-2 border-brand-100 bg-white text-brand-700 hover:border-brand-300',
   ghost: 'text-brand-800 hover:bg-sand-100',
   danger: 'bg-red-600 text-white hover:bg-red-700',
 };
@@ -88,7 +88,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-brand-950/60 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-brand-900/30 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div role="dialog" aria-modal aria-label={title} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[26px] border-t-8 border-accent-500 bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-xl font-bold">{title}</h2>
@@ -151,7 +151,7 @@ export function Table({ head, rows, empty = 'Aucune donnée' }: { head: ReactNod
   return (
     <div className="overflow-x-auto rounded-[22px] border border-sand-200 bg-white shadow-card">
       <table className="min-w-full divide-y divide-sand-200 text-sm">
-        <thead className="bg-brand-900"><tr>{head.map((h, i) => <th key={i} className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-100">{h}</th>)}</tr></thead>
+        <thead className="bg-brand-50"><tr>{head.map((h, i) => <th key={i} className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-sand-100">{rows.map((r, i) => <tr key={i} className="hover:bg-sand-50">{r.map((c, j) => <td key={j} className="px-4 py-3 align-top text-brand-950">{c}</td>)}</tr>)}</tbody>
       </table>
     </div>

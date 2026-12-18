@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,6 +12,7 @@ import '../../core/realtime.dart';
 import '../../widgets/chat.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_view.dart';
+import '../../widgets/provider_picker.dart';
 
 const _live = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 const _messages = {
@@ -38,6 +41,7 @@ class _RequestScreenState extends State<RequestScreen> {
     _load();
     _off = Realtime.I.listen({
       'request:status': (p) => p is Map && p['requestId'] == widget.id ? _load() : null,
+      'request:choose_provider': (p) => p is Map && p['requestId'] == widget.id ? _load() : null,
       'tracking:update': (p) => p is Map && p['requestId'] == widget.id && mounted ? setState(() => track = Map<String, dynamic>.from(p)) : null,
     }, requestId: widget.id, onResync: _load);
   }
@@ -98,6 +102,8 @@ class _RequestScreenState extends State<RequestScreen> {
     final provider = r['provider'];
     final me = LatLng(r['lat'], r['lng']);
     final pro = track != null && live ? LatLng(track!['lat'], track!['lng']) : null;
+    final sel = r['selection'] as Map<String, dynamic>?;
+    final waitingFor = sel != null && sel['awaitingChoice'] != true ? sel['provider'] as Map<String, dynamic>? : null;
 
     return Scaffold(
       appBar: AppBar(title: Text(r['reference'])),
@@ -107,11 +113,13 @@ class _RequestScreenState extends State<RequestScreen> {
           Row(children: [Expanded(child: Text('${categoryIcons[r['category']]} ${r['service']['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))), StatusChip(status)]),
           const SizedBox(height: 12),
           Section(children: [
-            Text(_messages[status] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            if (['SEARCHING', 'OFFERED', 'PENDING'].contains(status)) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+            Text(sel?['awaitingChoice'] == true ? 'Choisissez un autre dépanneur pour continuer.' : waitingFor != null ? 'Votre dépanneur examine votre demande…' : _messages[status] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            if (waitingFor != null) Padding(padding: const EdgeInsets.only(top: 10), child: _WaitingFor(provider: waitingFor, expiresAt: sel!['responseExpiresAt'])),
+            if (['SEARCHING', 'OFFERED', 'PENDING'].contains(status) && sel?['awaitingChoice'] != true) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
             if (status == 'EN_ROUTE' && track?['etaSeconds'] != null) Text('Arrivée dans ~${minutes(track!['etaSeconds'])}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Brand.coral)),
             if (status == 'CANCELLED') Text(r['cancellationReason'] == 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel disponible. Vous n’avez rien à régler.' : 'Motif : ${r['cancellationReason'] ?? '—'} · annulation gratuite'),
           ]),
+          if (sel?['awaitingChoice'] == true) _ChooseAgain(id: widget.id, center: me, declined: sel!['declinedCount'] ?? 0, onDone: _load),
           if (r['dangerReported'] == true && live) const InfoBanner('Restez en sécurité, à l’écart de la circulation. Urgence : 112.', color: Colors.red),
           MapView(center: pro ?? me, zoom: pro != null ? 13 : 15, pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', Brand.teal)], line: pro != null ? [pro, me] : null),
           const SizedBox(height: 12),
@@ -207,6 +215,107 @@ class _PriceCard extends StatelessWidget {
       Text(text, style: const TextStyle(color: Colors.black54)),
       const SizedBox(height: 8),
       const Wrap(spacing: 6, children: [Chip(label: Text('💶 Espèces')), Chip(label: Text('0 € de frais'))]),
+    ]);
+  }
+}
+
+/// Demande envoyée au dépanneur choisi : compte à rebours de sa réponse.
+class _WaitingFor extends StatefulWidget {
+  final Map<String, dynamic> provider;
+  final String? expiresAt;
+  const _WaitingFor({required this.provider, this.expiresAt});
+  @override
+  State<_WaitingFor> createState() => _WaitingForState();
+}
+
+class _WaitingForState extends State<_WaitingFor> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) => mounted ? setState(() {}) : null);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final exp = DateTime.tryParse(widget.expiresAt ?? '');
+    final left = exp?.difference(DateTime.now()).inSeconds.clamp(0, 9999);
+    final p = widget.provider;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Brand.mint, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Expanded(child: Text('Demande envoyée à ${p['name']}${p['company'] != null ? ' (${p['company']})' : ''} — en attente de sa réponse…')),
+        if (left != null) Text('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Brand.teal)),
+      ]),
+    );
+  }
+}
+
+/// Le dépanneur choisi a refusé ou n'a pas répondu : nouveau choix sur la carte, ou attribution automatique.
+class _ChooseAgain extends StatefulWidget {
+  final String id;
+  final LatLng center;
+  final int declined;
+  final VoidCallback onDone;
+  const _ChooseAgain({required this.id, required this.center, required this.declined, required this.onDone});
+  @override
+  State<_ChooseAgain> createState() => _ChooseAgainState();
+}
+
+class _ChooseAgainState extends State<_ChooseAgain> {
+  List<Map<String, dynamic>>? providers;
+  String? pick;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final m = await Api.I.get('/requests/${widget.id}/providers-map');
+      if (!mounted) return;
+      setState(() {
+        providers = (m['providers'] as List).cast<Map<String, dynamic>>();
+        if (!providers!.any((p) => p['id'] == pick && p['selectable'] == true)) pick = providers!.where((p) => p['selectable'] == true).firstOrNull?['id'];
+      });
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = providers?.where((p) => p['id'] == pick).firstOrNull;
+    return Section(title: 'Choisissez un autre dépanneur', color: const Color(0xFFFFF2EE), children: [
+      Text(widget.declined > 0 ? 'Le dépanneur choisi n’a pas pu prendre votre demande. Elle reste active : choisissez-en un autre ou laissez-nous trouver le plus proche.' : 'Le dépanneur choisi n’est plus disponible. Choisissez-en un autre.'),
+      const SizedBox(height: 10),
+      if (providers == null) const Center(child: CircularProgressIndicator()) else ProviderPicker(center: widget.center, providers: providers!, selectedId: pick, onSelect: (id) => setState(() => pick = id)),
+      const SizedBox(height: 8),
+      BusyButton(chosen != null ? 'Envoyer à ${chosen['name']}' : 'Choisir un dépanneur', color: Brand.coral, onPressed: chosen?['selectable'] == true
+          ? () async {
+              final r = await runAction(context, () => Api.I.post('/requests/${widget.id}/select-provider', {'providerId': pick}));
+              if (r != null) {
+                widget.onDone();
+              } else {
+                await _load();
+              }
+            }
+          : null),
+      const SizedBox(height: 6),
+      BusyButton('Laisser la plateforme choisir', outlined: true, onPressed: () async {
+        final r = await runAction(context, () => Api.I.post('/requests/${widget.id}/auto-dispatch'));
+        if (r != null) widget.onDone();
+      }),
+      TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Actualiser')),
     ]);
   }
 }

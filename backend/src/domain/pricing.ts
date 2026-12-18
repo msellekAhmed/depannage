@@ -229,3 +229,22 @@ export function reviseQuote(
   const subtotal = items.reduce((s, i) => s + i.totalHtCents, 0);
   return { priceType, items, subtotalHtCents: subtotal, vatCents: total - subtotal, totalTtcCents: total, flags: NO_FLAGS };
 }
+
+export type ApproxPriceBasis = 'REGULATED' | 'REFERENCE' | 'HISTORY';
+
+/**
+ * Prix approximatif affiché pour un dépanneur sur la carte : prix recommandé (règles administrées)
+ * ajusté selon ses habitudes (moyenne prix encaissé / prix recommandé de ses dernières missions),
+ * borné à ±25 %, arrondi à 5 € et plafonné. Tarif réglementé : prix unique.
+ */
+export function providerApproxPrice(
+  est: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'>,
+  history: { ratio: number; count: number } | null,
+): { cents: number; basis: ApproxPriceBasis } {
+  if (est.regulated) return { cents: est.recommendedCents, basis: 'REGULATED' };
+  if (!history || history.count < 1 || !Number.isFinite(history.ratio)) return { cents: est.recommendedCents, basis: 'REFERENCE' };
+  const ratio = Math.min(1.25, Math.max(0.75, history.ratio));
+  let cents = Math.max(500, roundTo(est.recommendedCents * ratio, 500, 'round'));
+  if (est.maxAllowedCents != null) cents = Math.min(cents, est.maxAllowedCents);
+  return { cents, basis: 'HISTORY' };
+}

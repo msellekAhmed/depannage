@@ -7,6 +7,7 @@ import { PrismaService, Tx } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { SettingsService } from '../../common/settings/settings.service';
 import { rankCandidates } from '../../domain/matching-score';
+import { ApproxPriceBasis, PriceEstimate, providerApproxPrice } from '../../domain/pricing';
 import { RoutingService } from '../geo/routing.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -34,6 +35,41 @@ export interface EligibleCandidate {
 }
 
 type RequestWithRefs = ServiceRequest & { service: Service; vehicle: Vehicle };
+
+export type MapStatus = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+
+/** Dépanneur affiché sur la carte du client (données publiques uniquement, position arrondie). */
+export interface MapProvider {
+  id: string;
+  name: string;
+  company: string | null;
+  ratingAvg: number;
+  ratingCount: number;
+  missionsCompleted: number;
+  vehicleType: string | null;
+  status: MapStatus;
+  /** Peut être choisi maintenant (disponible, documents à jour, pas déjà sollicité pour cette demande) */
+  selectable: boolean;
+  alreadyContacted: boolean;
+  position: { lat: number; lng: number; source: 'LIVE' | 'AREA' };
+  area: { name: string; centerLat: number; centerLng: number; radiusKm: number };
+  distanceMeters: number | null;
+  etaSeconds: number | null;
+  approxPriceCents: number | null;
+  priceBasis: ApproxPriceBasis | null;
+  lastSeenAt: Date | null;
+}
+
+interface MapEntry { view: MapProvider; profile: ProviderProfile & { activeVehicle: ProviderVehicle | null } }
+
+const STATUS_ORDER: Record<MapStatus, number> = { AVAILABLE: 0, BUSY: 1, OFFLINE: 2 };
+const round2 = (x: number) => Math.round(x * 100) / 100;
+function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6_371_000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
 
 /**
  * Moteur d'attribution séquentiel (CLI-004) :
@@ -73,7 +109,7 @@ export class MatchingService {
         AND p."verificationStatus" = 'APPROUVE'
         AND (p."companyId" IS NULL OR (p."authorizedByCompany" = true AND c."verificationStatus" = 'APPROUVE'
              AND EXISTS (SELECT 1 FROM company_members cm WHERE cm."companyId" = p."companyId" AND cm."userId" = p."userId" AND cm.active)))
-        AND p."currentLat" IS NOT NULL AND p."lastLocationAt" > now() - interval '10 minutes'
+        AND p."currentLat" IS NOT NULL
         AND ST_DWithin(ST_SetSRID(ST_MakePoint(p."currentLng", p."currentLat"), 4326)::geography, ${point}, ${radiusKm * 1000})
         AND EXISTS (SELECT 1 FROM provider_services ps WHERE ps."providerId" = p.id AND ps."serviceId" = ${s.service.id}::uuid AND ps.active)
         AND v.equipment::text[] @> ${s.service.requiredEquipment as string[]}::text[]
@@ -120,6 +156,108 @@ export class MatchingService {
     });
   }
 
+  // ───────────── Carte des dépanneurs (choix par le client) ─────────────
+
+  /**
+   * Dépanneurs approuvés dont une zone d'intervention couvre le lieu de la panne et qui savent réaliser
+   * la prestation, avec leur disponibilité (en ligne / en mission / hors ligne) et un prix approximatif.
+   */
+  async providerMapEntries(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'> | null): Promise<MapEntry[]> {
+    const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${s.lng}, ${s.lat}), 4326)::geography`;
+    const eq = s.service.requiredEquipment as string[];
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; activeCompatible: boolean; areaName: string; centerLat: number; centerLng: number; radiusKm: number }>>`
+      SELECT p.id,
+        COALESCE(av.active AND av.equipment::text[] @> ${eq}::text[]
+          AND (cardinality(av."supportedVehicleTypes") = 0 OR ${s.vehicle.type}::"VehicleType" = ANY(av."supportedVehicleTypes")), false) AS "activeCompatible",
+        area.name AS "areaName", area."centerLat", area."centerLng", area."radiusKm"
+      FROM provider_profiles p
+      JOIN users u ON u.id = p."userId" AND u."deletedAt" IS NULL
+      LEFT JOIN provider_vehicles av ON av.id = p."activeVehicleId"
+      LEFT JOIN companies c ON c.id = p."companyId"
+      JOIN LATERAL (
+        SELECT sa.name, sa."centerLat", sa."centerLng", sa."radiusKm" FROM service_areas sa
+        WHERE (sa."providerId" = p.id OR (p."companyId" IS NOT NULL AND sa."companyId" = p."companyId"))
+          AND ST_DWithin(ST_SetSRID(ST_MakePoint(sa."centerLng", sa."centerLat"), 4326)::geography, ${point}, sa."radiusKm" * 1000)
+          AND (${s.locationType !== 'HIGHWAY'} OR sa."allowsHighway")
+        ORDER BY sa."radiusKm" ASC LIMIT 1
+      ) area ON true
+      WHERE p."verificationStatus" = 'APPROUVE'
+        AND (p."companyId" IS NULL OR (p."authorizedByCompany" = true AND c."verificationStatus" = 'APPROUVE'
+             AND EXISTS (SELECT 1 FROM company_members cm WHERE cm."companyId" = p."companyId" AND cm."userId" = p."userId" AND cm.active)))
+        AND EXISTS (SELECT 1 FROM provider_services ps WHERE ps."providerId" = p.id AND ps."serviceId" = ${s.service.id}::uuid AND ps.active)
+        AND EXISTS (SELECT 1 FROM provider_vehicles v
+          WHERE v.active AND (v.id = p."activeVehicleId" OR v."ownerProviderId" = p.id OR (p."companyId" IS NOT NULL AND v."companyId" = p."companyId"))
+            AND v.equipment::text[] @> ${eq}::text[]
+            AND (cardinality(v."supportedVehicleTypes") = 0 OR ${s.vehicle.type}::"VehicleType" = ANY(v."supportedVehicleTypes")))
+      LIMIT 80`;
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const profiles = (await this.prisma.providerProfile.findMany({
+      where: { id: { in: ids } },
+      include: { activeVehicle: true, user: { select: { firstName: true, lastName: true } }, company: { select: { tradeName: true, legalName: true } } },
+    })) as Array<ProviderProfile & { activeVehicle: ProviderVehicle | null; user: { firstName: string; lastName: string }; company: { tradeName: string | null; legalName: string } | null }>;
+    const docs = await this.eligibility.docsFor(profiles);
+    const contacted = s.requestId
+      ? new Set((await this.prisma.missionOffer.findMany({ where: { requestId: s.requestId }, select: { providerId: true } })).map((o) => o.providerId))
+      : new Set<string>();
+    const history = await this.prisma.$queryRaw<Array<{ id: string; ratio: number; count: number }>>`
+      SELECT r."assignedProviderId" AS id, avg(i."finalPriceCents"::float / r."recommendedPriceCents") AS ratio, count(*)::int AS count
+      FROM service_requests r JOIN interventions i ON i."requestId" = r.id
+      WHERE r."assignedProviderId" = ANY(${ids}::uuid[]) AND r.status = 'COMPLETED'
+        AND i."finalPriceCents" IS NOT NULL AND r."recommendedPriceCents" > 0
+      GROUP BY r."assignedProviderId"`;
+
+    const entries: MapEntry[] = rows.map((row) => {
+      const p = profiles.find((x) => x.id === row.id)!;
+      const live = p.currentLat != null && p.currentLng != null;
+      let status: MapStatus = p.availability === 'OCCUPE' ? 'BUSY' : p.availability === 'EN_LIGNE' && live && row.activeCompatible ? 'AVAILABLE' : 'OFFLINE';
+      if (status === 'AVAILABLE' && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType }).length) status = 'OFFLINE';
+      const h = history.find((x) => x.id === p.id);
+      const price = estimate ? providerApproxPrice(estimate, h ? { ratio: Number(h.ratio), count: h.count } : null) : null;
+      const pos = live && p.availability !== 'HORS_LIGNE' ? { lat: p.currentLat!, lng: p.currentLng!, source: 'LIVE' as const } : { lat: row.centerLat, lng: row.centerLng, source: 'AREA' as const };
+      const alreadyContacted = contacted.has(p.id);
+      return {
+        profile: p,
+        view: {
+          id: p.id,
+          name: `${p.user.firstName} ${p.user.lastName.charAt(0)}.`,
+          company: p.company?.tradeName ?? p.company?.legalName ?? null,
+          ratingAvg: p.ratingAvg, ratingCount: p.ratingCount, missionsCompleted: p.missionsCompleted,
+          vehicleType: p.activeVehicle?.type ?? null,
+          status, alreadyContacted, selectable: status === 'AVAILABLE' && !alreadyContacted,
+          // Position arrondie (~1 km) : la position exacte n'est partagée qu'après acceptation
+          position: { lat: round2(pos.lat), lng: round2(pos.lng), source: pos.source },
+          area: { name: row.areaName, centerLat: row.centerLat, centerLng: row.centerLng, radiusKm: row.radiusKm },
+          distanceMeters: Math.round(haversineMeters(pos, { lat: s.lat, lng: s.lng }) * 1.3),
+          etaSeconds: null,
+          approxPriceCents: price?.cents ?? null, priceBasis: price?.basis ?? null,
+          lastSeenAt: p.lastLocationAt,
+        },
+      };
+    });
+    const avail = entries.filter((e) => e.view.status === 'AVAILABLE');
+    if (avail.length) {
+      const routes = await this.routing.matrix(avail.map((e) => ({ lat: e.profile.currentLat!, lng: e.profile.currentLng! })), { lat: s.lat, lng: s.lng });
+      avail.forEach((e, i) => { e.view.etaSeconds = routes[i].durationSeconds; e.view.distanceMeters = routes[i].distanceMeters; });
+    }
+    return entries.sort((a, b) => STATUS_ORDER[a.view.status] - STATUS_ORDER[b.view.status]
+      || Number(a.view.alreadyContacted) - Number(b.view.alreadyContacted)
+      || (a.view.etaSeconds ?? a.view.distanceMeters ?? 0) - (b.view.etaSeconds ?? b.view.distanceMeters ?? 0));
+  }
+
+  async providerMap(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'> | null) {
+    const entries = await this.providerMapEntries(s, estimate);
+    const views = entries.map((e) => e.view);
+    return {
+      providers: views,
+      summary: {
+        available: views.filter((v) => v.selectable).length,
+        busy: views.filter((v) => v.status === 'BUSY').length,
+        offline: views.filter((v) => v.status === 'OFFLINE').length,
+      },
+    };
+  }
+
   private technicalFit(v: ProviderVehicle, s: Service): number {
     const extra = v.equipment.filter((e) => !s.requiredEquipment.includes(e)).length;
     const towBonus = s.requiresDestination && (v.type === 'FLATBED_TRUCK') ? 0.5 : 0;
@@ -148,6 +286,7 @@ export class MatchingService {
         this.settings.get('matching.offerTimeoutSec'),
       ]);
       if (req.searchStartedAt && Date.now() - req.searchStartedAt.getTime() > maxDuration * 1000) return this.noProvider(req, 'TIMEOUT');
+      if (req.clientSelection) return this.dispatchSelected(req);
       const radii = [initial, ...(steps as readonly number[])];
       const subject: SearchSubject = {
         requestId: req.id, lat: req.lat, lng: req.lng, postalCode: req.postalCode, locationType: req.locationType, service: req.service, vehicle: req.vehicle,
@@ -167,6 +306,41 @@ export class MatchingService {
       }
       await this.offerTo(req, candidates[0], round, timeoutSec);
     });
+  }
+
+  /**
+   * Demande dont le client a choisi le dépanneur sur la carte : la proposition est faite à ce seul dépanneur.
+   * S'il refuse, ne répond pas ou n'est plus disponible, le client est invité à en choisir un autre
+   * (ou à laisser la plateforme choisir).
+   */
+  private async dispatchSelected(req: RequestWithRefs) {
+    if (!req.selectedProviderId) return; // en attente d'un nouveau choix du client
+    const providerId = req.selectedProviderId;
+    const subject: SearchSubject = {
+      requestId: req.id, lat: req.lat, lng: req.lng, postalCode: req.postalCode, locationType: req.locationType, service: req.service, vehicle: req.vehicle,
+      towDistanceKm: req.routeDistanceMeters ? req.routeDistanceMeters / 1000 : undefined,
+    };
+    const entry = (await this.providerMapEntries(subject, null)).find((e) => e.view.id === providerId);
+    if (!entry || !entry.view.selectable) {
+      const declined = entry?.view.alreadyContacted
+        ? await this.prisma.missionOffer.findFirst({ where: { requestId: req.id, providerId }, orderBy: { createdAt: 'desc' } })
+        : null;
+      return this.releaseSelection(req, providerId, declined?.status === 'REJECTED' ? 'DECLINED' : declined ? 'NO_ANSWER' : 'UNAVAILABLE');
+    }
+    const timeoutSec = await this.settings.get('matching.selectedOfferTimeoutSec');
+    await this.offerTo(req, {
+      provider: entry.profile as EligibleCandidate['provider'],
+      etaSeconds: entry.view.etaSeconds ?? 0, roadDistanceMeters: entry.view.distanceMeters ?? 0, score: 1,
+    }, req.searchRound, timeoutSec);
+  }
+
+  private async releaseSelection(req: ServiceRequest, providerId: string, reason: 'DECLINED' | 'NO_ANSWER' | 'UNAVAILABLE') {
+    const res = await this.prisma.serviceRequest.updateMany({ where: { id: req.id, status: 'SEARCHING', selectedProviderId: providerId }, data: { selectedProviderId: null } });
+    if (res.count !== 1) return;
+    await this.lifecycle.event(null, req.id, 'selection.released', { type: 'SYSTEM' }, { providerId, reason });
+    const text = { DECLINED: 'Le dépanneur choisi n’a pas pu accepter votre demande.', NO_ANSWER: 'Le dépanneur choisi n’a pas répondu à temps.', UNAVAILABLE: 'Le dépanneur choisi n’est plus disponible.' }[reason];
+    this.rt.toRequest(req.id, 'request:choose_provider', { requestId: req.id, reason });
+    await this.notifications.notify(req.customerId, 'CHOOSE_PROVIDER', 'Choisissez un autre dépanneur', `${text} Choisissez-en un autre sur la carte ou laissez-nous en trouver un.`, { requestId: req.id });
   }
 
   private async offerTo(req: RequestWithRefs, c: EligibleCandidate, round: number, timeoutSec: number) {

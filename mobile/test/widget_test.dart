@@ -2,6 +2,8 @@ import 'package:depannage_mobile/core/format.dart';
 import 'package:depannage_mobile/core/labels.dart';
 import 'package:depannage_mobile/main.dart';
 import 'package:depannage_mobile/widgets/common.dart';
+import 'package:depannage_mobile/widgets/provider_picker.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -13,6 +15,7 @@ void main() {
     expect(eur(10548).replaceAll('\u00a0', ' ').replaceAll('\u202f', ' '), '105,48 €');
     expect(km(12345), '12,3 km');
     expect(minutes(30), '1 min');
+    expect(minutes(50460), '14 h 01');
   });
 
   test('libellés des blocages', () {
@@ -48,5 +51,34 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: EstimateTicket({'minCents': 14950, 'maxCents': 14950, 'recommendedCents': 14950, 'regulated': true}))));
     expect(find.text('TARIF RÉGLEMENTÉ'), findsOneWidget);
     expect(find.textContaining('–'), findsNothing);
+  });
+
+  testWidgets('carte des dépanneurs : disponibilité et prix approximatif', (tester) async {
+    Map<String, dynamic> pro(String id, String name, String status, {bool contacted = false}) => {
+          'id': id, 'name': name, 'company': null, 'ratingAvg': 4.8, 'ratingCount': 3, 'status': status, 'selectable': status == 'AVAILABLE' && !contacted, 'alreadyContacted': contacted,
+          'position': {'lat': 48.86, 'lng': 2.35, 'source': 'LIVE'}, 'area': {'name': 'Paris', 'centerLat': 48.85, 'centerLng': 2.35, 'radiusKm': 25},
+          'distanceMeters': 2400, 'etaSeconds': 600, 'approxPriceCents': 9500, 'priceBasis': 'HISTORY',
+        };
+    String? picked;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ProviderPicker(
+            center: const LatLng(48.85, 2.35),
+            providers: [pro('a', 'Paul D.', 'AVAILABLE'), pro('b', 'Tom T.', 'BUSY'), pro('c', 'Léa M.', 'AVAILABLE', contacted: true)],
+            selectedId: null,
+            onSelect: (id) => picked = id,
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Paul D.'), findsOneWidget);
+    expect(find.text('EN MISSION'), findsOneWidget);
+    expect(find.text('DÉJÀ SOLLICITÉ'), findsOneWidget);
+    expect(find.textContaining('≈ 95,00'), findsNWidgets(3));
+    await tester.tap(find.text('Tom T.'));
+    expect(picked, isNull);
+    await tester.tap(find.text('Paul D.'));
+    expect(picked, 'a');
   });
 }

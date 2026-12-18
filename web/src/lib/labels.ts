@@ -67,6 +67,9 @@ export const EVENT_LABELS: Record<string, string> = {
   'customer.confirmed_completion': 'Fin d’intervention confirmée par le client',
   'incident.reported': 'Problème signalé par le dépanneur',
   'price.announced': 'Prix annoncé par le dépanneur',
+  'selection.chosen': 'Dépanneur choisi sur la carte',
+  'selection.released': 'Dépanneur choisi indisponible — nouveau choix demandé',
+  'selection.auto': 'Attribution automatique demandée',
   'search.radius_expanded': 'Élargissement de la zone de recherche',
 };
 export const eventLabel = (type: string, toStatus?: string) =>

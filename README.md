@@ -5,6 +5,11 @@ indépendants et des entreprises de dépannage.
 
 **Modèle de lancement : 0 € de frais, paiement en espèces sur place.**
 - Le client voit une **estimation** (fourchette autour d'un prix de référence) avant de confirmer.
+- **Le client choisit lui-même son dépanneur sur une carte** : tous les dépanneurs dont la zone d'intervention couvre le lieu de la panne
+  et qui savent réaliser la prestation, avec leur statut (*disponible* / *en mission* / *hors ligne*), la distance, l'heure d'arrivée
+  estimée et un **prix approximatif** (prix de référence ajusté selon les tarifs habituels du dépanneur). La demande est envoyée au seul
+  dépanneur choisi (2 min pour répondre, `matching.selectedOfferTimeoutSec`) ; s'il refuse ou ne répond pas, le client en choisit un
+  autre sur la carte ou clique sur « Laisser la plateforme choisir » (attribution automatique au plus proche).
 - Le dépanneur reçoit un **prix recommandé** calculé à partir des prix de référence configurés dans le back-office
   (*Prestations & prix de référence*) et **annonce librement son prix** en acceptant la mission (plafond admin / tarif réglementé respectés).
 - Tout supplément sur place passe par un nouveau devis accepté par le client.
@@ -64,6 +69,14 @@ Mot de passe commun : `Demo-Password-2026`
 
 En développement, les codes OTP SMS sont affichés dans l'interface (`devCode`) et dans les journaux de l'API.
 
+**Tester une commande de bout en bout** (deux navigateurs, ou une fenêtre de navigation privée) :
+1. Se connecter avec `pro@demo.local` (ou `tech@demo.local`), ouvrir *Espace pro* et cliquer **Passer en ligne** (autoriser la
+   géolocalisation). Garder l'onglet ouvert : il envoie un signal de présence chaque minute. Un dépanneur sans signal depuis 15 min
+   est mis hors ligne automatiquement.
+2. Avec `client@demo.local`, commander : le dépanneur apparaît *disponible* sur la carte. Les dépanneurs de démonstration couvrent
+   toute la France métropolitaine (zone de démonstration ajoutée par `npm run seed` / Docker), le test fonctionne donc où que vous soyez.
+3. Le dépanneur accepte (ou refuse) dans son espace ; le client suit la réponse en direct.
+
 ---
 
 ## 2. Application mobile (iOS / Android)
@@ -94,7 +107,7 @@ Configuration native déjà faite :
 
 ### Backend (`backend/src/modules`)
 
-`auth` (JWT + refresh rotatif, OTP, MFA TOTP, RBAC) · `customers` · `providers` (onboarding, documents, véhicules, zones, disponibilité) · `companies` (équipe, séparation stricte des données) · `catalog` · `pricing` (prix de référence → estimation client ± `pricing.estimateSpreadBps` et prix recommandé au pro) · `requests` · `matching` (séquentiel, attribution atomique par verrou Redis + verrouillage optimiste) · `lifecycle` (machine à états des demandes) · `interventions` (suivi GPS) · `quotes` (prix annoncé à l'acceptation, devis révisé avec approbation client) · `support` (tickets, incidents) · `notifications` · `realtime` (Socket.IO `/rt`) · `admin` (ADM-001→008, journal d'audit) · `geo` · `jobs` (expirations, relances).
+`auth` (JWT + refresh rotatif, OTP, MFA TOTP, RBAC) · `customers` · `providers` (onboarding, documents, véhicules, zones, disponibilité) · `companies` (équipe, séparation stricte des données) · `catalog` · `pricing` (prix de référence → estimation client ± `pricing.estimateSpreadBps` et prix recommandé au pro) · `requests` · `matching` (carte des dépanneurs couvrant le lieu avec disponibilité et prix approximatif, proposition au dépanneur choisi par le client, ou attribution automatique séquentielle ; acceptation atomique par verrou Redis + verrouillage optimiste) · `lifecycle` (machine à états des demandes) · `interventions` (suivi GPS) · `quotes` (prix annoncé à l'acceptation, devis révisé avec approbation client) · `support` (tickets, incidents) · `notifications` · `realtime` (Socket.IO `/rt`) · `admin` (ADM-001→008, journal d'audit) · `geo` · `jobs` (expirations, relances).
 
 Sécurité : mots de passe hachés, MFA admin, RBAC, limitation de débit, contrôle des fichiers téléversés, chiffrement AES-256-GCM des données sensibles, journal d'audit, en-têtes de sécurité. Format d'erreur uniforme `{code, message, details}`.
 
@@ -107,10 +120,10 @@ Sécurité : mots de passe hachés, MFA admin, RBAC, limitation de débit, contr
 ## 4. Tests
 
 ```bash
-cd backend && npm test                 # 28 tests unitaires (estimation/prix recommandé, machine à états, éligibilité…)
-cd backend && npm run test:e2e         # 24 tests de parcours sur base PostgreSQL dédiée (TEST_DATABASE_URL, défaut depannage_test)
+cd backend && npm test                 # 32 tests unitaires (estimation/prix recommandé, machine à états, éligibilité…)
+cd backend && npm run test:e2e         # 29 tests de parcours (dont choix du dépanneur sur la carte) sur base PostgreSQL dédiée (TEST_DATABASE_URL, défaut depannage_test)
 cd web && npx tsc --noEmit && npm run lint && npm run build
-cd mobile && flutter analyze && flutter test   # 7 tests
+cd mobile && flutter analyze && flutter test   # 8 tests
 ```
 
 Les scénarios T01–T20 du cahier des charges sont couverts par les tests e2e backend et ont été rejoués dans un navigateur

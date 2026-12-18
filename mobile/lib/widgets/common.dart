@@ -150,17 +150,17 @@ class EstimateTicket extends StatelessWidget {
     Widget pill(String t) => Container(
           margin: const EdgeInsets.only(right: 6, top: 6),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)),
-          child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Brand.mintLine), borderRadius: BorderRadius.circular(20)),
+          child: Text(t, style: const TextStyle(color: Brand.teal, fontSize: 12, fontWeight: FontWeight.w600)),
         );
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Brand.petrol, borderRadius: BorderRadius.circular(24)),
+      decoration: BoxDecoration(color: Brand.mint, border: Border.all(color: Brand.mintLine), borderRadius: BorderRadius.circular(24)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(regulated ? 'TARIF RÉGLEMENTÉ' : 'ESTIMATION INDICATIVE', style: const TextStyle(color: Color(0xFFFF9B7D), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
+        Text(regulated ? 'TARIF RÉGLEMENTÉ' : 'ESTIMATION INDICATIVE', style: const TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
         const SizedBox(height: 6),
-        Text(regulated ? eur(estimate['minCents']) : '${eur(estimate['minCents'])} – ${eur(estimate['maxCents'])}', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-        if (!regulated) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prix habituel ≈ ${eur(estimate['recommendedCents'])}', style: const TextStyle(color: Color(0xFFA9D1CD)))),
+        Text(regulated ? eur(estimate['minCents']) : '${eur(estimate['minCents'])} – ${eur(estimate['maxCents'])}', style: const TextStyle(color: Brand.petrol, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+        if (!regulated) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prix habituel ≈ ${eur(estimate['recommendedCents'])}', style: const TextStyle(color: Color(0xFF57534E)))),
         const SizedBox(height: 8),
         Wrap(children: [pill('💶 Espèces, sur place'), pill('0 € de frais'), pill('Annulation gratuite')]),
       ]),

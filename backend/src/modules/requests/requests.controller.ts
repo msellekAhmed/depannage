@@ -8,7 +8,7 @@ import { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/decorators';
 import { QuotesService } from '../quotes/quotes.service';
 import { MessagesService } from './messages.service';
-import { CancelRequestDto, CreateRequestDto, ListRequestsQuery, RequestOptionsDto } from './requests.dto';
+import { CancelRequestDto, CreateRequestDto, ListRequestsQuery, ProvidersMapDto, RequestOptionsDto, SelectProviderDto } from './requests.dto';
 import { RequestsService } from './requests.service';
 import { ReviewsService } from './reviews.service';
 
@@ -35,13 +35,19 @@ export class RequestsController {
     return this.svc.options(u, dto);
   }
 
+  @Post('requests/providers-map') @HttpCode(200)
+  @ApiOperation({ summary: 'Carte des dépanneurs couvrant le lieu : disponibilité et prix approximatif' })
+  providersMap(@CurrentUser() u: AuthUser, @Body() dto: ProvidersMapDto) {
+    return this.svc.providersMap(u, dto);
+  }
+
   @Post('requests/photos') @ApiConsumes('multipart/form-data') @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({ summary: 'Téléverser une photo de panne (max. 5 par demande)' })
   photo(@CurrentUser() u: AuthUser, @UploadedFile() file: Express.Multer.File) {
     return this.svc.uploadPhoto(u, file);
   }
 
-  @Post('requests') @ApiOperation({ summary: 'Confirmer la demande — lance l’attribution automatique' })
+  @Post('requests') @ApiOperation({ summary: 'Confirmer la demande — proposée au dépanneur choisi (providerId) ou attribution automatique' })
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateRequestDto) {
     return this.svc.create(u, dto);
   }
@@ -60,6 +66,21 @@ export class RequestsController {
 
   @Get('requests/:id/offers') offers(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.svc.offers(u, id);
+  }
+
+  @Get('requests/:id/providers-map') @ApiOperation({ summary: 'Carte des dépanneurs pour choisir un autre dépanneur' })
+  requestMap(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.requestProvidersMap(u, id);
+  }
+
+  @Post('requests/:id/select-provider') @HttpCode(200) @ApiOperation({ summary: 'Choisir un dépanneur sur la carte (demande en attente de choix)' })
+  select(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SelectProviderDto) {
+    return this.svc.selectProvider(u, id, dto.providerId);
+  }
+
+  @Post('requests/:id/auto-dispatch') @HttpCode(200) @ApiOperation({ summary: 'Laisser la plateforme choisir le dépanneur' })
+  auto(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.autoDispatch(u, id);
   }
 
   @Get('requests/:id/quotes') async listQuotes(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {

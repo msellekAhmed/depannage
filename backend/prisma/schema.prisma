@@ -607,6 +607,10 @@ model ServiceRequest {
   searchRound        Int               @default(0)
   searchRadiusKm     Float?
   searchStartedAt    DateTime?
+  /// Choix du dépanneur par le client sur la carte (sinon attribution automatique)
+  clientSelection    Boolean           @default(false)
+  /// Dépanneur choisi par le client (null = en attente d'un nouveau choix après refus)
+  selectedProviderId String?           @db.Uuid
   assignedProviderId String?           @db.Uuid
   cancelledAt        DateTime?
   cancelledBy        String?           @db.Uuid

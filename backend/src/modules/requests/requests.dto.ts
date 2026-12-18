@@ -32,6 +32,15 @@ export class RequestOptionsDto {
   @ApiPropertyOptional({ type: DestinationDto }) @IsOptional() @ValidateNested() @Type(() => DestinationDto) destination?: DestinationDto;
 }
 
+/** Carte des dépanneurs couvrant le lieu de la panne pour une prestation donnée. */
+export class ProvidersMapDto extends RequestOptionsDto {
+  @ApiProperty() @IsUUID() serviceId: string;
+}
+
+export class SelectProviderDto {
+  @ApiProperty({ description: 'Dépanneur choisi sur la carte' }) @IsUUID() providerId: string;
+}
+
 /** Étape 8 : confirmation. Le prix est recalculé côté serveur et comparé au prix affiché. */
 export class CreateRequestDto extends RequestOptionsDto {
   @ApiProperty() @IsUUID() serviceId: string;
@@ -40,6 +49,7 @@ export class CreateRequestDto extends RequestOptionsDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() dangerReported?: boolean;
   @ApiPropertyOptional({ type: [String], description: 'Jusqu’à 5 photos préalablement téléversées' })
   @IsOptional() @IsArray() @ArrayMaxSize(5) @IsUUID('4', { each: true }) photoIds?: string[];
+  @ApiPropertyOptional({ description: 'Dépanneur choisi par le client sur la carte (sinon attribution automatique)' }) @IsOptional() @IsUUID() providerId?: string;
   @ApiPropertyOptional({ description: 'Haut de la fourchette d’estimation affichée au client (centimes) — protège contre une estimation périmée' }) @IsOptional() @IsInt() @Min(0) displayedEstimateMaxCents?: number;
 }
 

@@ -61,14 +61,24 @@ function Dashboard() {
   );
 
   // Position périodique tant que le professionnel est en ligne (matching)
+  // + signal de présence chaque minute (sur ordinateur la position change rarement : sans ce signal,
+  // le pro serait mis hors ligne au bout de 15 min et n'apparaîtrait plus « disponible » aux clients)
   useEffect(() => {
     if (me.data?.availability !== 'EN_LIGNE' || !navigator.geolocation) return;
-    const id = navigator.geolocation.watchPosition(
-      (p) => void api('/providers/location', { body: { lat: p.coords.latitude, lng: p.coords.longitude } }).catch(() => undefined),
-      undefined,
-      { enableHighAccuracy: true, maximumAge: 30_000 },
-    );
-    return () => navigator.geolocation.clearWatch(id);
+    let last: { lat: number; lng: number } | null = null;
+    const send = (lat: number, lng: number) => {
+      last = { lat, lng };
+      void api('/providers/location', { body: { lat, lng } }).catch(() => undefined);
+    };
+    const id = navigator.geolocation.watchPosition((p) => send(p.coords.latitude, p.coords.longitude), undefined, { enableHighAccuracy: true, maximumAge: 30_000 });
+    const beat = setInterval(() => {
+      navigator.geolocation.getCurrentPosition(
+        (p) => send(p.coords.latitude, p.coords.longitude),
+        () => { if (last) send(last.lat, last.lng); },
+        { maximumAge: 60_000, timeout: 15_000 },
+      );
+    }, 60_000);
+    return () => { navigator.geolocation.clearWatch(id); clearInterval(beat); };
   }, [me.data?.availability]);
 
   const setAvailability = async (status: 'EN_LIGNE' | 'HORS_LIGNE', vehicleId?: string) => {

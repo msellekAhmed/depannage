@@ -1,10 +1,11 @@
 'use client';
 import { useParams } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Chat } from '@/components/Chat';
 import { DynamicMap } from '@/components/DynamicMap';
 import { Guard } from '@/components/Guard';
 import { PriceBreakdown } from '@/components/PriceBreakdown';
+import { MapProvider, ProviderPicker } from '@/components/ProviderPicker';
 import { Stars } from '@/components/Stars';
 import { Alert, Badge, Button, Card, Field, Modal, Spinner, StatusBadge, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -27,6 +28,12 @@ interface Detail {
   review: null | { overall: number; comment?: string };
   tracking: null | { lat: number; lng: number; at: string; etaSeconds?: number };
   cancellationPreview: { feeCents: number; allowed: boolean };
+  selection: null | {
+    awaitingChoice: boolean;
+    provider: null | { id: string; name: string; company: string | null; ratingAvg: number; ratingCount: number };
+    responseExpiresAt: string | null;
+    declinedCount: number;
+  };
 }
 interface Ev { id: string; type: string; createdAt: string; toStatus?: string; payload?: Record<string, unknown> }
 
@@ -34,7 +41,7 @@ const PROGRESS = ['SEARCHING', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', '
 const STAGE: Record<string, number> = { PENDING: 0, SEARCHING: 0, OFFERED: 0, ACCEPTED: 1, EN_ROUTE: 2, ARRIVED: 3, DIAGNOSIS: 4, AWAITING_APPROVAL: 4, APPROVED: 4, IN_PROGRESS: 5, COMPLETED: 6 };
 const MESSAGES: Record<string, string> = {
   PENDING: 'Votre demande est enregistrée.',
-  SEARCHING: 'Nous recherchons le dépanneur disponible le plus adapté…',
+  SEARCHING: 'Recherche de votre dépanneur…',
   OFFERED: 'Un dépanneur examine votre demande…',
   ACCEPTED: 'Un dépanneur a accepté votre demande et vous a annoncé son prix.',
   EN_ROUTE: 'Votre dépanneur est en route.',
@@ -75,6 +82,7 @@ function Inner() {
   useRealtime(
     {
       'request:status': (p: { requestId: string }) => p.requestId === id && reload(),
+      'request:choose_provider': (p: { requestId: string }) => p.requestId === id && reload(),
       'tracking:update': (p: { requestId: string; lat: number; lng: number; at: string; etaSeconds?: number }) => p.requestId === id && setTracking(p),
     },
     { requestId: id, onResync: reload },
@@ -112,7 +120,7 @@ function Inner() {
         {r.dangerReported && isLive && <Alert tone="amber">⚠️ Restez en sécurité, à l’écart de la circulation. En cas d’urgence : <strong>112</strong>.</Alert>}
 
         <Card className="space-y-4">
-          <div className="text-lg font-semibold">{MESSAGES[r.status]}</div>
+          <div className="text-lg font-semibold">{r.selection?.awaitingChoice ? 'Choisissez un autre dépanneur pour continuer.' : r.selection?.provider && ['SEARCHING', 'OFFERED'].includes(r.status) ? 'Votre dépanneur examine votre demande…' : MESSAGES[r.status]}</div>
           {!terminal && (
             <div className="flex gap-1">
               {PROGRESS.map((s, i) => (
@@ -123,7 +131,10 @@ function Inner() {
               ))}
             </div>
           )}
-          {['SEARCHING', 'OFFERED', 'PENDING'].includes(r.status) && (
+          {r.selection && !r.selection.awaitingChoice && r.selection.provider && (
+            <WaitingFor provider={r.selection.provider} expiresAt={r.selection.responseExpiresAt} />
+          )}
+          {!r.selection && ['SEARCHING', 'OFFERED', 'PENDING'].includes(r.status) && (
             <div className="flex items-center gap-3 text-sm text-slate-600">
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
               {search.data ? `${search.data.contacted} professionnel(s) sollicité(s) · rayon ${search.data.radiusKm ?? '—'} km` : 'Recherche en cours'}
@@ -133,6 +144,8 @@ function Inner() {
           {r.status === 'FAILED' && <div className="text-sm text-slate-600">{r.failureReason}</div>}
           {isLive && track?.etaSeconds != null && r.status === 'EN_ROUTE' && <div className="text-3xl font-black text-brand-700">Arrivée dans ~{minutes(track.etaSeconds)}</div>}
         </Card>
+
+        {r.selection?.awaitingChoice && <ChooseAgain id={r.id} center={[r.lat, r.lng]} declined={r.selection.declinedCount} onDone={reload} />}
 
         <DynamicMap
           center={track && r.status === 'EN_ROUTE' ? [(track.lat + r.lat) / 2, (track.lng + r.lng) / 2] : [r.lat, r.lng]}
@@ -226,6 +239,74 @@ function Inner() {
 
       <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} id={r.id} onDone={reload} />
     </div>
+  );
+}
+
+/** Le dépanneur choisi par le client a un délai pour répondre. */
+function WaitingFor({ provider, expiresAt }: { provider: { name: string; company: string | null; ratingAvg: number; ratingCount: number }; expiresAt: string | null }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = expiresAt ? Math.max(0, Math.round((new Date(expiresAt).getTime() - now) / 1000)) : null;
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-800">
+      <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+      <span className="flex-1">
+        Demande envoyée à <strong>{provider.name}</strong>{provider.company ? ` (${provider.company})` : ''}{provider.ratingCount ? ` · ★ ${provider.ratingAvg.toFixed(1)}` : ''} — en attente de sa réponse…
+      </span>
+      {left != null && <span className="rounded-full bg-white px-3 py-1 font-display font-bold tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
+    </div>
+  );
+}
+
+/** Le dépanneur choisi a refusé ou n'a pas répondu : le client en choisit un autre, ou laisse la plateforme choisir. */
+function ChooseAgain({ id, center, declined, onDone }: { id: string; center: [number, number]; declined: number; onDone: () => void }) {
+  const [providers, setProviders] = useState<MapProvider[] | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const m = await api<{ providers: MapProvider[] }>(`/requests/${id}/providers-map`);
+      setProviders(m.providers);
+      setPick((cur) => (cur && m.providers.some((p) => p.id === cur && p.selectable) ? cur : m.providers.find((p) => p.selectable)?.id ?? null));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [id]);
+  useEffect(() => { void load(); }, [load]);
+  const run = async (path: string, body?: unknown) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(path, { body: body ?? {} });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chosen = providers?.find((p) => p.id === pick) ?? null;
+  return (
+    <Card className="space-y-4 border-accent-200">
+      <div>
+        <h2 className="text-lg font-semibold">Choisissez un autre dépanneur</h2>
+        <p className="text-sm text-slate-600">{declined > 0 ? 'Le dépanneur choisi n’a pas pu prendre votre demande (refus ou absence de réponse).' : 'Le dépanneur choisi n’est plus disponible.'} Votre demande reste active : choisissez-en un autre, ou laissez-nous trouver le plus proche.</p>
+      </div>
+      {providers ? <ProviderPicker center={center} providers={providers} selectedId={pick} onSelect={setPick} /> : <Spinner />}
+      <Alert>{error}</Alert>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={load}>↻ Actualiser</Button>
+        <Button variant="secondary" busy={busy} onClick={() => run(`/requests/${id}/auto-dispatch`)}>Laisser la plateforme choisir</Button>
+        <Button variant="accent" busy={busy} disabled={!chosen?.selectable} onClick={() => run(`/requests/${id}/select-provider`, { providerId: pick })}>
+          {chosen ? `Envoyer à ${chosen.name}` : 'Choisir un dépanneur'}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

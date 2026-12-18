@@ -9,7 +9,17 @@ class MapPin {
   final LatLng point;
   final String emoji;
   final Color color;
-  const MapPin(this.point, this.emoji, this.color);
+  final double size;
+  final Color ring;
+  final VoidCallback? onTap;
+  const MapPin(this.point, this.emoji, this.color, {this.size = 40, this.ring = Colors.white, this.onTap});
+}
+
+class MapCircle {
+  final LatLng center;
+  final double radiusKm;
+  final Color color;
+  const MapCircle(this.center, this.radiusKm, this.color);
 }
 
 /// Carte (tuiles configurables : OSM, Mapbox…). `onTap` permet la correction manuelle de la position (REG-042).
@@ -20,7 +30,10 @@ class MapView extends StatefulWidget {
   final List<LatLng>? line;
   final void Function(LatLng)? onTap;
   final double height;
-  const MapView({super.key, required this.center, this.zoom = 15, this.pins = const [], this.line, this.onTap, this.height = 260});
+  final List<MapCircle> circles;
+  /// Cadre la carte pour afficher tous ces points
+  final List<LatLng>? fit;
+  const MapView({super.key, required this.center, this.zoom = 15, this.pins = const [], this.line, this.onTap, this.height = 260, this.circles = const [], this.fit});
   @override
   State<MapView> createState() => _MapViewState();
 }
@@ -41,21 +54,35 @@ class _MapViewState extends State<MapView> {
           borderRadius: BorderRadius.circular(16),
           child: FlutterMap(
             mapController: _ctl,
-            options: MapOptions(initialCenter: widget.center, initialZoom: widget.zoom, onMapReady: () => _ready = true, onTap: widget.onTap == null ? null : (_, p) => widget.onTap!(p)),
+            options: MapOptions(
+              initialCenter: widget.center,
+              initialZoom: widget.zoom,
+              initialCameraFit: widget.fit != null && widget.fit!.length > 1 ? CameraFit.coordinates(coordinates: widget.fit!, padding: const EdgeInsets.all(40), maxZoom: 14) : null,
+              onMapReady: () => _ready = true,
+              onTap: widget.onTap == null ? null : (_, p) => widget.onTap!(p),
+            ),
             children: [
               TileLayer(urlTemplate: AppConfig.tilesUrl, userAgentPackageName: 'fr.depannageexpress.mobile'),
               if (widget.line != null && widget.line!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.line!, color: Brand.teal, strokeWidth: 4)]),
+              if (widget.circles.isNotEmpty)
+                CircleLayer(circles: [
+                  for (final c in widget.circles)
+                    CircleMarker(point: c.center, radius: c.radiusKm * 1000, useRadiusInMeter: true, color: c.color.withValues(alpha: .08), borderColor: c.color, borderStrokeWidth: 1.5),
+                ]),
               MarkerLayer(markers: [
                 for (final p in widget.pins)
                   Marker(
                     point: p.point,
-                    width: 40,
-                    height: 40,
+                    width: p.size,
+                    height: p.size,
                     alignment: Alignment.topCenter,
-                    child: Container(
-                      decoration: BoxDecoration(color: p.color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2), boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)]),
-                      alignment: Alignment.center,
-                      child: Text(p.emoji, style: const TextStyle(fontSize: 18)),
+                    child: GestureDetector(
+                      onTap: p.onTap,
+                      child: Container(
+                        decoration: BoxDecoration(color: p.color, shape: BoxShape.circle, border: Border.all(color: p.ring, width: p.ring == Colors.white ? 2 : 3), boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)]),
+                        alignment: Alignment.center,
+                        child: Text(p.emoji, style: TextStyle(fontSize: p.size * .45)),
+                      ),
                     ),
                   ),
               ]),

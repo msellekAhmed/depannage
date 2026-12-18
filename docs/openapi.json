@@ -1570,6 +1570,36 @@
         ]
       }
     },
+    "/requests/providers-map": {
+      "post": {
+        "operationId": "RequestsController_providersMap",
+        "summary": "Carte des dépanneurs couvrant le lieu : disponibilité et prix approximatif",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvidersMapDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Demandes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/requests/photos": {
       "post": {
         "operationId": "RequestsController_photo",
@@ -1593,7 +1623,7 @@
     "/requests": {
       "post": {
         "operationId": "RequestsController_create",
-        "summary": "Confirmer la demande — lance l’attribution automatique",
+        "summary": "Confirmer la demande — proposée au dépanneur choisi (providerId) ou attribution automatique",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1711,6 +1741,103 @@
     "/requests/{id}/offers": {
       "get": {
         "operationId": "RequestsController_offers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Demandes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/requests/{id}/providers-map": {
+      "get": {
+        "operationId": "RequestsController_requestMap",
+        "summary": "Carte des dépanneurs pour choisir un autre dépanneur",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Demandes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/requests/{id}/select-provider": {
+      "post": {
+        "operationId": "RequestsController_select",
+        "summary": "Choisir un dépanneur sur la carte (demande en attente de choix)",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectProviderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Demandes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/requests/{id}/auto-dispatch": {
+      "post": {
+        "operationId": "RequestsController_auto",
+        "summary": "Laisser la plateforme choisir le dépanneur",
         "parameters": [
           {
             "name": "id",
@@ -4046,6 +4173,46 @@
           "category"
         ]
       },
+      "ProvidersMapDto": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/LocationInputDto"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "BATTERY",
+              "FLAT_TIRE",
+              "ENGINE",
+              "NO_START",
+              "ACCIDENT",
+              "OUT_OF_FUEL",
+              "WRONG_FUEL",
+              "KEYS_LOCKED",
+              "OTHER"
+            ]
+          },
+          "answers": {
+            "type": "object"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/DestinationDto"
+          },
+          "serviceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "location",
+          "vehicleId",
+          "category",
+          "serviceId"
+        ]
+      },
       "CreateRequestDto": {
         "type": "object",
         "properties": {
@@ -4094,6 +4261,10 @@
               "type": "string"
             }
           },
+          "providerId": {
+            "type": "string",
+            "description": "Dépanneur choisi par le client sur la carte (sinon attribution automatique)"
+          },
           "displayedEstimateMaxCents": {
             "type": "number",
             "description": "Haut de la fourchette d’estimation affichée au client (centimes) — protège contre une estimation périmée"
@@ -4104,6 +4275,18 @@
           "vehicleId",
           "category",
           "serviceId"
+        ]
+      },
+      "SelectProviderDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "description": "Dépanneur choisi sur la carte"
+          }
+        },
+        "required": [
+          "providerId"
         ]
       },
       "CancelRequestDto": {
