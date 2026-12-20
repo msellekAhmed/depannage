@@ -7,9 +7,9 @@ const SERVICES: Array<{ icon: string; title: string; text: string; photo?: strin
   { icon: '🔋', title: 'Batterie', text: 'Démarrage assisté ou remplacement sur place', photo: 'batterie', alt: 'Dépanneur branchant des câbles de démarrage sur une voiture' },
   { icon: '🛞', title: 'Pneu crevé', text: 'Changement de roue, assistance pneumatique', photo: 'pneu', alt: 'Dépanneur changeant une roue au bord de la route' },
   { icon: '🛻', title: 'Remorquage', text: 'Vers votre garage, domicile ou l’adresse de votre choix', photo: 'remorquage', alt: 'Voiture chargée sur le plateau d’une dépanneuse' },
-  { icon: '⛽', title: 'Panne sèche', text: 'Livraison de carburant là où vous êtes' },
+  { icon: '⛽', title: 'Panne sèche', text: 'Livraison de carburant là où vous êtes', photo: 'carburant', alt: 'Remplissage du réservoir d’une voiture' },
   { icon: '🔒', title: 'Clés enfermées', text: 'Ouverture du véhicule sans dégâts', photo: 'cles', alt: 'Technicien ouvrant la portière d’une voiture' },
-  { icon: '⚙️', title: 'Diagnostic', text: 'Un professionnel identifie la panne sur place', photo: 'diagnostic', alt: 'Dépanneur inspectant le moteur sous le capot' },
+  { icon: '⚙️', title: 'Diagnostic', text: 'Un professionnel identifie la panne sur place', photo: 'diagnostic', alt: 'Technicien branchant une valise de diagnostic sous le capot' },
 ];
 
 const STEPS: Array<[string, string, () => JSX.Element]> = [
@@ -44,7 +44,6 @@ export default function Home() {
               <Link href="/depannage" className="rounded-full bg-accent-500 px-7 py-4 text-base font-bold text-white shadow-[0_5px_0_0_#c13417] transition hover:-translate-y-0.5 hover:bg-accent-600">Demander un dépannage</Link>
               <Link href="/pro/inscription" className="rounded-full border-2 border-brand-200 bg-white px-7 py-4 text-base font-semibold text-brand-800 transition hover:border-brand-400">Je suis dépanneur</Link>
             </div>
-            <p className="text-sm text-slate-500">⚠️ Danger immédiat (voie rapide, blessés) : appelez d’abord le <strong className="text-red-600">112</strong>.</p>
           </div>
 
           <div className="relative self-center">
