@@ -117,7 +117,7 @@ function Inner() {
           <StatusBadge status={r.status} />
         </div>
 
-        {r.dangerReported && isLive && <Alert tone="amber">⚠️ Restez en sécurité, à l’écart de la circulation. En cas d’urgence : <strong>112</strong>.</Alert>}
+        {r.dangerReported && isLive && <Alert tone="amber">⚠️ Restez en sécurité, à l’écart de la circulation.</Alert>}
 
         <Card className="space-y-4">
           <div className="text-lg font-semibold">{r.selection?.awaitingChoice ? 'Choisissez un autre dépanneur pour continuer.' : r.selection?.provider && ['SEARCHING', 'OFFERED'].includes(r.status) ? 'Votre dépanneur examine votre demande…' : MESSAGES[r.status]}</div>

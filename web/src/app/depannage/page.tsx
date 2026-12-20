@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { AddressSearch, Place } from '@/components/AddressSearch';
 import { CountrySelect } from '@/components/CountrySelect';
-import { emergencyNumber, setCountry, useCountry } from '@/lib/country';
+import { setCountry, useCountry } from '@/lib/country';
 import { DynamicMap } from '@/components/DynamicMap';
 import { OtpForm } from '@/components/OtpForm';
 import { MapProvider, ProviderPicker } from '@/components/ProviderPicker';
@@ -212,7 +212,7 @@ export default function OrderPage() {
         ))}
       </ol>
 
-      {danger && <Alert tone="amber">⚠️ Situation dangereuse : mettez-vous en sécurité derrière les glissières, gilet jaune et triangle si possible. <strong>En cas d’urgence, appelez le {emergencyNumber(loc.countryCode || countryCode)}.</strong> Sur autoroute, utilisez une borne d’appel d’urgence.</Alert>}
+      {danger && <Alert tone="amber">⚠️ Situation dangereuse : mettez-vous en sécurité derrière les glissières, gilet jaune et triangle si possible.</Alert>}
 
       <Card className="mt-4 space-y-5">
         {step === 0 && (

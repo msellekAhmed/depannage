@@ -120,7 +120,7 @@ class _RequestScreenState extends State<RequestScreen> {
             if (status == 'CANCELLED') Text(r['cancellationReason'] == 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel disponible. Vous n’avez rien à régler.' : 'Motif : ${r['cancellationReason'] ?? '—'} · annulation gratuite'),
           ]),
           if (sel?['awaitingChoice'] == true) _ChooseAgain(id: widget.id, currency: r['currency'], center: me, declined: sel!['declinedCount'] ?? 0, onDone: _load),
-          if (r['dangerReported'] == true && live) const InfoBanner('Restez en sécurité, à l’écart de la circulation. Urgence : 112.', color: Colors.red),
+          if (r['dangerReported'] == true && live) const InfoBanner('Restez en sécurité, à l’écart de la circulation.', color: Colors.red),
           MapView(center: pro ?? me, zoom: pro != null ? 13 : 15, pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', Brand.teal)], line: pro != null ? [pro, me] : null),
           const SizedBox(height: 12),
           if (proposed != null)

@@ -79,8 +79,6 @@ class WelcomeScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 const Text('Un dépannage automobile à portée de main. Trouvez un professionnel près de vous, comparez les tarifs et suivez son arrivée, gratuitement.', style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
                 const Spacer(),
-                const Text('⚠️ Danger immédiat : appelez le 112.', style: TextStyle(color: Color(0xFF78716C))),
-                const SizedBox(height: 16),
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: Brand.coral, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(58)),
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(guest: true))),

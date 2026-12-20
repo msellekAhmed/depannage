@@ -156,7 +156,7 @@ class _MissionScreenState extends State<MissionScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Signaler un problème', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               for (final e in incidents.entries) RadioListTile(value: e.key, groupValue: type, onChanged: (x) => set(() => type = x!), title: Text(e.value), dense: true),
-              if (type == 'DANGEROUS_SITUATION') const InfoBanner('L’intervention sera suspendue jusqu’à validation du support. Danger immédiat : 112.', color: Colors.red),
+              if (type == 'DANGEROUS_SITUATION') const InfoBanner('L’intervention sera suspendue jusqu’à validation du support.', color: Colors.red),
               TextField(controller: note, decoration: const InputDecoration(labelText: 'Précisions')),
               const SizedBox(height: 12),
               FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(c, true), child: const Text('Envoyer')),

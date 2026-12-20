@@ -20,10 +20,6 @@ export const COUNTRY_HINTS: Record<string, { center: [number, number]; phone: st
   TN: { center: [36.8065, 10.1815], phone: '20 123 456' },
 };
 
-/** Numéros d'urgence (112 dans toute l'Europe). */
-export const EMERGENCY: Record<string, string> = { MA: '15 (protection civile) ou 19 (police)', DZ: '14 (protection civile) ou 17 (police)', TN: '198 (protection civile) ou 197 (police)' };
-export const emergencyNumber = (code: string) => EMERGENCY[code] ?? '112';
-
 /** Drapeau emoji à partir du code ISO. */
 export const flag = (code: string) => String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 

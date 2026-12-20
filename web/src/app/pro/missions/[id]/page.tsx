@@ -250,7 +250,7 @@ function IncidentModal({ open, onClose, id, onDone }: { open: boolean; onClose: 
     <Modal open={open} onClose={onClose} title="Signaler un problème">
       <div className="space-y-3">
         <Select value={type} options={INCIDENTS} onChange={(e) => setType(e.target.value)} />
-        {type === 'DANGEROUS_SITUATION' && <Alert tone="amber">L’intervention sera suspendue jusqu’à validation par le support. En cas de danger immédiat, appelez le 112.</Alert>}
+        {type === 'DANGEROUS_SITUATION' && <Alert tone="amber">L’intervention sera suspendue jusqu’à validation par le support.</Alert>}
         {['CUSTOMER_ABSENT', 'VEHICLE_NOT_FOUND', 'INTERVENTION_IMPOSSIBLE'].includes(type) && <Alert tone="blue">La mission pourra être clôturée en échec et examinée par le support (frais de déplacement éventuels).</Alert>}
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Précisions" />
         <Alert>{error}</Alert>

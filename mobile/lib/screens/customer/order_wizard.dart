@@ -202,7 +202,7 @@ class _OrderWizardState extends State<OrderWizard> {
       body: Column(children: [
         LinearProgressIndicator(value: (step + 1) / steps.length),
         Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (danger) InfoBanner('Mettez-vous en sécurité derrière les glissières, gilet et triangle si possible. En cas d’urgence : ${emergencyNumber(countryCode.isNotEmpty ? countryCode : CountryStore.I.code)}.', color: Colors.red, icon: Icons.warning_amber),
+          if (danger) InfoBanner('Mettez-vous en sécurité derrière les glissières, gilet et triangle si possible.', color: Colors.red, icon: Icons.warning_amber),
           ..._stepBody(),
         ])),
         SafeArea(
@@ -245,7 +245,7 @@ class _OrderWizardState extends State<OrderWizard> {
           TextField(controller: TextEditingController(text: address), onChanged: (v) => address = v, decoration: const InputDecoration(labelText: 'Adresse ou repère')),
           const SizedBox(height: 12),
           DropdownButtonFormField(value: locationType, decoration: const InputDecoration(labelText: 'Type d’emplacement'), items: [for (final e in locationTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => locationType = v!)),
-          if (locationType == 'HIGHWAY') Padding(padding: const EdgeInsets.only(top: 8), child: InfoBanner(countryCode == 'FR' ? 'Sur autoroute, seuls les dépanneurs agréés interviennent, au tarif réglementé.' : 'Sur autoroute, mettez-vous en sécurité derrière la glissière et appelez le ${emergencyNumber(countryCode)} en cas de danger.')),
+          if (locationType == 'HIGHWAY') Padding(padding: const EdgeInsets.only(top: 8), child: InfoBanner(countryCode == 'FR' ? 'Sur autoroute, seuls les dépanneurs agréés interviennent, au tarif réglementé.' : 'Sur autoroute, mettez-vous en sécurité derrière la glissière.')),
           if (locationType == 'UNDERGROUND_PARKING') const Padding(padding: EdgeInsets.only(top: 8), child: InfoBanner('Parking souterrain : précisez le niveau et la hauteur maximale si affichée.')),
           const SizedBox(height: 12),
           TextField(controller: complement, decoration: const InputDecoration(labelText: 'Complément (niveau, place, repère)')),

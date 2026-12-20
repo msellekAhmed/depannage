@@ -43,7 +43,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="border-t border-sand-200">
               <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-4 py-4 text-xs text-slate-500">
                 <span>© {new Date().getFullYear()} Towzly</span>
-                <span>Urgence vitale : 112 · Sur autoroute : bornes d’appel orange</span>
               </div>
             </div>
           </footer>

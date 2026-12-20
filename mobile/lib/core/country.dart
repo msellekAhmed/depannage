@@ -17,10 +17,6 @@ const countryHints = <String, (LatLng, String)>{
   'TN': (LatLng(36.8065, 10.1815), '20 123 456'),
 };
 
-/// Numéros d'urgence (112 dans toute l'Europe).
-String emergencyNumber(String code) =>
-    const {'MA': '15 (protection civile) ou 19 (police)', 'DZ': '14 (protection civile) ou 17 (police)', 'TN': '198 (protection civile) ou 197 (police)'}[code] ?? '112';
-
 /// Drapeau emoji à partir du code ISO.
 String flag(String code) => String.fromCharCodes(code.toUpperCase().codeUnits.map((c) => 0x1F1A5 + c));
 

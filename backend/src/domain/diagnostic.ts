@@ -31,7 +31,7 @@ export const DIAGNOSTIC_QUESTIONS: Record<BreakdownCategory, DiagnosticQuestion[
     { id: 'fuel_level_ok', label: 'Le niveau de carburant est-il suffisant ?', type: 'boolean' },
   ],
   ACCIDENT: [
-    { id: 'injured', label: 'Y a-t-il des blessés ? (si oui, appelez le 112)', type: 'boolean' },
+    { id: 'injured', label: 'Y a-t-il des blessés ?', type: 'boolean' },
     { id: 'can_drive', label: 'Le véhicule peut-il rouler ?', type: 'boolean' },
     { id: 'blocking_traffic', label: 'Le véhicule gêne-t-il la circulation ?', type: 'boolean' },
   ],
@@ -44,7 +44,7 @@ export const DIAGNOSTIC_QUESTIONS: Record<BreakdownCategory, DiagnosticQuestion[
   ],
   KEYS_LOCKED: [
     { id: 'keys_visible', label: 'Les clés sont-elles visibles dans le véhicule ?', type: 'boolean' },
-    { id: 'child_or_animal', label: 'Un enfant ou un animal est-il enfermé ? (si oui, appelez le 112)', type: 'boolean' },
+    { id: 'child_or_animal', label: 'Un enfant ou un animal est-il enfermé ?', type: 'boolean' },
   ],
   OTHER: [{ id: 'can_drive', label: 'Le véhicule peut-il rouler ?', type: 'boolean' }],
 };

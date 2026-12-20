@@ -26,7 +26,7 @@ void main() {
   testWidgets('écran d’accueil sans session', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
     expect(find.text('Demander un dépannage'), findsOneWidget);
-    expect(find.textContaining('112'), findsOneWidget);
+    expect(find.textContaining('112'), findsNothing);
   });
 
   testWidgets('détail de prix', (tester) async {
