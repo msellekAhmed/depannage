@@ -52,7 +52,7 @@ ${existing ? 'Compte réinitialisé' : 'Compte créé'} (${role})
   Identifiant      : ${email}
   Mot de passe     : ${password}
   Clé 2FA (TOTP)   : ${secret}
-  Lien otpauth     : ${authenticator.keyuri(email, 'Towzy', secret)}
+  Lien otpauth     : ${authenticator.keyuri(email, 'Towzly', secret)}
 
 Ajoutez la clé dans une application d'authentification sur votre téléphone (« Saisir une clé de configuration »),
 puis connectez-vous sur /connexion. Notez ces informations dans un gestionnaire de mots de passe : elles ne seront plus affichées.`);

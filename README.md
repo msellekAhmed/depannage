@@ -1,4 +1,4 @@
-# Towzy — marketplace de dépannage automobile à la demande
+# Towzly — marketplace de dépannage automobile à la demande
 
 MVP conforme au cahier des charges v1.0 : mise en relation d'automobilistes en panne avec des dépanneurs
 indépendants et des entreprises de dépannage.
@@ -97,7 +97,7 @@ Variables `--dart-define` : `API_URL`, `MAP_TILES_URL`.
 Configuration native déjà faite :
 - **Android** : permissions Internet, localisation, caméra, vibration ; `minSdk 23` ; requêtes `tel:`/`https:` ; trafic HTTP clair autorisé pour le développement (**à retirer en production**).
 - **iOS** : textes d'autorisation (localisation, caméra, photothèque), schémas `tel`/`https`, cible iOS 13.
-- Identifiant d'application : `com.towzy.app` (à adapter avant publication).
+- Identifiant d'application : `com.towzly.app` (à adapter avant publication).
 
 Écrans : connexion (MFA, vérification téléphone), inscription / invité, commande en 7 étapes (GPS, correction sur carte, photos, options, estimation, confirmation), suivi en temps réel avec prix annoncé, devis révisé, montant à régler en espèces, avis ; côté pro : disponibilité, offres avec compte à rebours, prix recommandé et saisie du prix annoncé, missions (étapes, GPS, itinéraire, appel, incident, devis, clôture avec montant encaissé et photo de livraison), historique et encaissements.
 

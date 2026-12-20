@@ -1,8 +1,8 @@
-import 'package:towzy/core/format.dart';
-import 'package:towzy/core/labels.dart';
-import 'package:towzy/main.dart';
-import 'package:towzy/widgets/common.dart';
-import 'package:towzy/widgets/provider_picker.dart';
+import 'package:towzly/core/format.dart';
+import 'package:towzly/core/labels.dart';
+import 'package:towzly/main.dart';
+import 'package:towzly/widgets/common.dart';
+import 'package:towzly/widgets/provider_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

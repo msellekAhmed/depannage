@@ -24,7 +24,7 @@ class DepannageApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Towzy',
+      title: 'Towzly',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],
@@ -69,7 +69,7 @@ class WelcomeScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/towzy-logo.png', width: 150, semanticLabel: 'Towzy')),
+                Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/towzly-logo.png', width: 150, semanticLabel: 'Towzly')),
                 const Spacer(),
                 Container(
                   alignment: Alignment.centerLeft,

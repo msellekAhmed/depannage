@@ -18,8 +18,8 @@ Les fichiers sont dans `deploy/` : `docker-compose.prod.yml`, `Caddyfile`, `.env
 
 ## 1. Nom de domaine
 
-1. Vérifiez la disponibilité (par exemple `towzy.fr`, `towzy.com` ou `towzy.app` ; prenez au moins le `.fr` et le `.com` pour protéger la marque) chez un registraire : **OVHcloud** ou **Gandi** (français), ou Cloudflare Registrar. Comptez environ 10 à 15 € par an pour un `.com` et moins pour un `.fr`.
-2. Avant d'acheter, vérifiez que le nom n'est pas déjà une marque déposée dans votre secteur, sur [data.inpi.fr](https://data.inpi.fr). Vérifiez aussi l'Union européenne (EUIPO, euipo.europa.eu) et les stores : un nom court en anglais comme « Towzy » peut déjà être utilisé par une application de remorquage ailleurs. Dans l'idéal, déposez la marque (INPI, environ 190 € pour une classe).
+1. Réservez `towzly.com` (et si possible `towzly.fr`, pour protéger la marque) chez un registraire : **OVHcloud** ou **Gandi** (français), ou Cloudflare Registrar. Comptez environ 10 à 15 € par an pour un `.com` et moins pour un `.fr`.
+2. Avant d'acheter, vérifiez que le nom n'est pas déjà une marque déposée dans votre secteur, sur [data.inpi.fr](https://data.inpi.fr). Vérifiez aussi l'Union européenne (EUIPO, euipo.europa.eu) et les stores (App Store, Google Play). Dans l'idéal, déposez la marque (INPI, environ 190 € pour une classe).
 3. Gardez la gestion DNS chez le registraire : c'est le plus simple.
 
 ## 2. Serveur
@@ -51,7 +51,7 @@ Chez le registraire, créez trois enregistrements qui pointent vers l'IP du serv
 Si le serveur a une adresse IPv6, ajoutez aussi les mêmes noms en `AAAA`. La propagation prend de quelques minutes à quelques heures. Pour vérifier :
 
 ```bash
-dig +short api.towzy.fr
+dig +short api.towzly.com
 ```
 
 ## 4. SMS (obligatoire)
@@ -61,7 +61,7 @@ Les inscriptions et connexions demandent un code reçu par SMS. Sans fournisseur
 **Brevo** (recommandé, français) :
 1. Créez un compte sur brevo.com, puis achetez un pack de crédits SMS. Le prix varie selon le pays : quelques centimes par SMS en France, plus cher au Maghreb.
 2. Dans *Paramètres → Clés API*, créez une clé.
-3. Dans `deploy/.env`, renseignez `SMS_PROVIDER=brevo`, `BREVO_API_KEY=…` et `SMS_SENDER=Towzy` (11 caractères au maximum, sans espace ni accent).
+3. Dans `deploy/.env`, renseignez `SMS_PROVIDER=brevo`, `BREVO_API_KEY=…` et `SMS_SENDER=Towzly` (11 caractères au maximum, sans espace ni accent).
 4. Certains pays (Maroc, Algérie…) exigent d'enregistrer le nom d'expéditeur à l'avance : faites la demande au support Brevo.
 
 **Twilio** est une alternative : `SMS_PROVIDER=twilio`, avec `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` et `TWILIO_FROM`.
@@ -157,18 +157,18 @@ Les applications doivent pointer vers l'API en HTTPS. La version publiée refuse
 Android :
 
 ```bash
-flutter build appbundle --release --dart-define=API_URL=https://api.towzy.fr
+flutter build appbundle --release --dart-define=API_URL=https://api.towzly.com
 ```
 
 iOS (depuis un Mac avec Xcode) :
 
 ```bash
-flutter build ipa --release --dart-define=API_URL=https://api.towzy.fr
+flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 ```
 
 Avant de publier :
 - comptes développeur : Google Play (25 $ une seule fois) et Apple Developer (99 $ par an) ;
-- identifiant d'application définitif (actuellement `com.towzy.app`), icône, clé de signature Android ;
+- identifiant d'application définitif (actuellement `com.towzly.app`), icône, clé de signature Android ;
 - fond de carte mobile : CARTO demande une licence pour un usage commercial. Prenez une clé MapTiler ou Stadia, puis ajoutez `--dart-define=MAP_TILES_URL=…` ;
 - notifications push : projet Firebase (`google-services.json`, `GoogleService-Info.plist`) et `FCM_SERVICE_ACCOUNT_B64` côté serveur.
 

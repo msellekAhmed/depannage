@@ -5,7 +5,7 @@ type Provider = 'console' | 'brevo' | 'twilio';
 
 /**
  * Envoi des SMS (codes de vérification).
- * - SMS_PROVIDER=brevo  : BREVO_API_KEY, SMS_SENDER (11 caractères alphanumériques max, ex. "Towzy")
+ * - SMS_PROVIDER=brevo  : BREVO_API_KEY, SMS_SENDER (11 caractères alphanumériques max, ex. "Towzly")
  * - SMS_PROVIDER=twilio : TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, et TWILIO_FROM (numéro ou nom d'expéditeur)
  *                         ou TWILIO_MESSAGING_SERVICE_SID
  * - SMS_PROVIDER=console (défaut) : le SMS est seulement journalisé (développement).
@@ -14,7 +14,7 @@ type Provider = 'console' | 'brevo' | 'twilio';
 export class SmsService implements OnModuleInit {
   private readonly logger = new Logger('SMS');
   private readonly provider = (process.env.SMS_PROVIDER || 'console') as Provider;
-  private readonly sender = (process.env.SMS_SENDER || 'Towzy').slice(0, 11);
+  private readonly sender = (process.env.SMS_SENDER || 'Towzly').slice(0, 11);
 
   onModuleInit() {
     if (!['console', 'brevo', 'twilio'].includes(this.provider)) throw new Error(`SMS_PROVIDER inconnu : ${this.provider}`);

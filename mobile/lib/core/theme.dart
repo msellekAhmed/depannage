@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Identité « Towzy » (version claire) : fonds sable et menthe, sarcelle pour l'action, corail signalisation.
+/// Identité « Towzly » (version claire) : fonds sable et menthe, sarcelle pour l'action, corail signalisation.
 class Brand {
   static const petrol = Color(0xFF0B2B2A);
   static const petrolDeep = Color(0xFF061A19);

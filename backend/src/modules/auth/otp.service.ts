@@ -18,7 +18,7 @@ export class OtpService {
     if (sent > 3) throw new DomainError('OTP_RATE_LIMIT', 'Trop de codes envoyés, réessayez dans quelques minutes', HttpStatus.TOO_MANY_REQUESTS);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.redis.setJson(`otp:${purpose}:${phone}`, { h: CryptoService.sha256(`${phone}:${code}`), tries: 0 }, 300);
-    await this.sms.send(phone, `Towzy : votre code de vérification est ${code}. Il expire dans 5 minutes.`);
+    await this.sms.send(phone, `Towzly : votre code de vérification est ${code}. Il expire dans 5 minutes.`);
     return this.cfg.otpDevEcho ? { devCode: code } : {};
   }
 

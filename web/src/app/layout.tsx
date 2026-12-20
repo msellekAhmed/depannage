@@ -6,8 +6,8 @@ import { AuthProvider } from '@/lib/auth';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Towzy — Dépannage automobile à la demande', template: '%s · Towzy' },
-  applicationName: 'Towzy',
+  title: { default: 'Towzly — Dépannage automobile à la demande', template: '%s · Towzly' },
+  applicationName: 'Towzly',
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   description: 'Trouvez en quelques minutes un dépanneur disponible près de vous. Estimation affichée avant confirmation, prix annoncé par le dépanneur, réglé en espèces sur place, sans frais de service.',
 };
@@ -42,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <div className="border-t border-sand-200">
               <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-4 py-4 text-xs text-slate-500">
-                <span>© {new Date().getFullYear()} Towzy</span>
+                <span>© {new Date().getFullYear()} Towzly</span>
                 <span>Urgence vitale : 112 · Sur autoroute : bornes d’appel orange</span>
               </div>
             </div>
