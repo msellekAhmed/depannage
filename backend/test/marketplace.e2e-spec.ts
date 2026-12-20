@@ -468,9 +468,9 @@ describe('Marketplace de dépannage — recette e2e', () => {
     const c = await ctx.newCustomer();
     const destination = { type: 'GARAGE', lat: 48.8925, lng: 2.2369, address: 'Garage Central, 92400 Courbevoie' };
     const { requestId, estimate } = await ctx.order(c.token, c.vehicleId, 'TOWING', { category: 'ENGINE', destination, location: { locationType: 'HIGHWAY' } });
-    // Tarif réglementé 149,50 € ; majoré de 50 % la nuit et le week-end (le test ne dépend pas de l'heure d'exécution)
+    // Tarif réglementé 149,50 € ; majoré de 50 % la nuit, de 25 % le week-end en journée (le test ne dépend pas de l'heure d'exécution)
     const regulated = estimate.recommendedCents;
-    expect([14_950, 22_425]).toContain(regulated);
+    expect([14_950, 18_688, 22_425]).toContain(regulated);
     expect(estimate).toMatchObject({ regulated: true, minCents: regulated, maxCents: regulated });
     const offer = await ctx.pendingOffer(requestId);
     const view = (await ctx.http.get('/providers/missions').query({ scope: 'offers' }).set(auth(tech)).expect(200)).body.find((o: { requestId: string }) => o.requestId === requestId);

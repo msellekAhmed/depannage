@@ -126,8 +126,8 @@ export class CompaniesService {
   /**
    * Autorisation d'un collaborateur : son dossier suit celui de l'entreprise. Inscription facilitée
    * (justificatifs facultatifs) : entreprise validée ⇒ collaborateur validé d'office. Si rien n'est
-   * encore attribué, un véhicule libre de l'entreprise et les prestations sans justificatif spécifique
-   * lui sont affectés (modifiables via « Compétences »).
+   * encore attribué, un véhicule libre de l'entreprise et les prestations (toutes en mode lancement, sinon
+   * celles sans justificatif spécifique) lui sont affectés (modifiables via « Compétences »).
    */
   private async prepareMember(tx: Prisma.TransactionClient, company: { id: string; verificationStatus: string }, providerId: string) {
     const p = await tx.providerProfile.findUniqueOrThrow({ where: { id: providerId }, include: { services: true } });
@@ -141,7 +141,7 @@ export class CompaniesService {
       if (v) await tx.providerProfile.update({ where: { id: p.id }, data: { activeVehicleId: v.id } });
     }
     if (!p.services.length) {
-      const services = await tx.service.findMany({ where: { active: true, requiredDocuments: { isEmpty: true } }, select: { id: true } });
+      const services = await tx.service.findMany({ where: { active: true, ...(auto ? {} : { requiredDocuments: { isEmpty: true } }) }, select: { id: true } });
       await tx.providerService.createMany({ data: services.map((sv) => ({ providerId: p.id, serviceId: sv.id })), skipDuplicates: true });
     }
   }

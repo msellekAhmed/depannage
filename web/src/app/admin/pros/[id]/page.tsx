@@ -37,7 +37,9 @@ function Inner() {
       <DecisionBar status={p.verificationStatus} path={`/admin/providers/${id}/decision`} onDone={reload} />
       {p.blockers.length > 0 && <Alert tone="amber">Blocages d’éligibilité : {p.blockers.map(blockerLabel).join(' · ')}</Alert>}
       {p.serviceDocumentGaps.length > 0 && (
-        <Alert tone="amber">Prestations bloquées (justificatif réglementaire manquant, le professionnel apparaît « non disponible pour ce service » aux clients) : {p.serviceDocumentGaps.map((g) => `${g.name} — ${g.missing.map((d) => DOC_TYPES[d] ?? d).join(', ')}`).join(' · ')}</Alert>
+        <Alert tone={p.documentsRequired ? 'amber' : 'blue'}>
+          {p.documentsRequired ? 'Prestations bloquées (justificatif réglementaire manquant, le professionnel apparaît « non disponible pour ce service » aux clients)' : 'Certificats de prestation manquants (facultatifs pendant le lancement : le professionnel reste visible et sollicitable, un rappel lui est affiché)'} : {p.serviceDocumentGaps.map((g) => `${g.name} — ${g.missing.map((d) => DOC_TYPES[d] ?? d).join(', ')}`).join(' · ')}
+        </Alert>
       )}
       {p.missingDocuments.length > 0 && (
         <Alert tone={p.documentsRequired ? 'amber' : 'blue'}>

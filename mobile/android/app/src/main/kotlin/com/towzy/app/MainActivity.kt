@@ -1,4 +1,4 @@
-package fr.depannageexpress.depannage_mobile
+package com.towzy.app
 
 import io.flutter.embedding.android.FlutterActivity
 

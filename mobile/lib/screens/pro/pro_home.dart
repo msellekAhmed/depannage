@@ -167,8 +167,10 @@ class _ProHomeState extends State<ProHome> {
         if (approved && (me['blockers'] as List).isNotEmpty) InfoBanner((me['blockers'] as List).map((b) => blockerLabel(b)).join(' · ')),
         if (((me['serviceDocumentGaps'] as List?) ?? const []).isNotEmpty)
           InfoBanner(
-            'Vous n’apparaissez pas comme disponible pour : ${(me['serviceDocumentGaps'] as List).map((g) => '${g['name']} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')}. Justificatif exigé par la réglementation : ajoutez-le depuis l’espace web.',
-            icon: Icons.warning_amber_rounded,
+            me['documentsRequired'] == true
+                ? 'Vous n’apparaissez pas comme disponible pour : ${(me['serviceDocumentGaps'] as List).map((g) => '${g['name']} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')}. Justificatif exigé par la réglementation : ajoutez-le depuis l’espace web.'
+                : 'Rappel : certificat à ajouter pour ${(me['serviceDocumentGaps'] as List).map((g) => '${g['name']} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')}, depuis l’espace web. Vous restez visible et recevez ces demandes, mais il pourra devenir obligatoire.',
+            icon: me['documentsRequired'] == true ? Icons.warning_amber_rounded : Icons.description_outlined,
           ),
         if (((me['missingDocuments'] as List?) ?? const []).isNotEmpty)
           InfoBanner(

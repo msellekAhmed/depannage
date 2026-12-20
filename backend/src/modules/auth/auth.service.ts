@@ -192,7 +192,7 @@ export class AuthService {
     if (user.mfaEnabled) throw Errors.conflict('MFA_ALREADY_ENABLED', 'Double authentification déjà active');
     const secret = authenticator.generateSecret();
     await this.prisma.user.update({ where: { id: u.id }, data: { mfaSecret: this.crypto.encrypt(secret) } });
-    return { secret, otpauthUrl: authenticator.keyuri(user.email ?? user.phone, 'Depannage', secret) };
+    return { secret, otpauthUrl: authenticator.keyuri(user.email ?? user.phone, 'Towzy', secret) };
   }
 
   async mfaEnable(u: AuthUser, code: string) {

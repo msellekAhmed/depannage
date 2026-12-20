@@ -85,17 +85,24 @@ describe('Carte des dépanneurs et choix par le client', () => {
     } finally {
       await ctx.prisma.providerProfile.update({ where: { id: paulId }, data: { activeVehicleId: paul.activeVehicleId } });
     }
-    // Justificatif exigé par la prestation (ex. attestation de capacité) : Paul ne l'a pas, l'entreprise de Tom oui
+    // Justificatif exigé par la prestation (ex. certificat de remorquage) : Paul ne l'a pas, l'entreprise de Tom oui
     await ctx.prisma.service.update({ where: { id: service.id }, data: { requiredDocuments: ['PROFESSIONAL_CERTIFICATE'] } });
+    const admin = await ctx.login('admin@demo.local', true);
     try {
-      const { map } = await mapFor(c.token, c.vehicleId, 'BATTERY_START');
-      expect(map.providers.find((p) => p.id === paulId)).toMatchObject({ status: 'UNSUITABLE', unsuitableReason: 'DOCUMENTS', selectable: false });
-      expect(map.providers.find((p) => p.id === tomId)).toMatchObject({ status: 'AVAILABLE', unsuitableReason: null });
-      expect(map.summary).toMatchObject({ available: 1, unsuitable: 1 });
-      // Le dépanneur voit quelle prestation est bloquée et pourquoi
+      // Mode lancement (par défaut) : Paul reste disponible et sollicitable, seul un rappel lui est affiché
+      let { map } = await mapFor(c.token, c.vehicleId, 'BATTERY_START');
+      expect(map.providers.find((p) => p.id === paulId)).toMatchObject({ status: 'AVAILABLE', unsuitableReason: null, selectable: true });
       const me = (await ctx.http.get('/providers/me').set(auth(pro)).expect(200)).body;
       expect(me.serviceDocumentGaps).toEqual([expect.objectContaining({ code: 'BATTERY_START', missing: ['PROFESSIONAL_CERTIFICATE'] })]);
+      const eligible = await ctx.app.get(MatchingService).eligibleCandidates({ lat: PARIS.lat, lng: PARIS.lng, service, locationType: 'PUBLIC_ROAD', vehicle: { type: 'SEDAN', motorisation: 'PETROL' } } as never, 30);
+      expect(eligible.map((e) => e.provider.id)).toContain(paulId);
+
+      // Mode strict (justificatifs obligatoires) : Paul est indiqué « non adapté », motif justificatif
+      await ctx.http.patch('/admin/settings').set(auth(admin)).send({ values: { 'providers.documentsRequired': true } }).expect(200);
+      ({ map } = await mapFor(c.token, c.vehicleId, 'BATTERY_START'));
+      expect(map.providers.find((p) => p.id === paulId)).toMatchObject({ status: 'UNSUITABLE', unsuitableReason: 'DOCUMENTS', selectable: false });
     } finally {
+      await ctx.http.patch('/admin/settings').set(auth(admin)).send({ values: { 'providers.documentsRequired': false } }).expect(200);
       await ctx.prisma.service.update({ where: { id: service.id }, data: { requiredDocuments: [] } });
     }
   });

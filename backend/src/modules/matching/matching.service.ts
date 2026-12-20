@@ -134,9 +134,11 @@ export class MatchingService {
     if (!ids.length) return [];
     const providers = (await this.prisma.providerProfile.findMany({ where: { id: { in: ids } }, include: { activeVehicle: true } })) as Array<ProviderProfile & { activeVehicle: ProviderVehicle }>;
     const docs = await this.eligibility.docsFor(providers);
+    // Mode lancement (justificatifs facultatifs) : aucun document, même spécifique à la prestation
+    // (certificat de remorquage, agrément autoroute…), n'empêche de recevoir des demandes ; un rappel reste affiché au pro.
     const base = await this.eligibility.documentsRequired();
     const priced = providers
-      .filter((p) => !missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length)
+      .filter((p) => !base || !missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length)
       .map((p) => ({ provider: p }));
     if (!priced.length) return [];
     const routes = await this.routing.matrix(priced.map((x) => ({ lat: x.provider.currentLat!, lng: x.provider.currentLng! })), { lat: s.lat, lng: s.lng });
@@ -217,7 +219,7 @@ export class MatchingService {
       let status: MapStatus = p.availability === 'OCCUPE' ? 'BUSY' : p.availability === 'EN_LIGNE' && live ? 'AVAILABLE' : 'OFFLINE';
       let unsuitableReason: MapEntry['view']['unsuitableReason'] = null;
       if (status === 'AVAILABLE' && !row.activeCompatible) unsuitableReason = 'VEHICLE';
-      else if (status === 'AVAILABLE' && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length) unsuitableReason = 'DOCUMENTS';
+      else if (status === 'AVAILABLE' && base && missingDocuments(p, docs, s.service.requiredDocuments, { locationType: s.locationType, base }).length) unsuitableReason = 'DOCUMENTS';
       if (unsuitableReason) status = 'UNSUITABLE';
       const h = history.find((x) => x.id === p.id);
       const price = estimate ? providerApproxPrice(estimate, h ? { ratio: Number(h.ratio), count: h.count } : null) : null;

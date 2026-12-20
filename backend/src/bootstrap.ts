@@ -16,7 +16,7 @@ export function configureApp(app: INestApplication) {
 
 export function buildOpenApi(app: INestApplication) {
   const config = new DocumentBuilder()
-    .setTitle('API — Marketplace de dépannage automobile')
+    .setTitle('API Towzy — marketplace de dépannage automobile')
     .setDescription(
       'API REST du MVP. Erreurs normalisées `{ code, message, details }`. Montants en centimes d’euro. ' +
         'Authentification Bearer (JWT, 15 min) + refresh token rotatif. Temps réel : Socket.IO namespace `/rt` ' +

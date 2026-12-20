@@ -124,7 +124,7 @@ export async function seedDemo(prisma: PrismaClient, storageDir: string) {
     const tech = await prisma.user.create({ data: { ...base, phone: '+33600000006', email: 'tech@demo.local', firstName: 'Tom', lastName: 'Technicien', roles: ['PROVIDER'] } });
     const company = await prisma.company.create({
       data: {
-        legalName: 'Dépannage Express SARL', tradeName: 'Dépannage Express', siret: '98765432100019', headOfficeAddress: '5 avenue du Garage, 93200 Saint-Denis',
+        legalName: 'Rapido Dépannage SARL', tradeName: 'Rapido Dépannage', siret: '98765432100019', headOfficeAddress: '5 avenue du Garage, 93200 Saint-Denis',
         legalRepresentative: 'Eric Entreprise', billingEmail: 'compta@demo.local', billingAddress: '5 avenue du Garage, 93200 Saint-Denis', verificationStatus: 'APPROUVE', approvedAt: now,
         members: { create: [{ userId: owner.id, role: 'OWNER' }, { userId: tech.id, role: 'TECHNICIAN' }] },
       },

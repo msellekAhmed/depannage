@@ -1,16 +1,12 @@
-/** Logotype : crochet de remorquage stylisé dans un losange corail. */
-export function Logo({ light }: { light?: boolean }) {
+import Image from 'next/image';
+
+/** Logo Towzy : emblème (dépanneuse) + logotype, aux couleurs de l'application. `stacked` : version complète empilée. */
+export function Logo({ stacked, className }: { stacked?: boolean; className?: string }) {
+  if (stacked) return <Image src="/brand/towzy-logo.png" alt="Towzy" width={900} height={537} priority className={className ?? 'h-auto w-56'} />;
   return (
-    <span className="flex items-center gap-2.5">
-      <span className="relative flex h-9 w-9 rotate-45 items-center justify-center rounded-[10px] bg-accent-500 shadow-[3px_3px_0_0_rgba(0,0,0,0.25)]">
-        <svg viewBox="0 0 24 24" className="h-5 w-5 -rotate-45" fill="none" stroke="white" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M12 3v9a4 4 0 1 1-4-4" />
-          <circle cx="12" cy="3" r="0.6" fill="white" />
-        </svg>
-      </span>
-      <span className={`font-display text-xl font-extrabold leading-none tracking-tight ${light ? 'text-white' : 'text-brand-950'}`}>
-        dépannage<span className="text-accent-500">.</span>express
-      </span>
+    <span className={`flex items-center gap-2 ${className ?? ''}`}>
+      <Image src="/brand/towzy-mark.png" alt="" width={240} height={124} priority className="h-9 w-auto" />
+      <Image src="/brand/towzy-wordmark.png" alt="Towzy" width={360} height={84} priority className="h-6 w-auto" />
     </span>
   );
 }

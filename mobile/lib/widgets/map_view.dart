@@ -62,7 +62,7 @@ class _MapViewState extends State<MapView> {
               onTap: widget.onTap == null ? null : (_, p) => widget.onTap!(p),
             ),
             children: [
-              TileLayer(urlTemplate: AppConfig.tilesUrl, subdomains: const ['a', 'b', 'c', 'd'], retinaMode: RetinaMode.isHighDensity(context), userAgentPackageName: 'fr.depannageexpress.mobile'),
+              TileLayer(urlTemplate: AppConfig.tilesUrl, subdomains: const ['a', 'b', 'c', 'd'], retinaMode: RetinaMode.isHighDensity(context), userAgentPackageName: 'com.towzy.app'),
               if (widget.line != null && widget.line!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.line!, color: Brand.teal, strokeWidth: 4)]),
               if (widget.circles.isNotEmpty)
                 CircleLayer(circles: [

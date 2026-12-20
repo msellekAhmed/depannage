@@ -24,7 +24,7 @@ class DepannageApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Dépannage Express',
+      title: 'Towzy',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],
@@ -69,16 +69,7 @@ class WelcomeScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  Transform.rotate(
-                    angle: 0.785,
-                    child: Container(width: 34, height: 34, decoration: BoxDecoration(color: Brand.coral, borderRadius: BorderRadius.circular(9)), child: Transform.rotate(angle: -0.785, child: const Icon(Icons.u_turn_left, color: Colors.white, size: 20))),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text.rich(TextSpan(children: [
-                    TextSpan(text: 'dépannage'), TextSpan(text: '.', style: TextStyle(color: Brand.coral)), TextSpan(text: 'express'),
-                  ]), style: TextStyle(color: Brand.petrol, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-                ]),
+                Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/towzy-logo.png', width: 150, semanticLabel: 'Towzy')),
                 const Spacer(),
                 Container(
                   alignment: Alignment.centerLeft,

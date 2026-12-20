@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Logo } from '@/components/Logo';
 import { OtpForm } from '@/components/OtpForm';
 import { api, ApiError, SessionUser } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
@@ -80,6 +81,7 @@ function LoginInner() {
 export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
+      <Logo stacked className="mx-auto mb-8 h-auto w-44" />
       <Suspense>
         <LoginInner />
       </Suspense>
