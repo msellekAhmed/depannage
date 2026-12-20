@@ -71,22 +71,13 @@ class WelcomeScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/towzly-logo.png', width: 150, semanticLabel: 'Towzly')),
                 const Spacer(),
-                Container(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFFFC0AD)), borderRadius: BorderRadius.circular(20)),
-                    child: const Text('LANCEMENT · 0 € DE FRAIS', style: TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
-                  ),
-                ),
-                const SizedBox(height: 16),
                 const Text.rich(TextSpan(children: [
-                  TextSpan(text: 'Coincé sur la route ?\n'),
-                  TextSpan(text: 'Un pro du coin', style: TextStyle(color: Brand.coral)),
+                  TextSpan(text: 'Votre voiture est en panne ou accidentée ?\n'),
+                  TextSpan(text: 'Towzly', style: TextStyle(color: Brand.coral)),
                   TextSpan(text: ' arrive.'),
-                ]), style: TextStyle(color: Brand.petrol, fontSize: 34, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
+                ]), style: TextStyle(color: Brand.petrol, fontSize: 30, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1)),
                 const SizedBox(height: 14),
-                const Text('Estimation avant de commander · prix annoncé par le dépanneur · réglé en espèces sur place, sans frais de service.', style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
+                const Text('Un dépannage automobile à portée de main. Trouvez un professionnel près de vous, comparez les tarifs et suivez son arrivée, gratuitement.', style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
                 const Spacer(),
                 const Text('⚠️ Danger immédiat : appelez le 112.', style: TextStyle(color: Color(0xFF78716C))),
                 const SizedBox(height: 16),
