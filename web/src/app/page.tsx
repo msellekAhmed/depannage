@@ -1,13 +1,15 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArtCompare, ArtPay, ArtReport, ArtTrack } from '@/components/StepArt';
 
-const SERVICES: Array<[string, string, string]> = [
-  ['🔋', 'Batterie', 'Démarrage assisté ou remplacement sur place'],
-  ['🛞', 'Pneu crevé', 'Changement de roue, assistance pneumatique'],
-  ['🛻', 'Remorquage', 'Vers votre garage, domicile ou l’adresse de votre choix'],
-  ['⛽', 'Panne sèche', 'Livraison de carburant là où vous êtes'],
-  ['🔒', 'Clés enfermées', 'Ouverture du véhicule sans dégâts'],
-  ['⚙️', 'Diagnostic', 'Un professionnel identifie la panne sur place'],
+/** Interventions : photo (dans /public/images) ou, à défaut, pictogramme. */
+const SERVICES: Array<{ icon: string; title: string; text: string; photo?: string; alt?: string }> = [
+  { icon: '🔋', title: 'Batterie', text: 'Démarrage assisté ou remplacement sur place', photo: 'batterie', alt: 'Dépanneur branchant des câbles de démarrage sur une voiture' },
+  { icon: '🛞', title: 'Pneu crevé', text: 'Changement de roue, assistance pneumatique', photo: 'pneu', alt: 'Dépanneur changeant une roue au bord de la route' },
+  { icon: '🛻', title: 'Remorquage', text: 'Vers votre garage, domicile ou l’adresse de votre choix', photo: 'remorquage', alt: 'Voiture chargée sur le plateau d’une dépanneuse' },
+  { icon: '⛽', title: 'Panne sèche', text: 'Livraison de carburant là où vous êtes' },
+  { icon: '🔒', title: 'Clés enfermées', text: 'Ouverture du véhicule sans dégâts', photo: 'cles', alt: 'Technicien ouvrant la portière d’une voiture' },
+  { icon: '⚙️', title: 'Diagnostic', text: 'Un professionnel identifie la panne sur place', photo: 'diagnostic', alt: 'Dépanneur inspectant le moteur sous le capot' },
 ];
 
 const STEPS: Array<[string, string, () => JSX.Element]> = [
@@ -26,7 +28,7 @@ const PROS: Array<[string, string, string, string, boolean]> = [
 export default function Home() {
   return (
     <div>
-      {/* Accroche : texte à gauche, comparaison des dépanneurs à droite */}
+      {/* Accroche : texte à gauche, photo à droite */}
       <section className="relative overflow-hidden bg-gradient-to-br from-brand-50 via-sand-50 to-accent-50 text-brand-900">
         <div className="grain absolute inset-0 opacity-60" aria-hidden />
         <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pb-20 pt-14 md:grid-cols-[1.25fr,1fr] md:pt-20">
@@ -46,27 +48,16 @@ export default function Home() {
           </div>
 
           <div className="relative self-center">
-            <div className="absolute -right-6 -top-6 h-28 w-28 rotate-12 rounded-3xl bg-accent-200" aria-hidden />
-            <div className="relative rotate-[-2deg] rounded-[28px] border border-sand-200 bg-white p-5 text-brand-900 shadow-xl">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                <span>Dépanneurs près de vous</span><span>🔋 Batterie</span>
-              </div>
-              <ul className="mt-4 space-y-2.5">
-                {PROS.map(([i, name, eta, price, best]) => (
-                  <li key={name} className={`flex items-center gap-3 rounded-2xl border p-3 ${best ? 'border-accent-300 bg-accent-50' : 'border-sand-200'}`}>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 font-display font-bold text-white">{i}</span>
-                    <span className="flex-1">
-                      <span className="block font-semibold">{name}</span>
-                      <span className="text-xs text-slate-500"><span className="font-semibold text-brand-600">● Disponible</span> · arrivée ~{eta}</span>
-                    </span>
-                    <span className="font-display text-xl font-extrabold tabular-nums">{price}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3 text-sm">
-                <span className="text-brand-800">Suivi de l’arrivée en temps réel</span>
-                <span className="font-bold text-brand-700">Gratuit</span>
-              </div>
+            <div className="absolute -right-4 -top-4 h-28 w-28 rotate-12 rounded-3xl bg-accent-200" aria-hidden />
+            <div className="relative overflow-hidden rounded-[28px] border-4 border-white shadow-xl">
+              <Image src="/images/accueil.webp" alt="Dépanneur Towzly devant sa dépanneuse, une voiture chargée sur le plateau" width={1400} height={933} priority sizes="(min-width: 768px) 520px, 100vw" className="h-auto w-full" />
+            </div>
+            <div className="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl border border-sand-200 bg-white p-3 pr-5 shadow-card sm:-left-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 font-display font-bold text-white">{PROS[0][0]}</span>
+              <span>
+                <span className="block text-sm font-semibold">{PROS[0][1]} · <span className="text-brand-600">● Disponible</span></span>
+                <span className="text-xs text-slate-500">arrivée ~{PROS[0][2]} · <strong className="text-brand-900">{PROS[0][3]}</strong></span>
+              </span>
             </div>
           </div>
         </div>
@@ -99,13 +90,17 @@ export default function Home() {
             <Link href="/depannage" className="text-sm font-semibold text-accent-600 hover:underline">Commander →</Link>
           </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map(([i, t, d]) => (
-              <Link key={t} href="/depannage" className="group flex items-start gap-4 rounded-[22px] border border-sand-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-brand-900/30 hover:shadow-card">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-2xl transition group-hover:bg-accent-100">{i}</span>
-                <span>
-                  <span className="block font-display text-lg font-bold">{t}</span>
-                  <span className="text-sm text-slate-600">{d}</span>
-                </span>
+            {SERVICES.map(({ icon, title, text, photo, alt }) => (
+              <Link key={title} href="/depannage" className="group overflow-hidden rounded-[22px] border border-sand-200 bg-white transition hover:-translate-y-0.5 hover:border-brand-900/30 hover:shadow-card">
+                <div className="relative aspect-[16/10] overflow-hidden bg-brand-50">
+                  {photo
+                    ? <Image src={`/images/${photo}.webp`} alt={alt ?? title} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-500 group-hover:scale-105" />
+                    : <span className="flex h-full items-center justify-center text-6xl" aria-hidden>{icon}</span>}
+                </div>
+                <div className="p-5">
+                  <span className="block font-display text-lg font-bold">{title}</span>
+                  <span className="text-sm text-slate-600">{text}</span>
+                </div>
               </Link>
             ))}
           </div>
