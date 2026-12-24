@@ -27,6 +27,8 @@ interface Detail { currency?: string;
   payment: { method: 'CASH'; platformFeesCents: number; agreedPriceCents: number | null; finalPriceCents: number | null };
   review: null | { overall: number; comment?: string };
   tracking: null | { lat: number; lng: number; at: string; etaSeconds?: number };
+  /** Trajet parcouru par le dépanneur depuis l'acceptation */
+  trail?: Array<[number, number]>;
   cancellationPreview: { feeCents: number; allowed: boolean };
   selection: null | {
     awaitingChoice: boolean;
@@ -70,6 +72,13 @@ function Inner() {
   const events = useApi<Ev[]>(`/requests/${id}/events`);
   const search = useApi<{ contacted: number; round: number; radiusKm?: number }>(`/requests/${id}/offers`);
   const [tracking, setTracking] = useState<Detail['tracking']>(null);
+  const [trail, setTrail] = useState<Array<[number, number]>>([]);
+  // Rafraîchit l'indication « mise à jour il y a … »
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 15_000);
+    return () => clearInterval(t);
+  }, []);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [contact, setContact] = useState<{ name: string; phone: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -83,14 +92,21 @@ function Inner() {
     {
       'request:status': (p: { requestId: string }) => p.requestId === id && reload(),
       'request:choose_provider': (p: { requestId: string }) => p.requestId === id && reload(),
-      'tracking:update': (p: { requestId: string; lat: number; lng: number; at: string; etaSeconds?: number }) => p.requestId === id && setTracking(p),
+      'tracking:update': (p: { requestId: string; lat: number; lng: number; at: string; etaSeconds?: number }) => {
+        if (p.requestId !== id) return;
+        setTracking(p);
+        // Arrondi identique au trajet renvoyé par l'API (fusion sans doublon)
+        setTrail((t) => [...t.slice(-299), [Math.round(p.lat * 1e5) / 1e5, Math.round(p.lng * 1e5) / 1e5]]);
+      },
     },
     { requestId: id, onResync: reload },
   );
 
   if (!d.data) return d.error ? <div className="p-10 text-center text-red-600">{d.error.message}</div> : <Spinner />;
   const r = d.data;
-  const track = tracking ?? r.tracking;
+  // Point le plus récent : temps réel, sinon chargement de la page
+  const track = tracking && (!r.tracking || tracking.at >= r.tracking.at) ? tracking : r.tracking;
+  const fullTrail = mergeTrail(r.trail ?? [], trail);
   const proposed = r.quotes.find((q) => q.status === 'PROPOSED');
   const accepted = [...r.quotes].reverse().find((q) => q.status === 'ACCEPTED');
   const isLive = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'].includes(r.status);
@@ -148,16 +164,24 @@ function Inner() {
         {r.selection?.awaitingChoice && <ChooseAgain currency={r.currency} id={r.id} center={[r.lat, r.lng]} declined={r.selection.declinedCount} onDone={reload} />}
 
         <DynamicMap
-          center={track && r.status === 'EN_ROUTE' ? [(track.lat + r.lat) / 2, (track.lng + r.lng) / 2] : [r.lat, r.lng]}
-          zoom={track ? 13 : 15}
+          center={[r.lat, r.lng]}
+          zoom={15}
           className="h-80"
           markers={[
             { id: 'me', lat: r.lat, lng: r.lng, icon: 'car', label: 'Votre véhicule' },
-            ...(track && isLive ? [{ id: 'pro', lat: track.lat, lng: track.lng, icon: 'truck' as const, label: 'Dépanneur' }] : []),
+            ...(track && isLive ? [{ id: 'pro', lat: track.lat, lng: track.lng, icon: 'truck' as const, label: 'Votre dépanneur' }] : []),
             ...(r.destLat && r.destLng ? [{ id: 'dest', lat: r.destLat, lng: r.destLng, icon: 'dest' as const, label: r.destAddress }] : []),
           ]}
-          line={track && isLive ? [[track.lat, track.lng], [r.lat, r.lng]] : undefined}
+          trail={track && isLive ? [...fullTrail, [track.lat, track.lng]] : undefined}
+          line={track && isLive && ['ACCEPTED', 'EN_ROUTE'].includes(r.status) ? [[track.lat, track.lng], [r.lat, r.lng]] : undefined}
+          // Cadrage sur le dépanneur et le véhicule, recalculé quand le dépanneur s'est déplacé d'environ 1 km
+          fit={track && isLive ? [[round2(track.lat), round2(track.lng)], [r.lat, r.lng]] : undefined}
         />
+        {isLive && (
+          <p className="-mt-3 text-sm text-slate-500" data-testid="tracking-status">
+            {track ? <>🛻 Position de votre dépanneur en direct · mise à jour {since(track.at)}</> : 'La position de votre dépanneur s’affichera dès qu’il partagera sa localisation.'}
+          </p>
+        )}
 
         {proposed && (
           <Card className="space-y-4 border-amber-300 ring-2 ring-amber-200">
@@ -400,4 +424,21 @@ function ReviewForm({ id, onDone }: { id: string; onDone: () => void }) {
       <Button onClick={submit} disabled={Object.values(s).some((v) => v === 0)}>Publier mon avis</Button>
     </Card>
   );
+}
+
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Trajet chargé avec la page + points reçus en temps réel ensuite (sans doublon). */
+function mergeTrail(initial: Array<[number, number]>, live: Array<[number, number]>): Array<[number, number]> {
+  if (!live.length) return initial;
+  const last = initial.at(-1);
+  const start = last ? live.findIndex((p) => p[0] === last[0] && p[1] === last[1]) + 1 : 0;
+  return [...initial, ...live.slice(start)].slice(-300);
+}
+
+function since(at: string) {
+  const s = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 1000));
+  if (s < 20) return 'à l’instant';
+  if (s < 90) return `il y a ${s} s`;
+  return `il y a ${Math.round(s / 60)} min`;
 }

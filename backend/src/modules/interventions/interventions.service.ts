@@ -6,16 +6,14 @@ import { FilesService } from '../../common/files/files.service';
 import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService, Tx } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
-import { SettingsService } from '../../common/settings/settings.service';
 import { haversineMeters } from '../../domain/geo';
-import { RoutingService } from '../geo/routing.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { QuotesService } from '../quotes/quotes.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { TRACKABLE, TrackingService } from '../tracking/tracking.service';
 import { CompleteDto, IncidentDto, ProofDto, ProposeQuoteDto } from './interventions.dto';
 
-const TRACKABLE: RequestStatus[] = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 
 @Injectable()
 export class InterventionsService {
@@ -28,9 +26,8 @@ export class InterventionsService {
     private notifications: NotificationsService,
     private rt: RealtimeService,
     private redis: RedisService,
-    private routing: RoutingService,
-    private settings: SettingsService,
     private files: FilesService,
+    private tracking: TrackingService,
   ) {}
 
   /** Résout par identifiant d'intervention OU de demande, et vérifie que l'appelant est le pro assigné. */
@@ -55,7 +52,7 @@ export class InterventionsService {
 
   async arrive(u: AuthUser, id: string) {
     const itv = await this.mine(u, id);
-    const pos = await this.redis.getJson<{ lat: number; lng: number }>(`track:${itv.requestId}`);
+    const pos = await this.redis.getJson<{ lat: number; lng: number }>(TrackingService.key(itv.requestId));
     const distance = pos ? Math.round(haversineMeters(pos, itv.request)) : null;
     return this.lifecycle.inTx(async (tx, after) => {
       await this.lifecycle.transition(tx, after, itv.requestId, 'ARRIVED', this.actor(u), { type: 'provider.arrived', payload: { distanceFromRequestMeters: distance, farFromLocation: distance != null && distance > 500 } });
@@ -131,7 +128,7 @@ export class InterventionsService {
         { requestId: itv.requestId, finalPriceCents: String(finalPrice) }));
       return { status: 'COMPLETED', finalPriceCents: finalPrice, paymentMethod: 'CASH' };
     });
-    await this.redis.client.del(`track:${itv.requestId}`);
+    await this.tracking.clear(itv.requestId);
     return result;
   }
 
@@ -179,25 +176,8 @@ export class InterventionsService {
   async track(u: AuthUser, id: string, dto: { lat: number; lng: number; heading?: number; speed?: number }) {
     const itv = await this.mine(u, id);
     if (!TRACKABLE.includes(itv.request.status)) throw Errors.invalid('TRACKING_CLOSED', 'Suivi non actif pour cette mission');
-    const minInterval = await this.settings.get('location.minIntervalSec');
-    const throttleKey = `track-throttle:${itv.requestId}`;
-    if (!(await this.redis.client.set(throttleKey, '1', 'EX', minInterval, 'NX'))) return { accepted: false };
-    const prev = await this.redis.getJson<{ etaSeconds?: number; etaAt?: number }>(`track:${itv.requestId}`);
-    let etaSeconds = prev?.etaSeconds;
-    let etaAt = prev?.etaAt ?? 0;
-    const target = itv.request.status === 'IN_PROGRESS' && itv.request.destLat != null ? { lat: itv.request.destLat, lng: itv.request.destLng! } : { lat: itv.request.lat, lng: itv.request.lng };
-    if (Date.now() - etaAt > 30_000) {
-      etaSeconds = (await this.routing.estimate({ lat: dto.lat, lng: dto.lng }, target)).durationSeconds;
-      etaAt = Date.now();
-    }
-    const point = { lat: dto.lat, lng: dto.lng, heading: dto.heading, speed: dto.speed, at: new Date().toISOString(), etaSeconds, etaAt };
-    await this.redis.setJson(`track:${itv.requestId}`, point, 3600);
-    await this.prisma.$transaction([
-      this.prisma.locationPing.create({ data: { requestId: itv.requestId, providerId: itv.providerId, lat: dto.lat, lng: dto.lng, heading: dto.heading, speed: dto.speed } }),
-      this.prisma.providerProfile.update({ where: { id: itv.providerId }, data: { currentLat: dto.lat, currentLng: dto.lng, lastLocationAt: new Date() } }),
-    ]);
-    this.rt.toRequest(itv.requestId, 'tracking:update', { requestId: itv.requestId, ...point });
-    return { accepted: true, etaSeconds };
+    const res = await this.tracking.record(itv.request, itv.providerId, dto);
+    return res.accepted ? { accepted: true, etaSeconds: res.etaSeconds } : { accepted: false };
   }
 
   async uploadProofPhoto(u: AuthUser, file: Express.Multer.File | undefined) {

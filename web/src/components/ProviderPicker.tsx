@@ -18,6 +18,8 @@ export interface MapProvider {
   alreadyContacted: boolean;
   position: { lat: number; lng: number; source: 'LIVE' | 'AREA' };
   area: { name: string; centerLat: number; centerLng: number; radiusKm: number };
+  /** AREA : zone d'intervention ; LIVE : à portée de sa position en direct */
+  coverage?: 'AREA' | 'LIVE';
   distanceMeters: number | null;
   etaSeconds: number | null;
   approxPriceCents: number | null;
@@ -97,6 +99,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
                     <span className="font-semibold">{p.name}</span>
                     {p.company && <span className="text-xs text-slate-500">{p.company}</span>}
                     <Badge tone={p.alreadyContacted ? 'gray' : ui.tone}>{p.alreadyContacted ? 'Déjà sollicité' : ui.label}</Badge>
+                    {p.coverage === 'LIVE' && <span className="text-xs text-brand-700" title="Ce dépanneur est à proximité, d’après sa position en direct">📡 à proximité</span>}
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-500">
                     {p.ratingCount ? `★ ${p.ratingAvg.toFixed(1)} (${p.ratingCount} avis)` : 'Nouveau'} · {p.status === 'AVAILABLE' && p.etaSeconds != null ? `${km(p.distanceMeters)} · arrivée ~${minutes(p.etaSeconds)}` : p.status === 'UNSUITABLE' ? UNSUITABLE_WHY[p.unsuitableReason ?? 'VEHICLE'] : `zone : ${p.area.name}`}

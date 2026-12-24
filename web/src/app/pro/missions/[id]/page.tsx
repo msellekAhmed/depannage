@@ -50,18 +50,19 @@ function Mission() {
   // Partage de position pendant la mission (CLI-006) — limité dans le temps à la mission active (REG-043)
   useEffect(() => {
     if (!status || !ACTIVE.includes(status) || !navigator.geolocation) return;
-    const w = navigator.geolocation.watchPosition(
-      (p) => {
-        const pt = { lat: p.coords.latitude, lng: p.coords.longitude };
-        setGps(pt);
-        api<{ etaSeconds?: number }>(`/interventions/${id}/location`, { body: { ...pt, heading: p.coords.heading ?? undefined, speed: p.coords.speed ?? undefined } })
-          .then((r) => r?.etaSeconds != null && setEta(r.etaSeconds))
-          .catch(() => undefined);
-      },
-      () => setError('Activez la localisation pour que le client puisse suivre votre arrivée.'),
-      { enableHighAccuracy: true, maximumAge: 5_000 },
-    );
-    return () => navigator.geolocation.clearWatch(w);
+    const finite = (x: number | null) => (x != null && Number.isFinite(x) ? x : undefined);
+    const send = (p: GeolocationPosition) => {
+      const pt = { lat: p.coords.latitude, lng: p.coords.longitude };
+      setGps(pt);
+      api<{ etaSeconds?: number }>(`/interventions/${id}/location`, { body: { ...pt, heading: finite(p.coords.heading), speed: finite(p.coords.speed) } })
+        .then((r) => r?.etaSeconds != null && setEta(r.etaSeconds))
+        .catch(() => undefined);
+    };
+    const onError = () => setError('Activez la localisation pour que le client puisse suivre votre arrivée.');
+    const w = navigator.geolocation.watchPosition(send, onError, { enableHighAccuracy: true, maximumAge: 5_000 });
+    // À l'arrêt, le GPS n'émet plus : position renvoyée toutes les 30 s pour que le client la sache à jour
+    const beat = setInterval(() => navigator.geolocation.getCurrentPosition(send, () => undefined, { maximumAge: 30_000, timeout: 15_000 }), 30_000);
+    return () => { navigator.geolocation.clearWatch(w); clearInterval(beat); };
   }, [status, id]);
 
   const act = async (path: string, body: unknown = {}) => {

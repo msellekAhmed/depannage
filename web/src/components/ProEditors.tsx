@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { DOC_TYPES, EQUIPMENT, PROVIDER_VEHICLES, VEHICLE_TYPES } from '@/lib/labels';
-import { AddressSearch } from './AddressSearch';
+import { AddressSearch, Place } from './AddressSearch';
 import { Alert, Badge, Button, Card, Field, Input, MoneyBadge, Modal, Select, Table } from './ui';
 
 export interface Doc { id: string; type: string; status: string; expiresAt?: string; rejectionReason?: string; createdAt: string; providerVehicleId?: string }
@@ -129,8 +129,23 @@ export function VehicleEditor({ vehicles, basePath, onDone }: { vehicles: PVehic
   );
 }
 
+export const MAX_AREA_RADIUS_KM = 300;
+
+/**
+ * Zone d'intervention à partir d'un lieu choisi : centre, nom (sauf nom saisi à la main) et, pour une région
+ * ou un département, rayon couvrant tout le territoire.
+ */
+export function areaFromPlace(p: Place, keepName?: string): { lat: number; lng: number; name: string; radiusKm?: string } {
+  const admin = p.kind === 'region' || p.kind === 'department';
+  const name = keepName || (admin ? p.main ?? p.label : p.city || p.main || p.label.split(',')[0]);
+  return {
+    lat: p.lat, lng: p.lng, name,
+    ...(admin && p.radiusKm ? { radiusKm: String(Math.min(MAX_AREA_RADIUS_KM, Math.max(1, Math.ceil(p.radiusKm)))) } : {}),
+  };
+}
+
 export function AreaEditor({ areas, basePath, onDone }: { areas: Area[]; basePath: string; onDone: () => void }) {
-  const [f, setF] = useState<{ name: string; lat?: number; lng?: number; radiusKm: string; allowsHighway: boolean }>({ name: '', radiusKm: '20', allowsHighway: false });
+  const [f, setF] = useState<{ name: string; lat?: number; lng?: number; radiusKm: string; allowsHighway: boolean; nameEdited?: boolean }>({ name: '', radiusKm: '20', allowsHighway: false });
   const [error, setError] = useState<string | null>(null);
   const add = async () => {
     setError(null);
@@ -150,9 +165,9 @@ export function AreaEditor({ areas, basePath, onDone }: { areas: Area[]; basePat
     <div className="space-y-3">
       <Table head={['Zone', 'Rayon', 'Autoroute', '']} rows={areas.map((a) => [a.name, `${a.radiusKm} km`, a.allowsHighway ? 'Oui (agrément requis)' : 'Non', <Button key="d" size="sm" variant="ghost" onClick={() => del(a.id)}>Supprimer</Button>])} empty="Aucune zone d’intervention" />
       <Card className="grid items-end gap-3 sm:grid-cols-4">
-        <div className="sm:col-span-2"><Field label="Centre de la zone"><AddressSearch onPick={(p) => setF({ ...f, lat: p.lat, lng: p.lng, name: f.name || p.city || p.label.split(',')[0] })} placeholder="Ville ou adresse" /></Field></div>
-        <Field label="Nom"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Rayon (km)"><Input type="number" min={1} max={200} value={f.radiusKm} onChange={(e) => setF({ ...f, radiusKm: e.target.value })} /></Field>
+        <div className="sm:col-span-2"><Field label="Centre de la zone"><AddressSearch onPick={(p) => setF({ ...f, ...areaFromPlace(p, f.nameEdited ? f.name : undefined) })} placeholder="Ville, département, région ou adresse" /></Field></div>
+        <Field label="Nom"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, nameEdited: e.target.value.length > 0 })} /></Field>
+        <Field label="Rayon (km)"><Input type="number" min={1} max={MAX_AREA_RADIUS_KM} value={f.radiusKm} onChange={(e) => setF({ ...f, radiusKm: e.target.value })} /></Field>
         <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={f.allowsHighway} onChange={(e) => setF({ ...f, allowsHighway: e.target.checked })} /> Intervention sur autoroute (agrément requis)</label>
         <Button onClick={add} disabled={!f.lat || !f.name}>Ajouter</Button>
         {error && <div className="sm:col-span-4"><Alert>{error}</Alert></div>}

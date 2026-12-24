@@ -69,13 +69,16 @@ class _ProHomeState extends State<ProHome> {
     }
   }
 
-  /// Position transmise tant que le professionnel est en ligne (nécessaire au matching).
+  /// Position transmise tant que le professionnel est en ligne ou en mission :
+  /// en ligne, il reçoit les demandes autour de lui (si activé) ; en mission, le client suit son arrivée.
   /// + signal de présence chaque minute même à l'arrêt (sinon mise hors ligne automatique après 15 min
   /// et le pro n'apparaît plus « disponible » sur la carte des clients).
   void _syncGps() {
-    final online = me?['availability'] == 'EN_LIGNE';
+    final online = me != null && me!['availability'] != 'HORS_LIGNE';
     if (online && _gps == null) {
-      _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 100)).listen(_sendPos);
+      _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 100)).listen(_sendPos, onError: (_) {
+        if (mounted) setState(() => _gpsError = 'Localisation indisponible ou refusée : autorisez-la pour recevoir les demandes autour de vous.');
+      });
       _beat = Timer.periodic(const Duration(minutes: 1), (_) async {
         try {
           _sendPos(await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 15))));
@@ -94,9 +97,33 @@ class _ProHomeState extends State<ProHome> {
 
   Position? _last;
   Timer? _beat;
+  DateTime? _lastSent;
+  String? _gpsError;
+  bool _savingLive = false;
   void _sendPos(Position p) {
     _last = p;
-    Api.I.post('/providers/location', {'lat': p.latitude, 'lng': p.longitude}).catchError((_) => null);
+    Api.I.post('/providers/location', {'lat': p.latitude, 'lng': p.longitude}).then((_) {
+      final first = _lastSent == null;
+      if (mounted) setState(() { _lastSent = DateTime.now(); _gpsError = null; });
+      if (first) _refresh();
+    }).catchError((_) => null);
+  }
+
+  /// Réglage « recevoir les demandes autour de ma position » (mise à jour optimiste, rétablie en cas d'erreur).
+  Future<void> _saveLive(Map<String, dynamic> body) async {
+    final live = Map<String, dynamic>.from(me!['liveLocation'] as Map);
+    final previous = Map<String, dynamic>.from(live);
+    setState(() { _savingLive = true; me!['liveLocation'] = {...live, ...body}; });
+    try {
+      await Api.I.patch('/providers/live-location', body);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => me!['liveLocation'] = previous);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _savingLive = false);
+    }
   }
 
   Future<void> _toggle() async {
@@ -187,6 +214,7 @@ class _ProHomeState extends State<ProHome> {
           ]),
           Text('★ ${me['ratingCount'] > 0 ? (me['ratingAvg'] as num).toStringAsFixed(1) : '—'} (${me['ratingCount']} avis)', style: const TextStyle(color: Colors.grey)),
         ]),
+        if (me['liveLocation'] is Map) _liveSection(Map<String, dynamic>.from(me['liveLocation'] as Map), availability),
         for (final o in offers) _OfferCard(offer: o, busy: busyOffer == o['offerId'], onAccept: (price) => _respond(o, true, price), onReject: () => _respond(o, false)),
         const SizedBox(height: 8),
         Text('Missions en cours', style: Theme.of(context).textTheme.titleMedium),
@@ -206,6 +234,54 @@ class _ProHomeState extends State<ProHome> {
           ),
       ]),
     );
+  }
+}
+
+const _radii = [5, 10, 20, 30, 50, 80, 100, 150];
+
+/// État de la réception des demandes autour de la position en direct.
+({Color color, String text}) liveLocationStatus({required Map<String, dynamic> live, required String availability, DateTime? lastSent, String? gpsError, DateTime? now}) {
+  now ??= DateTime.now();
+  final server = live['source'] == 'GPS' && live['lastLocationAt'] != null ? DateTime.tryParse(live['lastLocationAt'] as String)?.toLocal() : null;
+  final last = [lastSent, server].whereType<DateTime>().fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+  final maxAge = (live['maxAgeSec'] as num?)?.toInt() ?? 300;
+  final fresh = last != null && now.difference(last).inSeconds <= maxAge;
+  final ago = last == null ? '' : now.difference(last).inMinutes < 1 ? 'à l’instant' : 'il y a ${now.difference(last).inMinutes} min';
+  if (live['enabled'] != true) return (color: Colors.grey, text: 'Désactivé : vous recevez uniquement les demandes situées dans vos zones d’intervention.');
+  if (availability == 'HORS_LIGNE') return (color: Colors.grey, text: 'S’appliquera dès que vous passerez en ligne (position partagée uniquement en ligne).');
+  if (gpsError != null && !fresh) return (color: Colors.orange.shade800, text: '$gpsError En attendant, seules vos zones d’intervention comptent.');
+  if (fresh && availability == 'OCCUPE') return (color: Colors.green.shade700, text: 'Position GPS active — votre client suit votre arrivée (mise à jour $ago).');
+  if (fresh) return (color: Colors.green.shade700, text: 'Position GPS active — demandes à moins de ${live['radiusKm']} km de vous (mise à jour $ago).');
+  return (color: Colors.orange.shade800, text: 'En attente de votre position GPS… En attendant, seules vos zones d’intervention comptent.');
+}
+
+extension on _ProHomeState {
+  Widget _liveSection(Map<String, dynamic> live, String availability) {
+    final st = liveLocationStatus(live: live, availability: availability, lastSent: _lastSent, gpsError: _gpsError);
+    final radius = (live['radiusKm'] as num).toInt();
+    final radii = _radii.contains(radius) ? _radii : ([..._radii, radius]..sort());
+    return Section(children: [
+      SwitchListTile(
+        key: const Key('live-location-switch'),
+        contentPadding: EdgeInsets.zero,
+        value: live['enabled'] == true,
+        onChanged: _savingLive ? null : (v) => _saveLive({'enabled': v}),
+        title: const Text('Recevoir les demandes autour de ma position actuelle', style: TextStyle(fontWeight: FontWeight.w600)),
+        secondary: const Icon(Icons.my_location),
+      ),
+      Row(children: [
+        const Text('Jusqu’à '),
+        DropdownButton<int>(
+          key: const Key('live-location-radius'),
+          value: radius,
+          items: [for (final r in radii) DropdownMenuItem(value: r, child: Text('$r km'))],
+          onChanged: _savingLive || live['enabled'] != true ? null : (v) => v == null ? null : _saveLive({'radiusKm': v}),
+        ),
+      ]),
+      Text(st.text, style: TextStyle(color: st.color)),
+      const SizedBox(height: 4),
+      const Text('Vos zones d’intervention restent prises en compte. Avant d’accepter une mission, les clients ne voient qu’une position approximative.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+    ]);
   }
 }
 

@@ -35,6 +35,8 @@ export default function OrderPage() {
   const geo = useGeolocation();
   const [loc, setLoc] = useState({ lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1], address: '', city: '', postalCode: '', countryCode: '', complement: '', locationType: 'PUBLIC_ROAD', vehicleAccessible: true });
   const [located, setLocated] = useState(false);
+  /** Région ou département choisi : trop vague pour envoyer un dépanneur, l'emplacement exact doit être précisé */
+  const [approximate, setApproximate] = useState<string | null>(null);
   const { code: countryCode, countries, hint } = useCountry();
   // Carte centrée sur le pays choisi tant que la position n'est pas connue
   useEffect(() => {
@@ -67,6 +69,7 @@ export default function OrderPage() {
     if (geo.pos) {
       setLoc((l) => ({ ...l, lat: geo.pos!.lat, lng: geo.pos!.lng }));
       setLocated(true);
+      setApproximate(null);
       void reverse(geo.pos.lat, geo.pos.lng);
     }
   }, [geo.pos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,6 +88,7 @@ export default function OrderPage() {
   const move = (lat: number, lng: number) => {
     setLoc((l) => ({ ...l, lat, lng }));
     setLocated(true);
+    setApproximate(null);
     void reverse(lat, lng);
   };
 
@@ -193,7 +197,7 @@ export default function OrderPage() {
 
   const cat = categories.data?.find((c) => c.code === category);
   const canNext = [
-    located && !!loc.locationType,
+    located && !approximate && !!loc.locationType,
     !!vehicleId || (!!newVehicle.brand && !!newVehicle.model),
     !!category,
     true,
@@ -221,9 +225,10 @@ export default function OrderPage() {
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={geo.locate}>📍 Utiliser ma position GPS</Button>
               <CountrySelect />
-              <div className="min-w-[240px] flex-1"><AddressSearch near={located ? loc : null} onPick={(p) => { setLoc((l) => ({ ...l, lat: p.lat, lng: p.lng, address: p.label, city: p.city ?? '', postalCode: p.postalCode ?? '', countryCode: p.countryCode ?? countryCode })); setLocated(true); }} /></div>
+              <div className="min-w-[240px] flex-1"><AddressSearch near={located ? loc : null} onPick={(p) => { setLoc((l) => ({ ...l, lat: p.lat, lng: p.lng, address: p.label, city: p.city ?? '', postalCode: p.postalCode ?? '', countryCode: p.countryCode ?? countryCode })); setLocated(true); setApproximate(p.kind === 'region' || p.kind === 'department' ? p.main ?? p.label : null); }} /></div>
             </div>
             {geo.error && <Alert tone="amber">{geo.error}</Alert>}
+            {approximate && <Alert tone="amber">« {approximate} » est trop large pour vous envoyer un dépanneur : saisissez l’adresse ou la ville exacte, utilisez votre position GPS, ou placez le repère sur l’emplacement du véhicule.</Alert>}
             <DynamicMap center={[loc.lat, loc.lng]} draggable onMove={move} className="h-80" />
             <p className="text-xs text-slate-500">Déplacez le repère ou touchez la carte pour corriger la position exacte du véhicule.</p>
             <Field label="Adresse"><Input value={loc.address} onChange={(e) => setLoc({ ...loc, address: e.target.value })} placeholder="Adresse ou point de repère" /></Field>
@@ -359,7 +364,7 @@ export default function OrderPage() {
               <div className="space-y-3 rounded-xl bg-slate-50 p-4">
                 <div className="font-semibold">Destination du remorquage</div>
                 <Select value={destType} options={{ GARAGE: 'Garage', HOME: 'Domicile', CUSTOM: 'Autre adresse' }} onChange={(e) => setDestType(e.target.value)} />
-                <AddressSearch near={loc} placeholder="Adresse de destination (garage, domicile…)" onPick={(p) => { const d = { type: destType, lat: p.lat, lng: p.lng, address: p.label }; setDest(d); void loadOptions(d); }} />
+                <AddressSearch near={loc} precise placeholder="Adresse de destination (garage, domicile…)" onPick={(p) => { const d = { type: destType, lat: p.lat, lng: p.lng, address: p.label }; setDest(d); void loadOptions(d); }} />
                 {dest && options?.route && <div className="text-sm text-slate-600">Distance de remorquage : {km(options.route.distanceMeters)}</div>}
               </div>
             )}

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config';
 import { RedisService } from '../../common/redis/redis.service';
+import { AdminArea, searchAdminAreas } from '../../domain/fr-admin';
 
 export interface Address {
   label: string;
@@ -10,10 +11,12 @@ export interface Address {
   city?: string;
   postalCode?: string;
   countryCode?: string;
-  /** address | street | city | postcode | poi */
+  /** address | street | city | postcode | poi | region | department */
   kind?: string;
   lat: number;
   lng: number;
+  /** Régions et départements : rayon couvrant le territoire (suggestion pour une zone d'intervention) */
+  radiusKm?: number;
 }
 
 export interface SearchOptions {
@@ -28,7 +31,7 @@ const UA = { 'user-agent': 'depannage-express/1.0' };
 
 interface PhotonFeature {
   geometry: { coordinates: [number, number] };
-  properties: { name?: string; housenumber?: string; street?: string; postcode?: string; city?: string; town?: string; village?: string; locality?: string; district?: string; county?: string; state?: string; country?: string; countrycode?: string; type?: string; osm_key?: string; osm_value?: string };
+  properties: { name?: string; housenumber?: string; street?: string; postcode?: string; city?: string; town?: string; village?: string; locality?: string; district?: string; county?: string; state?: string; country?: string; countrycode?: string; type?: string; osm_key?: string; osm_value?: string; extent?: [number, number, number, number] };
 }
 interface GeopfFeature {
   geometry: { coordinates: [number, number] };
@@ -38,6 +41,13 @@ interface GeopfFeature {
 /** Libellé lisible d'un résultat Photon (OpenStreetMap) : « 12 rue X » / « 75004 Paris, France ». */
 export function fromPhoton(f: PhotonFeature): Address {
   const p = f.properties;
+  // Région / province / wilaya (state) et département / comté (county)
+  if ((p.type === 'state' || p.type === 'county') && p.name) {
+    const kind = p.type === 'state' ? 'region' : 'department';
+    const secondary = [kind === 'region' ? 'Région' : ['Département', p.state].filter(Boolean).join(' · '), p.country].filter(Boolean).join(', ');
+    const lat = f.geometry.coordinates[1], lng = f.geometry.coordinates[0];
+    return { label: [p.name, p.state && kind === 'department' ? p.state : undefined, p.country].filter(Boolean).join(', '), main: p.name, secondary, countryCode: p.countrycode?.toUpperCase(), kind, lat, lng, radiusKm: extentRadiusKm(p.extent, lat, lng) };
+  }
   const city = p.city ?? p.town ?? p.village ?? p.locality;
   const street = p.street ? `${p.housenumber ? `${p.housenumber} ` : ''}${p.street}` : undefined;
   const kind = p.type === 'house' ? 'address' : p.type === 'street' ? 'street' : ['city', 'town', 'village', 'locality', 'district'].includes(p.type ?? '') ? 'city' : p.osm_value === 'postcode' ? 'postcode' : 'poi';
@@ -47,6 +57,30 @@ export function fromPhoton(f: PhotonFeature): Address {
     label: [main, secondary].filter(Boolean).join(', '), main, secondary,
     city: city ?? (kind === 'city' ? p.name : undefined), postalCode: p.postcode, countryCode: p.countrycode?.toUpperCase(), kind,
     lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
+  };
+}
+
+/** Rayon (km) couvrant l'emprise [ouest, nord, est, sud] d'un résultat Photon, depuis son centre. */
+export function extentRadiusKm(extent: [number, number, number, number] | undefined, lat: number, lng: number): number | undefined {
+  if (!extent || extent.length !== 4) return undefined;
+  const [w, n, e, so] = extent;
+  const d = Math.max(...[[n, w], [n, e], [so, w], [so, e]].map(([la, lo]) => haversineKm(lat, lng, la, lo)));
+  return Number.isFinite(d) && d > 0 ? Math.ceil(d) : undefined;
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const r = Math.PI / 180;
+  const h = Math.sin(((lat2 - lat1) * r) / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(((lng2 - lng1) * r) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Région ou département français (référentiel local). */
+export function fromAdminArea(a: AdminArea): Address {
+  const main = a.kind === 'department' ? `${a.name} (${a.code})` : a.name;
+  const secondary = a.kind === 'department' ? `Département · ${a.region}, France` : 'Région, France';
+  return {
+    label: [main, a.kind === 'department' ? a.region : undefined, 'France'].filter(Boolean).join(', '),
+    main, secondary, countryCode: 'FR', kind: a.kind, lat: a.lat, lng: a.lng, radiusKm: a.radiusKm,
   };
 }
 
@@ -79,10 +113,11 @@ export class GeocodingService {
     const query = q.trim().replace(/\s+/g, ' ');
     const country = opts.country?.toUpperCase();
     const limit = opts.limit ?? 7;
-    const key = `geo:s:${country ?? '*'}:${opts.near ? `${opts.near.lat.toFixed(1)},${opts.near.lng.toFixed(1)}` : ''}:${query.toLowerCase()}`;
+    const key = `geo:s2:${country ?? '*'}:${opts.near ? `${opts.near.lat.toFixed(1)},${opts.near.lng.toFixed(1)}` : ''}:${query.toLowerCase()}`;
     const cached = await this.redis.getJson<Address[]>(key);
     if (cached) return cached;
     let out: Address[] = [];
+    let failed = false;
     try {
       if (this.cfg.googleMapsKey) out = await this.google(query, country);
       else if (this.cfg.mapboxToken) out = await this.mapbox(query, country, opts.near);
@@ -92,11 +127,14 @@ export class GeocodingService {
         if (!out.length) out = await this.photon(query, country, opts.near, limit);
       }
     } catch (e) {
+      // Service externe indisponible : les régions et départements (référentiel local) restent proposés
       this.logger.warn(`Recherche d'adresse indisponible : ${(e as Error).message}`);
-      return [];
+      failed = true;
     }
+    // France : régions et départements (absents de la Base Adresse Nationale), proposés en tête
+    if (country === 'FR') out = [...searchAdminAreas(query, 3).map(fromAdminArea), ...out];
     out = dedupe(out).slice(0, limit);
-    if (out.length) await this.redis.setJson(key, out, 86_400);
+    if (out.length && !failed) await this.redis.setJson(key, out, 86_400);
     return out;
   }
 

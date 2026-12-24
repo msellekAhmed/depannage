@@ -77,7 +77,9 @@ class _ProviderTile extends StatelessWidget {
     final ui = _statusUi[p['status']] ?? ('—', Colors.grey);
     final contacted = p['alreadyContacted'] == true;
     final rating = (p['ratingCount'] as num? ?? 0) > 0 ? '★ ${(p['ratingAvg'] as num).toStringAsFixed(1)} (${p['ratingCount']} avis)' : 'Nouveau';
-    final where = p['status'] == 'AVAILABLE' && p['etaSeconds'] != null ? '${km(p['distanceMeters'])} · arrivée ~${minutes(p['etaSeconds'])}' : p['status'] == 'UNSUITABLE' ? (_unsuitableWhy[p['unsuitableReason']] ?? _unsuitableWhy['VEHICLE']!) : 'zone : ${p['area']['name']}';
+    final base = p['status'] == 'AVAILABLE' && p['etaSeconds'] != null ? '${km(p['distanceMeters'])} · arrivée ~${minutes(p['etaSeconds'])}' : p['status'] == 'UNSUITABLE' ? (_unsuitableWhy[p['unsuitableReason']] ?? _unsuitableWhy['VEHICLE']!) : 'zone : ${p['area']['name']}';
+    // Couvert grâce à sa position en direct (et non une zone d'intervention)
+    final where = p['coverage'] == 'LIVE' ? '📡 à proximité · $base' : base;
     return Opacity(
       opacity: onTap == null ? .55 : 1,
       child: Card(

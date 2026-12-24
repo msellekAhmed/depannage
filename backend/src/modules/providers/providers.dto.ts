@@ -76,7 +76,7 @@ export class ServiceAreaDto {
   @ApiProperty() @IsString() @Length(1, 80) name: string;
   @ApiProperty() @IsLatitude() centerLat: number;
   @ApiProperty() @IsLongitude() centerLng: number;
-  @ApiProperty() @IsNumber() @Min(1) @Max(200) radiusKm: number;
+  @ApiProperty({ description: 'Jusqu’à 300 km (une région entière)' }) @IsNumber() @Min(1) @Max(300) radiusKm: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() allowsHighway?: boolean;
 }
 
@@ -92,6 +92,11 @@ export class LocationDto {
   @ApiProperty() @IsLongitude() lng: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() heading?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() speed?: number;
+}
+
+export class LiveLocationDto {
+  @ApiPropertyOptional({ description: 'Recevoir les demandes autour de ma position GPS en direct' }) @IsOptional() @IsBoolean() enabled?: boolean;
+  @ApiPropertyOptional({ description: 'Distance maximale jusqu’à la panne (km)', minimum: 2, maximum: 150 }) @IsOptional() @IsInt() @Min(2) @Max(150) radiusKm?: number;
 }
 
 export class AcceptOfferDto {

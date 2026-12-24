@@ -52,7 +52,7 @@ function ClickToMove({ onMove }: { onMove: (lat: number, lng: number) => void })
  * `draggable` : l'utilisateur corrige manuellement sa position (REG-042).
  */
 export default function Map({
-  center, zoom = 15, markers = [], draggable, onMove, line, radiusKm, circles = [], fit, className = 'h-72',
+  center, zoom = 15, markers = [], draggable, onMove, line, trail, radiusKm, circles = [], fit, className = 'h-72',
 }: {
   center: [number, number];
   zoom?: number;
@@ -60,6 +60,8 @@ export default function Map({
   draggable?: boolean;
   onMove?: (lat: number, lng: number) => void;
   line?: Array<[number, number]>;
+  /** Trajet parcouru (trait plein) */
+  trail?: Array<[number, number]>;
   radiusKm?: number;
   /** Zones dessinées (ex. zone d'intervention d'un dépanneur) */
   circles?: Array<{ lat: number; lng: number; radiusKm: number; color?: string }>;
@@ -82,6 +84,7 @@ export default function Map({
           {m.label && <Popup>{m.label}</Popup>}
         </Marker>
       ))}
+      {trail && trail.length > 1 && <Polyline positions={trail} pathOptions={{ color: '#1f6f6a', weight: 4, opacity: 0.75 }} />}
       {line && line.length > 1 && <Polyline positions={line} pathOptions={{ color: '#1f6f6a', dashArray: '6 8' }} />}
       {radiusKm && <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: '#1f6f6a', fillOpacity: 0.06 }} />}
       {circles.map((c, i) => <Circle key={i} center={[c.lat, c.lng]} radius={c.radiusKm * 1000} pathOptions={{ color: c.color ?? '#1f6f6a', weight: 1.5, fillOpacity: 0.07, dashArray: '4 6' }} />)}

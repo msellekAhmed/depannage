@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = {
   'geo.roadFactor': 1.35,
   'location.retentionDays': 30,
   'location.minIntervalSec': 4,
+  /** Âge maximal d'une position GPS pour recevoir des demandes autour de soi (hors zones d'intervention) */
+  'location.liveMaxAgeSec': 300,
   /**
    * Justificatifs de base (identité, permis, Kbis, assurances, carte grise) obligatoires pour soumettre le dossier,
    * être validé et recevoir des missions. false (lancement) : facultatifs, un rappel est affiché tant qu'ils manquent.

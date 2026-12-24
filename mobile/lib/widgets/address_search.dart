@@ -7,14 +7,19 @@ import '../core/api.dart';
 import '../core/country.dart';
 import '../core/theme.dart';
 
-const _kindIcon = {'address': Icons.place_outlined, 'street': Icons.add_road, 'city': Icons.location_city, 'postcode': Icons.local_post_office_outlined, 'poi': Icons.star_outline};
+/// Région ou département (trop large pour situer un véhicule, utile pour une zone d'intervention).
+bool isAdminArea(Map<String, dynamic> place) => place['kind'] == 'region' || place['kind'] == 'department';
 
-/// Recherche d'adresse avec autocomplétion (adresse, rue, ville ou code postal) dans le pays choisi.
+const _kindIcon = {'address': Icons.place_outlined, 'street': Icons.add_road, 'city': Icons.location_city, 'postcode': Icons.local_post_office_outlined, 'poi': Icons.star_outline, 'region': Icons.map_outlined, 'department': Icons.map_outlined};
+
+/// Recherche d'adresse avec autocomplétion (adresse, rue, ville, code postal, département ou région) dans le pays choisi.
 class AddressSearch extends StatefulWidget {
   final void Function(Map<String, dynamic>) onPick;
   final String label;
   final LatLng? near;
-  const AddressSearch({super.key, required this.onPick, this.label = 'Adresse, ville ou code postal', this.near});
+  /// Lieu précis attendu (ex. destination de remorquage) : régions et départements exclus
+  final bool precise;
+  const AddressSearch({super.key, required this.onPick, this.label = 'Adresse, ville ou code postal', this.near, this.precise = false});
   @override
   State<AddressSearch> createState() => _AddressSearchState();
 }
@@ -50,7 +55,8 @@ class _AddressSearchState extends State<AddressSearch> {
           if (widget.near != null) 'lat': widget.near!.latitude.toStringAsFixed(3),
           if (widget.near != null) 'lng': widget.near!.longitude.toStringAsFixed(3),
         });
-        if (mounted && seq == _seq) setState(() { results = List<Map<String, dynamic>>.from(r); searched = true; });
+        final list = List<Map<String, dynamic>>.from(r).where((x) => !widget.precise || !isAdminArea(x)).toList();
+        if (mounted && seq == _seq) setState(() { results = list; searched = true; });
       } catch (_) {
         if (mounted && seq == _seq) setState(() => results = []);
       } finally {

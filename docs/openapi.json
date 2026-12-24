@@ -455,6 +455,20 @@
         ]
       }
     },
+    "/geo/countries": {
+      "get": {
+        "operationId": "GeoController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Géolocalisation"
+        ]
+      }
+    },
     "/catalog/categories": {
       "get": {
         "operationId": "CatalogController_categories",
@@ -1030,6 +1044,25 @@
         ]
       }
     },
+    "/providers/heartbeat": {
+      "post": {
+        "operationId": "ProvidersController_heartbeat",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Professionnels"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/providers/location": {
       "post": {
         "operationId": "ProvidersController_location",
@@ -1040,6 +1073,36 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LocationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Professionnels"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/providers/live-location": {
+      "patch": {
+        "operationId": "ProvidersController_liveLocation",
+        "summary": "Recevoir les demandes autour de ma position en direct (activation, distance maximale)",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLocationDto"
               }
             }
           }
@@ -1280,6 +1343,25 @@
             }
           }
         },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Entreprises"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/companies/me/me-as-technician": {
+      "post": {
+        "operationId": "CompaniesController_ownerAsTechnician",
+        "parameters": [],
         "responses": {
           "201": {
             "description": ""
@@ -3239,6 +3321,63 @@
         ]
       }
     },
+    "/admin/countries": {
+      "get": {
+        "operationId": "AdminController_countries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/admin/countries/{code}": {
+      "put": {
+        "operationId": "AdminController_saveCountry",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/admin/pricing-rules/{id}": {
       "patch": {
         "operationId": "AdminController_updatePricing",
@@ -3437,7 +3576,7 @@
     }
   },
   "info": {
-    "title": "API — Marketplace de dépannage automobile",
+    "title": "API Towzly — marketplace de dépannage automobile",
     "description": "API REST du MVP. Erreurs normalisées `{ code, message, details }`. Montants en centimes d’euro. Authentification Bearer (JWT, 15 min) + refresh token rotatif. Temps réel : Socket.IO namespace `/rt` (événements request:status, tracking:update, message:new, offer:new, notification).",
     "version": "1.0.0",
     "contact": {}
@@ -3976,7 +4115,8 @@
             "type": "number"
           },
           "radiusKm": {
-            "type": "number"
+            "type": "number",
+            "description": "Jusqu’à 300 km (une région entière)"
           },
           "allowsHighway": {
             "type": "boolean"
@@ -4035,6 +4175,21 @@
           "lng"
         ]
       },
+      "LiveLocationDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Recevoir les demandes autour de ma position GPS en direct"
+          },
+          "radiusKm": {
+            "type": "number",
+            "description": "Distance maximale jusqu’à la panne (km)",
+            "minimum": 2,
+            "maximum": 150
+          }
+        }
+      },
       "AcceptOfferDto": {
         "type": "object",
         "properties": {
@@ -4081,6 +4236,10 @@
           },
           "postalCode": {
             "type": "string"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Pays (ISO 3166-1 alpha-2), FR par défaut"
           },
           "complement": {
             "type": "string"
@@ -4494,6 +4653,38 @@
       "ServiceDto": {
         "type": "object",
         "properties": {}
+      },
+      "CountryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phonePrefix": {
+            "type": "string",
+            "example": "+212"
+          },
+          "currency": {
+            "type": "string",
+            "example": "MAD"
+          },
+          "priceFactor": {
+            "type": "number",
+            "description": "Barème France (euros) × facteur = montants en devise locale"
+          },
+          "highwayRegulated": {
+            "type": "boolean"
+          },
+          "businessIdLabel": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        }
       },
       "PricingRuleDto": {
         "type": "object",

@@ -55,6 +55,8 @@ export interface MapProvider {
   alreadyContacted: boolean;
   position: { lat: number; lng: number; source: 'LIVE' | 'AREA' };
   area: { name: string; centerLat: number; centerLng: number; radiusKm: number };
+  /** AREA : une zone d'intervention couvre la panne ; LIVE : la panne est à portée de sa position en direct */
+  coverage: 'AREA' | 'LIVE';
   distanceMeters: number | null;
   etaSeconds: number | null;
   approxPriceCents: number | null;
@@ -100,8 +102,22 @@ export class MatchingService {
 
   // ───────────── Recherche des candidats ─────────────
 
+  /**
+   * Couverture par la position en direct : le pro l'a activée, sa position GPS est récente et la panne est
+   * à moins de liveRadiusKm de lui — même hors de ses zones d'intervention. Les autoroutes restent réservées
+   * aux zones autorisées (agrément).
+   */
+  private liveCoverage(s: SearchSubject, point: Prisma.Sql, maxAgeSec: number): Prisma.Sql {
+    return Prisma.sql`(${s.locationType !== 'HIGHWAY'}
+      AND p."liveLocationEnabled" AND p."locationSource" = 'GPS'
+      AND p."currentLat" IS NOT NULL AND p."lastLocationAt" IS NOT NULL
+      AND p."lastLocationAt" > (now() AT TIME ZONE 'UTC') - make_interval(secs => ${maxAgeSec}::int)
+      AND ST_DWithin(ST_SetSRID(ST_MakePoint(p."currentLng", p."currentLat"), 4326)::geography, ${point}, p."liveRadiusKm" * 1000))`;
+  }
+
   async candidateIds(s: SearchSubject, radiusKm: number): Promise<string[]> {
     const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${s.lng}, ${s.lat}), 4326)::geography`;
+    const liveMaxAge = await this.settings.get('location.liveMaxAgeSec');
     const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT p.id FROM provider_profiles p
       JOIN users u ON u.id = p."userId" AND u."deletedAt" IS NULL
@@ -116,11 +132,12 @@ export class MatchingService {
         AND EXISTS (SELECT 1 FROM provider_services ps WHERE ps."providerId" = p.id AND ps."serviceId" = ${s.service.id}::uuid AND ps.active)
         AND v.equipment::text[] @> ${s.service.requiredEquipment as string[]}::text[]
         AND (cardinality(v."supportedVehicleTypes") = 0 OR ${s.vehicle.type}::"VehicleType" = ANY(v."supportedVehicleTypes"))
-        AND EXISTS (
+        AND (EXISTS (
           SELECT 1 FROM service_areas sa
           WHERE (sa."providerId" = p.id OR (p."companyId" IS NOT NULL AND sa."companyId" = p."companyId"))
             AND ST_DWithin(ST_SetSRID(ST_MakePoint(sa."centerLng", sa."centerLat"), 4326)::geography, ${point}, sa."radiusKm" * 1000)
             AND (${s.locationType !== 'HIGHWAY'} OR sa."allowsHighway"))
+          OR ${this.liveCoverage(s, point, liveMaxAge)})
         AND (${s.requestId ?? null}::uuid IS NULL OR NOT EXISTS (
           SELECT 1 FROM mission_offers mo WHERE mo."requestId" = ${s.requestId ?? null}::uuid AND mo."providerId" = p.id))
       ORDER BY ST_Distance(ST_SetSRID(ST_MakePoint(p."currentLng", p."currentLat"), 4326)::geography, ${point})
@@ -164,13 +181,15 @@ export class MatchingService {
   // ───────────── Carte des dépanneurs (choix par le client) ─────────────
 
   /**
-   * Dépanneurs approuvés dont une zone d'intervention couvre le lieu de la panne et qui savent réaliser
+   * Dépanneurs approuvés dont une zone d'intervention couvre le lieu de la panne (ou, en ligne, dont la position
+   * en direct est à portée de la panne) et qui savent réaliser
    * la prestation, avec leur disponibilité (en ligne / en mission / hors ligne) et un prix approximatif.
    */
   async providerMapEntries(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'> | null): Promise<MapEntry[]> {
     const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${s.lng}, ${s.lat}), 4326)::geography`;
     const eq = s.service.requiredEquipment as string[];
-    const rows = await this.prisma.$queryRaw<Array<{ id: string; activeCompatible: boolean; areaName: string; centerLat: number; centerLng: number; radiusKm: number }>>`
+    const liveMaxAge = await this.settings.get('location.liveMaxAgeSec');
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; activeCompatible: boolean; areaName: string | null; centerLat: number | null; centerLng: number | null; radiusKm: number | null }>>`
       SELECT p.id,
         COALESCE(av.active AND av.equipment::text[] @> ${eq}::text[]
           AND (cardinality(av."supportedVehicleTypes") = 0 OR ${s.vehicle.type}::"VehicleType" = ANY(av."supportedVehicleTypes")), false) AS "activeCompatible",
@@ -179,7 +198,7 @@ export class MatchingService {
       JOIN users u ON u.id = p."userId" AND u."deletedAt" IS NULL
       LEFT JOIN provider_vehicles av ON av.id = p."activeVehicleId"
       LEFT JOIN companies c ON c.id = p."companyId"
-      JOIN LATERAL (
+      LEFT JOIN LATERAL (
         SELECT sa.name, sa."centerLat", sa."centerLng", sa."radiusKm" FROM service_areas sa
         WHERE (sa."providerId" = p.id OR (p."companyId" IS NOT NULL AND sa."companyId" = p."companyId"))
           AND ST_DWithin(ST_SetSRID(ST_MakePoint(sa."centerLng", sa."centerLat"), 4326)::geography, ${point}, sa."radiusKm" * 1000)
@@ -187,6 +206,7 @@ export class MatchingService {
         ORDER BY sa."radiusKm" ASC LIMIT 1
       ) area ON true
       WHERE p."verificationStatus" = 'APPROUVE'
+        AND (area.name IS NOT NULL OR (p.availability <> 'HORS_LIGNE' AND ${this.liveCoverage(s, point, liveMaxAge)}))
         AND (p."companyId" IS NULL OR (p."authorizedByCompany" = true AND c."verificationStatus" = 'APPROUVE'
              AND EXISTS (SELECT 1 FROM company_members cm WHERE cm."companyId" = p."companyId" AND cm."userId" = p."userId" AND cm.active)))
         AND EXISTS (SELECT 1 FROM provider_services ps WHERE ps."providerId" = p.id AND ps."serviceId" = ${s.service.id}::uuid AND ps.active)
@@ -223,7 +243,12 @@ export class MatchingService {
       if (unsuitableReason) status = 'UNSUITABLE';
       const h = history.find((x) => x.id === p.id);
       const price = estimate ? providerApproxPrice(estimate, h ? { ratio: Number(h.ratio), count: h.count } : null) : null;
-      const pos = live && p.availability !== 'HORS_LIGNE' ? { lat: p.currentLat!, lng: p.currentLng!, source: 'LIVE' as const } : { lat: row.centerLat, lng: row.centerLng, source: 'AREA' as const };
+      // Couverture : zone d'intervention si l'une couvre la panne, sinon rayon autour de la position en direct
+      const coverage: 'AREA' | 'LIVE' = row.areaName != null ? 'AREA' : 'LIVE';
+      const area = coverage === 'AREA'
+        ? { name: row.areaName!, centerLat: row.centerLat!, centerLng: row.centerLng!, radiusKm: row.radiusKm! }
+        : { name: 'Autour de sa position actuelle', centerLat: round2(p.currentLat!), centerLng: round2(p.currentLng!), radiusKm: p.liveRadiusKm };
+      const pos = live && p.availability !== 'HORS_LIGNE' ? { lat: p.currentLat!, lng: p.currentLng!, source: 'LIVE' as const } : { lat: area.centerLat, lng: area.centerLng, source: 'AREA' as const };
       const alreadyContacted = contacted.has(p.id);
       return {
         profile: p,
@@ -236,7 +261,7 @@ export class MatchingService {
           status, unsuitableReason, alreadyContacted, selectable: status === 'AVAILABLE' && !alreadyContacted,
           // Position arrondie (~1 km) : la position exacte n'est partagée qu'après acceptation
           position: { lat: round2(pos.lat), lng: round2(pos.lng), source: pos.source },
-          area: { name: row.areaName, centerLat: row.centerLat, centerLng: row.centerLng, radiusKm: row.radiusKm },
+          area, coverage,
           distanceMeters: Math.round(haversineMeters(pos, { lat: s.lat, lng: s.lng }) * 1.3),
           etaSeconds: null,
           approxPriceCents: price?.cents ?? null, priceBasis: price?.basis ?? null,

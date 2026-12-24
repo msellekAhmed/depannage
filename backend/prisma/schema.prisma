@@ -370,6 +370,11 @@ model CompanyMember {
   @@map("company_members")
 }
 
+enum LocationSource {
+  GPS
+  AREA
+}
+
 model ProviderProfile {
   id                  String             @id @default(uuid()) @db.Uuid
   userId              String             @unique @db.Uuid
@@ -390,6 +395,12 @@ model ProviderProfile {
   currentLat          Float?
   currentLng          Float?
   lastLocationAt      DateTime?
+  /// Origine de la position courante : GPS de l'appareil, ou centre d'une zone d'intervention (pas de GPS)
+  locationSource      LocationSource?
+  /// Recevoir les demandes autour de la position GPS en direct, en plus des zones d'intervention
+  liveLocationEnabled Boolean            @default(true)
+  /// Distance maximale (km) entre la position en direct et la panne
+  liveRadiusKm        Int                @default(30)
   activeVehicleId     String?            @db.Uuid
   activeVehicle       ProviderVehicle?   @relation("ActiveVehicle", fields: [activeVehicleId], references: [id])
   /// Horaires hebdomadaires : { "1": [["08:00","20:00"]], ... } (1 = lundi)

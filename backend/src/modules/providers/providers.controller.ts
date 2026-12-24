@@ -6,7 +6,7 @@ import { CurrentUser, Public, Roles } from '../../common/auth/decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MatchingService } from '../matching/matching.service';
 import {
-  AcceptOfferDto, AvailabilityDto, LocationDto, ProviderVehicleDto, RegisterProviderDto, RejectOfferDto, ServiceAreaDto, SetServicesDto, UpdateProviderDto, UploadDocumentDto,
+  AcceptOfferDto, AvailabilityDto, LocationDto, LiveLocationDto, ProviderVehicleDto, RegisterProviderDto, RejectOfferDto, ServiceAreaDto, SetServicesDto, UpdateProviderDto, UploadDocumentDto,
 } from './providers.dto';
 import { ProvidersService } from './providers.service';
 
@@ -68,7 +68,12 @@ export class ProvidersController {
   }
 
   @ApiBearerAuth() @Roles('PROVIDER') @Post('location') @HttpCode(200) location(@CurrentUser() u: AuthUser, @Body() dto: LocationDto) {
-    return this.svc.updateLocation(u, dto.lat, dto.lng);
+    return this.svc.updateLocation(u, dto);
+  }
+  @ApiBearerAuth() @Roles('PROVIDER') @Patch('live-location')
+  @ApiOperation({ summary: 'Recevoir les demandes autour de ma position en direct (activation, distance maximale)' })
+  liveLocation(@CurrentUser() u: AuthUser, @Body() dto: LiveLocationDto) {
+    return this.svc.setLiveLocation(u, dto);
   }
 
   @ApiBearerAuth() @Roles('PROVIDER') @Get('missions')

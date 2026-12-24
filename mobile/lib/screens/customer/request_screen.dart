@@ -23,6 +23,30 @@ const _messages = {
 };
 
 /// Suivi de la demande en temps réel (CLI-005/006/007/008).
+/// Ajoute un point au trajet (sans doublon consécutif, 300 points au plus).
+List<LatLng> appendTrail(List<LatLng> trail, LatLng p) {
+  if (trail.isNotEmpty && (trail.last.latitude - p.latitude).abs() < 1e-6 && (trail.last.longitude - p.longitude).abs() < 1e-6) return trail;
+  final out = [...trail, p];
+  return out.length > 300 ? out.sublist(out.length - 300) : out;
+}
+
+/// Position la plus récente entre le temps réel et le rechargement de la demande.
+Map<String, dynamic>? newerTrack(Map<String, dynamic>? current, Map<String, dynamic>? loaded) {
+  if (current == null) return loaded;
+  if (loaded == null) return null; // suivi terminé (mission close)
+  final a = DateTime.tryParse('${current['at']}'), b = DateTime.tryParse('${loaded['at']}');
+  return a != null && b != null && a.isAfter(b) ? current : loaded;
+}
+
+String sinceLabel(String? at, {DateTime? now}) {
+  final t = at == null ? null : DateTime.tryParse(at);
+  if (t == null) return 'récemment';
+  final s = (now ?? DateTime.now()).difference(t).inSeconds;
+  if (s < 20) return 'à l’instant';
+  if (s < 90) return 'il y a $s s';
+  return 'il y a ${(s / 60).round()} min';
+}
+
 class RequestScreen extends StatefulWidget {
   final String id;
   const RequestScreen({super.key, required this.id});
@@ -33,7 +57,10 @@ class RequestScreen extends StatefulWidget {
 class _RequestScreenState extends State<RequestScreen> {
   Map<String, dynamic>? r;
   Map<String, dynamic>? track;
+  /// Trajet parcouru par le dépanneur depuis l'acceptation
+  List<LatLng> trail = [];
   void Function()? _off;
+  Timer? _tick;
 
   @override
   void initState() {
@@ -42,12 +69,21 @@ class _RequestScreenState extends State<RequestScreen> {
     _off = Realtime.I.listen({
       'request:status': (p) => p is Map && p['requestId'] == widget.id ? _load() : null,
       'request:choose_provider': (p) => p is Map && p['requestId'] == widget.id ? _load() : null,
-      'tracking:update': (p) => p is Map && p['requestId'] == widget.id && mounted ? setState(() => track = Map<String, dynamic>.from(p)) : null,
+      'tracking:update': (p) {
+        if (p is! Map || p['requestId'] != widget.id || !mounted) return;
+        setState(() {
+          track = Map<String, dynamic>.from(p);
+          trail = appendTrail(trail, LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()));
+        });
+      },
     }, requestId: widget.id, onResync: _load);
+    // Rafraîchit l'indication « mise à jour il y a … »
+    _tick = Timer.periodic(const Duration(seconds: 15), (_) => mounted ? setState(() {}) : null);
   }
 
   @override
   void dispose() {
+    _tick?.cancel();
     _off?.call();
     super.dispose();
   }
@@ -55,7 +91,14 @@ class _RequestScreenState extends State<RequestScreen> {
   Future<void> _load() async {
     try {
       final d = Map<String, dynamic>.from(await Api.I.get('/requests/${widget.id}'));
-      if (mounted) setState(() { r = d; if (d['tracking'] != null) track ??= Map<String, dynamic>.from(d['tracking']); });
+      if (mounted) {
+        setState(() {
+          r = d;
+          track = newerTrack(track, d['tracking'] is Map ? Map<String, dynamic>.from(d['tracking']) : null);
+          trail = [for (final p in (d['trail'] as List? ?? const [])) LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble())];
+          if (track == null) trail = [];
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -121,7 +164,22 @@ class _RequestScreenState extends State<RequestScreen> {
           ]),
           if (sel?['awaitingChoice'] == true) _ChooseAgain(id: widget.id, currency: r['currency'], center: me, declined: sel!['declinedCount'] ?? 0, onDone: _load),
           if (r['dangerReported'] == true && live) const InfoBanner('Restez en sécurité, à l’écart de la circulation.', color: Colors.red),
-          MapView(center: pro ?? me, zoom: pro != null ? 13 : 15, pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', Brand.teal)], line: pro != null ? [pro, me] : null),
+          MapView(
+            center: pro ?? me,
+            zoom: pro != null ? 13 : 15,
+            pins: [MapPin(me, '🚗', Colors.red), if (pro != null) MapPin(pro, '🛻', Brand.teal)],
+            trail: pro != null ? [...trail, pro] : null,
+            line: pro != null && ['ACCEPTED', 'EN_ROUTE'].contains(status) ? [pro, me] : null,
+            fit: pro != null ? [pro, me] : null,
+          ),
+          if (live)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                pro != null ? '🛻 Position de votre dépanneur en direct · mise à jour ${sinceLabel(track!['at'] as String?)}' : 'La position de votre dépanneur s’affichera dès qu’il partagera sa localisation.',
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+            ),
           const SizedBox(height: 12),
           if (proposed != null)
             Section(title: 'Nouveau devis — votre accord est nécessaire', color: const Color(0xFFFFF2EE), children: [

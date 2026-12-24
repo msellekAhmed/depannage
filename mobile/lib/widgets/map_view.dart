@@ -28,12 +28,14 @@ class MapView extends StatefulWidget {
   final double zoom;
   final List<MapPin> pins;
   final List<LatLng>? line;
+  /// Trajet parcouru (trait plein) ; `line` est alors tracée en pointillés
+  final List<LatLng>? trail;
   final void Function(LatLng)? onTap;
   final double height;
   final List<MapCircle> circles;
   /// Cadre la carte pour afficher tous ces points
   final List<LatLng>? fit;
-  const MapView({super.key, required this.center, this.zoom = 15, this.pins = const [], this.line, this.onTap, this.height = 260, this.circles = const [], this.fit});
+  const MapView({super.key, required this.center, this.zoom = 15, this.pins = const [], this.line, this.trail, this.onTap, this.height = 260, this.circles = const [], this.fit});
   @override
   State<MapView> createState() => _MapViewState();
 }
@@ -63,7 +65,16 @@ class _MapViewState extends State<MapView> {
             ),
             children: [
               TileLayer(urlTemplate: AppConfig.tilesUrl, subdomains: const ['a', 'b', 'c', 'd'], retinaMode: RetinaMode.isHighDensity(context), userAgentPackageName: 'com.towzly.app'),
-              if (widget.line != null && widget.line!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.line!, color: Brand.teal, strokeWidth: 4)]),
+              if (widget.trail != null && widget.trail!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.trail!, color: Brand.teal.withValues(alpha: .8), strokeWidth: 5)]),
+              if (widget.line != null && widget.line!.length > 1)
+                PolylineLayer(polylines: [
+                  Polyline(
+                    points: widget.line!,
+                    color: Brand.teal,
+                    strokeWidth: widget.trail != null ? 3 : 4,
+                    pattern: widget.trail != null ? StrokePattern.dashed(segments: const [8, 8]) : const StrokePattern.solid(),
+                  ),
+                ]),
               if (widget.circles.isNotEmpty)
                 CircleLayer(circles: [
                   for (final c in widget.circles)

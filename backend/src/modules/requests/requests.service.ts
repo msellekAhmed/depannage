@@ -5,7 +5,6 @@ import { AuthUser, isStaff } from '../../common/auth/auth-user';
 import { FilesService } from '../../common/files/files.service';
 import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { RedisService } from '../../common/redis/redis.service';
 import { suggestServices } from '../../domain/diagnostic';
 import { isInServiceRegion } from '../../domain/geo';
 import { CountriesService } from '../geo/countries.service';
@@ -17,12 +16,12 @@ import { MatchingService } from '../matching/matching.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PricingService } from '../pricing/pricing.service';
 import { CancelRequestDto, CreateRequestDto, ProvidersMapDto, RequestOptionsDto } from './requests.dto';
+import { TrackingService } from '../tracking/tracking.service';
 
 @Injectable()
 export class RequestsService {
   constructor(
     private prisma: PrismaService,
-    private redis: RedisService,
     private routing: RoutingService,
     private pricing: PricingService,
     private matching: MatchingService,
@@ -30,6 +29,7 @@ export class RequestsService {
     private files: FilesService,
     private notifications: NotificationsService,
     private countries: CountriesService,
+    private tracking: TrackingService,
   ) {}
 
   private async vehicleOf(u: AuthUser, vehicleId: string) {
@@ -269,10 +269,12 @@ export class RequestsService {
         declinedCount: declined,
       };
     }
-    const tracking = await this.redis.getJson<{ lat: number; lng: number; at: string; etaSeconds?: number }>(`track:${id}`);
+    // Position du dépanneur et trajet parcouru, uniquement après acceptation de la mission
+    const tracking = await this.tracking.current(r);
+    const trail = tracking ? await this.tracking.trail(r) : [];
     const agreed = r.quotes.filter((q) => q.status === 'ACCEPTED').at(-1) ?? null;
     return {
-      ...r, provider, tracking, selection,
+      ...r, provider, tracking, trail, selection,
       // Règlement en espèces au dépanneur, sans frais de plateforme
       payment: { method: 'CASH', platformFeesCents: 0, agreedPriceCents: agreed?.totalTtcCents ?? null, finalPriceCents: r.intervention?.finalPriceCents ?? null },
       // Annulation gratuite tant que l'intervention n'a pas commencé

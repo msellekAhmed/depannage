@@ -23,6 +23,7 @@ import { QuotesModule } from './modules/quotes/quotes.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { SupportModule } from './modules/support/support.module';
+import { TrackingModule } from './modules/tracking/tracking.module';
 
 const isTest = process.env.NODE_ENV === 'test';
 
@@ -31,7 +32,7 @@ const isTest = process.env.NODE_ENV === 'test';
     // Protection contre les abus API (§24) — limite globale, affinée par endpoint
     ThrottlerModule.forRoot({ throttlers: [{ name: 'default', ttl: 60_000, limit: 240 }], skipIf: () => isTest }),
     ...(isTest && process.env.ENABLE_SCHEDULER !== 'true' ? [] : [ScheduleModule.forRoot()]),
-    CommonModule, AuthModule, RealtimeModule, NotificationsModule, GeoModule, CatalogModule, PricingModule, LifecycleModule,
+    CommonModule, AuthModule, RealtimeModule, NotificationsModule, GeoModule, TrackingModule, CatalogModule, PricingModule, LifecycleModule,
     QuotesModule, MatchingModule, CustomersModule, ProvidersModule, CompaniesModule, RequestsModule, InterventionsModule,
     SupportModule, AdminModule, JobsModule,
   ],

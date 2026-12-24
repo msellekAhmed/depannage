@@ -10,6 +10,15 @@ indépendants et des entreprises de dépannage.
   estimée et un **prix approximatif** (prix de référence ajusté selon les tarifs habituels du dépanneur). La demande est envoyée au seul
   dépanneur choisi (2 min pour répondre, `matching.selectedOfferTimeoutSec`) ; s'il refuse ou ne répond pas, le client en choisit un
   autre sur la carte ou clique sur « Laisser la plateforme choisir » (attribution automatique au plus proche).
+- **Position en direct du dépanneur** : en ligne, il reçoit aussi les demandes situées autour de sa position GPS
+  (réglable dans son espace : activé par défaut, jusqu'à 30 km, de 5 à 150 km), en plus de ses zones d'intervention ; sur autoroute,
+  seules les zones autorisées comptent. Une position de plus de 5 min (`location.liveMaxAgeSec`) n'est plus prise en compte, et
+  aucune position n'est conservée hors ligne.
+- **Suivi du dépanneur par le client** dès l'acceptation de la mission : position en direct, trajet parcouru et heure d'arrivée,
+  que le dépanneur soit sur son tableau de bord ou sur l'écran de mission. Avant l'acceptation, seule une position approximative (~1 km) est affichée.
+- **Recherche d'adresse** : adresses, villes, codes postaux, mais aussi **régions et départements** (« Île-de-France », « IDF »,
+  « Val-d'Oise », « 95 »…), qui renseignent automatiquement le rayon d'une zone d'intervention. Pour le lieu de la panne, une région
+  ou un département est jugé trop vague : le client doit préciser l'adresse, utiliser son GPS ou placer le repère.
 - Le dépanneur reçoit un **prix recommandé** calculé à partir des prix de référence configurés dans le back-office
   (*Prestations & prix de référence*) et **annonce librement son prix** en acceptant la mission (plafond admin / tarif réglementé respectés).
 - Tout supplément sur place passe par un nouveau devis accepté par le client.

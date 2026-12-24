@@ -32,6 +32,8 @@ class _OrderWizardState extends State<OrderWizard> {
   LatLng pos = CountryStore.I.center;
   String countryCode = '';
   bool located = false;
+  /// Région ou département choisi : trop vague pour envoyer un dépanneur, l'emplacement exact doit être précisé
+  String? approximate;
   String address = '', city = '', postalCode = '', locationType = 'PUBLIC_ROAD';
   final complement = TextEditingController(), description = TextEditingController(), accessNotes = TextEditingController();
   bool accessible = true, danger = false;
@@ -100,6 +102,7 @@ class _OrderWizardState extends State<OrderWizard> {
     setState(() {
       pos = p;
       located = true;
+      approximate = null;
     });
     try {
       final a = await Api.I.get('/geo/reverse', query: {'lat': p.latitude, 'lng': p.longitude});
@@ -181,7 +184,7 @@ class _OrderWizardState extends State<OrderWizard> {
   }
 
   bool get canNext => switch (step) {
-        0 => located,
+        0 => located && approximate == null,
         1 => vehicleId != null,
         2 => category != null,
         4 => selected != null && selected!['available'] == true && selected!['estimate'] != null,
@@ -233,14 +236,20 @@ class _OrderWizardState extends State<OrderWizard> {
           Row(children: [
             const CountryPicker(),
             const SizedBox(width: 8),
-            Expanded(child: AddressSearch(label: 'Rechercher une adresse, ville, code postal', near: located ? pos : null, onPick: (p) {
+            Expanded(child: AddressSearch(label: 'Adresse, ville, code postal, département…', near: located ? pos : null, onPick: (p) {
               setState(() {
                 pos = LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
                 located = true;
+                approximate = isAdminArea(p) ? (p['main'] ?? p['label']) as String? : null;
                 address = p['label'] ?? ''; city = p['city'] ?? ''; postalCode = p['postalCode'] ?? ''; countryCode = p['countryCode'] ?? CountryStore.I.code;
               });
             })),
           ]),
+          if (approximate != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: InfoBanner('« $approximate » est trop large pour vous envoyer un dépanneur : saisissez l’adresse ou la ville exacte, utilisez le GPS, ou touchez la carte à l’emplacement du véhicule.', icon: Icons.warning_amber_rounded),
+            ),
           const SizedBox(height: 8),
           TextField(controller: TextEditingController(text: address), onChanged: (v) => address = v, decoration: const InputDecoration(labelText: 'Adresse ou repère')),
           const SizedBox(height: 12),
@@ -336,7 +345,7 @@ class _OrderWizardState extends State<OrderWizard> {
             Section(title: 'Destination du remorquage', children: [
               SegmentedButton(segments: const [ButtonSegment(value: 'GARAGE', label: Text('Garage')), ButtonSegment(value: 'HOME', label: Text('Domicile')), ButtonSegment(value: 'CUSTOM', label: Text('Autre'))], selected: {destType}, onSelectionChanged: (s) => setState(() => destType = s.first)),
               const SizedBox(height: 8),
-              AddressSearch(label: 'Adresse de destination (garage, domicile…)', near: pos, onPick: (p) async {
+              AddressSearch(label: 'Adresse de destination (garage, domicile…)', near: pos, precise: true, onPick: (p) async {
                 destination = {'type': destType, 'lat': p['lat'], 'lng': p['lng'], 'address': p['label']};
                 await _loadOptions();
               }),

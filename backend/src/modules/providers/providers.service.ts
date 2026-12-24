@@ -6,8 +6,10 @@ import { AuthUser } from '../../common/auth/auth-user';
 import { FilesService } from '../../common/files/files.service';
 import { Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { SettingsService } from '../../common/settings/settings.service';
 import { AuthService } from '../auth/auth.service';
 import { OtpService } from '../auth/otp.service';
+import { TrackingService } from '../tracking/tracking.service';
 import { BASE_REQUIRED_DOCS, EligibilityService, isDocValid } from './eligibility.service';
 import { AvailabilityDto, ProviderVehicleDto, RegisterProviderDto, ServiceAreaDto, UpdateProviderDto, UploadDocumentDto } from './providers.dto';
 
@@ -20,6 +22,8 @@ export class ProvidersService {
     private files: FilesService,
     private eligibility: EligibilityService,
     private audit: AuditService,
+    private tracking: TrackingService,
+    private settings: SettingsService,
   ) {}
 
   /** Inscription professionnelle (DEP-001, parcours C et D). */
@@ -108,6 +112,21 @@ export class ProvidersService {
       documentsRequired: await this.eligibility.documentsRequired(),
       missingDocuments: await this.eligibility.missingBaseDocuments(p.id),
       serviceDocumentGaps: await this.eligibility.serviceDocumentGaps(p.id),
+      liveLocation: await this.liveLocationStatus(p),
+    };
+  }
+
+  /**
+   * Réception des demandes autour de la position en direct : active si le réglage est activé, le pro en ligne
+   * et une position GPS récente reçue (sinon, seules ses zones d'intervention comptent).
+   */
+  private async liveLocationStatus(p: { availability: string; liveLocationEnabled: boolean; liveRadiusKm: number; locationSource: string | null; lastLocationAt: Date | null }) {
+    const maxAge = await this.settings.get('location.liveMaxAgeSec');
+    const fresh = p.locationSource === 'GPS' && !!p.lastLocationAt && Date.now() - p.lastLocationAt.getTime() <= maxAge * 1000;
+    return {
+      enabled: p.liveLocationEnabled, radiusKm: p.liveRadiusKm, source: p.locationSource, lastLocationAt: p.lastLocationAt,
+      active: p.liveLocationEnabled && p.availability === 'EN_LIGNE' && fresh,
+      maxAgeSec: maxAge,
     };
   }
 
@@ -245,14 +264,17 @@ export class ProvidersService {
     const blockers = await this.eligibility.blockers(p.id);
     if (blockers.length) throw Errors.invalid('NOT_ELIGIBLE', 'Vous ne pouvez pas encore recevoir de missions', { blockers });
     let pos = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : p.currentLat != null && p.currentLng != null ? { lat: p.currentLat, lng: p.currentLng } : null;
+    // Position transmise par l'appareil : GPS ; dernière position connue : son origine ; sinon centre de zone
+    let source: 'GPS' | 'AREA' = dto.lat != null && dto.lng != null ? 'GPS' : p.locationSource ?? 'AREA';
     if (!pos) {
+      source = 'AREA';
       const area = await this.prisma.serviceArea.findFirst({ where: { OR: [{ providerId: p.id }, ...(p.companyId ? [{ companyId: p.companyId }] : [])] }, orderBy: { radiusKm: 'asc' } });
       if (!area) throw Errors.invalid('LOCATION_REQUIRED', 'Ajoutez une zone d’intervention ou autorisez la localisation pour passer en ligne');
       pos = { lat: area.centerLat, lng: area.centerLng };
     }
     await this.prisma.providerProfile.updateMany({
       where: { id: p.id, availability: { not: 'OCCUPE' } },
-      data: { availability: 'EN_LIGNE', currentLat: pos.lat, currentLng: pos.lng, lastLocationAt: new Date() },
+      data: { availability: 'EN_LIGNE', currentLat: pos.lat, currentLng: pos.lng, lastLocationAt: new Date(), locationSource: source },
     });
     return { availability: (await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: p.id } })).availability };
   }
@@ -264,10 +286,32 @@ export class ProvidersService {
     return { ok: true };
   }
 
-  async updateLocation(u: AuthUser, lat: number, lng: number) {
+  /**
+   * Position GPS périodique du professionnel connecté (tableau de bord ou écran de mission).
+   * Sert au matching autour de sa position en direct et, pendant une mission, au suivi par le client.
+   * Hors ligne : la position n'est pas conservée.
+   */
+  async updateLocation(u: AuthUser, dto: { lat: number; lng: number; heading?: number; speed?: number }) {
     const p = await this.profileOf(u);
-    await this.prisma.providerProfile.update({ where: { id: p.id }, data: { currentLat: lat, currentLng: lng, lastLocationAt: new Date() } });
-    return { ok: true };
+    const updated = await this.prisma.providerProfile.updateMany({
+      where: { id: p.id, availability: { not: 'HORS_LIGNE' } },
+      data: { currentLat: dto.lat, currentLng: dto.lng, lastLocationAt: new Date(), locationSource: 'GPS' },
+    });
+    if (!updated.count) return { ok: true, stored: false, tracking: false };
+    const active = await this.tracking.activeRequestOf(p.id);
+    const tracked = active ? await this.tracking.record(active, p.id, dto) : null;
+    return { ok: true, stored: true, tracking: !!active, ...(tracked?.accepted ? { etaSeconds: tracked.etaSeconds } : {}) };
+  }
+
+  /** Réglage de la réception des demandes autour de la position en direct. */
+  async setLiveLocation(u: AuthUser, dto: { enabled?: boolean; radiusKm?: number }) {
+    const p = await this.profileOf(u);
+    const r = await this.prisma.providerProfile.update({
+      where: { id: p.id },
+      data: { ...(dto.enabled != null ? { liveLocationEnabled: dto.enabled } : {}), ...(dto.radiusKm != null ? { liveRadiusKm: dto.radiusKm } : {}) },
+      select: { liveLocationEnabled: true, liveRadiusKm: true },
+    });
+    return r;
   }
 
   /**

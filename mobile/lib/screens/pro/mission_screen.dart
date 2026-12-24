@@ -18,6 +18,14 @@ import '../../widgets/map_view.dart';
 const _active = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 
 /// Mission en cours (DEP-006/007) : étapes, partage GPS, nouveau devis, signalements, clôture avec preuve.
+/// Point de suivi : cap et vitesse seulement s'ils sont valides (le GPS renvoie -1 ou NaN à l'arrêt).
+Map<String, dynamic> trackingPayload(double lat, double lng, {double? heading, double? speed}) => {
+      'lat': lat,
+      'lng': lng,
+      if (heading != null && heading.isFinite && heading >= 0) 'heading': heading,
+      if (speed != null && speed.isFinite && speed >= 0) 'speed': speed,
+    };
+
 class MissionScreen extends StatefulWidget {
   final String requestId;
   const MissionScreen({super.key, required this.requestId});
@@ -46,6 +54,7 @@ class _MissionScreenState extends State<MissionScreen> {
   void dispose() {
     _off?.call();
     _gps?.cancel();
+    _beat?.cancel();
     super.dispose();
   }
 
@@ -55,17 +64,28 @@ class _MissionScreenState extends State<MissionScreen> {
     setState(() => r = d);
     // Partage de position limité à la durée de la mission (REG-043)
     if (_active.contains(d['status']) && _gps == null) {
-      _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 15)).listen((p) async {
-        if (mounted) setState(() => me = LatLng(p.latitude, p.longitude));
+      _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 15)).listen(_send, onError: (_) {});
+      // À l'arrêt, le GPS n'émet plus : position renvoyée toutes les 30 s pour que le client la sache à jour
+      _beat = Timer.periodic(const Duration(seconds: 30), (_) async {
         try {
-          final res = await Api.I.post('/interventions/$id/location', {'lat': p.latitude, 'lng': p.longitude, 'heading': p.heading, 'speed': p.speed});
-          if (mounted && res is Map && res['etaSeconds'] != null) setState(() => eta = res['etaSeconds']);
+          _send(await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15))));
         } catch (_) {}
       });
     } else if (!_active.contains(d['status'])) {
       _gps?.cancel();
       _gps = null;
+      _beat?.cancel();
+      _beat = null;
     }
+  }
+
+  Timer? _beat;
+  Future<void> _send(Position p) async {
+    if (mounted) setState(() => me = LatLng(p.latitude, p.longitude));
+    try {
+      final res = await Api.I.post('/interventions/$id/location', trackingPayload(p.latitude, p.longitude, heading: p.heading, speed: p.speed));
+      if (mounted && res is Map && res['etaSeconds'] != null) setState(() => eta = res['etaSeconds']);
+    } catch (_) {}
   }
 
   Future<void> _act(String path, [Map<String, dynamic> body = const {}]) async {

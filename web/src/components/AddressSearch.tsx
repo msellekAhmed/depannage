@@ -5,15 +5,21 @@ import { api } from '@/lib/api';
 import { useCountry } from '@/lib/country';
 import { Input } from './ui';
 
-export interface Place { label: string; main?: string; secondary?: string; lat: number; lng: number; city?: string; postalCode?: string; countryCode?: string; kind?: string }
+export interface Place { label: string; main?: string; secondary?: string; lat: number; lng: number; city?: string; postalCode?: string; countryCode?: string; kind?: string; radiusKm?: number }
 
-const KIND_ICON: Record<string, string> = { address: '📍', street: '🛣️', city: '🏙️', postcode: '🏷️', poi: '⭐' };
+const KIND_ICON: Record<string, string> = { address: '📍', street: '🛣️', city: '🏙️', postcode: '🏷️', poi: '⭐', region: '🗺️', department: '🗺️' };
 
 /**
- * Recherche d'adresse avec autocomplétion : adresse, rue, ville ou code postal, dans le pays choisi.
+ * Recherche d'adresse avec autocomplétion : adresse, rue, ville, code postal, département ou région, dans le pays choisi.
  * `near` : priorise les résultats proches (position actuelle). Clavier : ↑ ↓ Entrée Échap.
  */
-export function AddressSearch({ onPick, placeholder, near }: { onPick: (p: Place) => void; placeholder?: string; near?: { lat: number; lng: number } | null }) {
+export function AddressSearch({ onPick, placeholder, near, precise }: {
+  onPick: (p: Place) => void;
+  placeholder?: string;
+  near?: { lat: number; lng: number } | null;
+  /** Lieu précis attendu (ex. destination de remorquage) : régions et départements exclus */
+  precise?: boolean;
+}) {
   const { code, country } = useCountry();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Place[]>([]);
@@ -35,12 +41,12 @@ export function AddressSearch({ onPick, placeholder, near }: { onPick: (p: Place
     const t = setTimeout(() => {
       const bias = near ? `&lat=${near.lat.toFixed(3)}&lng=${near.lng.toFixed(3)}` : '';
       api<Place[]>(`/geo/search?q=${encodeURIComponent(query)}&country=${code}${bias}`)
-        .then((r) => { if (!cancelled) { setResults(r); setActive(0); setOpen(true); } })
+        .then((r) => { if (!cancelled) { setResults(precise ? r.filter((x) => x.kind !== 'region' && x.kind !== 'department') : r); setActive(0); setOpen(true); } })
         .catch(() => { if (!cancelled) setResults([]); })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 220);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [q, code, near?.lat, near?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, code, near?.lat, near?.lng, precise]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };

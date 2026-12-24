@@ -13,7 +13,8 @@ import { useApi } from '@/lib/hooks';
 import { blockerLabel, CATEGORY_ICONS, DOC_TYPES, VERIFICATION } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
-interface Me { id: string; documentsRequired?: boolean; kind: string; verificationStatus: string; availability: string; blockers: string[]; missingDocuments: string[]; serviceDocumentGaps: Array<{ name: string; missing: string[] }>; ratingAvg: number; ratingCount: number; activeVehicleId?: string; ownedVehicles: Array<{ id: string; plate: string; type: string }>; companyVehicles: Array<{ id: string; plate: string; type: string }>; company?: { legalName: string } }
+interface Me { id: string; documentsRequired?: boolean; kind: string; verificationStatus: string; availability: string; blockers: string[]; missingDocuments: string[]; serviceDocumentGaps: Array<{ name: string; missing: string[] }>; ratingAvg: number; ratingCount: number; activeVehicleId?: string; ownedVehicles: Array<{ id: string; plate: string; type: string }>; companyVehicles: Array<{ id: string; plate: string; type: string }>; company?: { legalName: string }; liveLocation?: LiveLocation }
+interface LiveLocation { enabled: boolean; radiusKm: number; source: 'GPS' | 'AREA' | null; lastLocationAt: string | null; active: boolean; maxAgeSec: number }
 interface Mission { id: string; reference: string; currency?: string; status: string; category: string; address: string; createdAt: string; service: { name: string }; vehicle: { brand: string; model: string }; quotes: Array<{ totalTtcCents: number; status: string }>; intervention?: { finalPriceCents: number | null; completedAt: string | null } | null }
 const agreedOf = (m: Mission) => m.quotes.find((q) => q.status === 'ACCEPTED')?.totalTtcCents ?? null;
 
@@ -60,31 +61,49 @@ function Dashboard() {
     { onResync: refresh },
   );
 
-  // Position périodique tant que le professionnel est en ligne (matching)
+  // Position périodique tant que le professionnel est en ligne ou en mission :
+  // - en ligne : réception des demandes autour de sa position (si activée) ;
+  // - en mission : le client suit son déplacement en direct.
   // + signal de présence chaque minute (sur ordinateur la position change rarement : sans ce signal,
   // le pro serait mis hors ligne au bout de 15 min et n'apparaîtrait plus « disponible » aux clients)
+  const [gps, setGps] = useState<{ at: number | null; error: string | null }>({ at: null, error: null });
+  const availability = me.data?.availability;
   useEffect(() => {
-    if (me.data?.availability !== 'EN_LIGNE') return;
+    if (!availability || availability === 'HORS_LIGNE') return;
     // Sans GPS (ordinateur, localisation refusée) : simple signal de présence
     if (!navigator.geolocation) {
+      setGps({ at: null, error: 'Localisation non disponible sur cet appareil.' });
       const beat = setInterval(() => void api('/providers/heartbeat', { body: {} }).catch(() => undefined), 60_000);
       return () => clearInterval(beat);
     }
     let last: { lat: number; lng: number } | null = null;
-    const send = (lat: number, lng: number) => {
+    let lastSent = 0;
+    let first = true;
+    const send = (lat: number, lng: number, force = false) => {
       last = { lat, lng };
-      void api('/providers/location', { body: { lat, lng } }).catch(() => undefined);
+      // Au plus un envoi toutes les 10 s (le GPS peut émettre plusieurs positions par seconde)
+      if (!force && Date.now() - lastSent < 10_000) return;
+      lastSent = Date.now();
+      void api('/providers/location', { body: { lat, lng } })
+        .then(() => {
+          setGps({ at: Date.now(), error: null });
+          if (first) { first = false; void me.reload(); }
+        })
+        .catch(() => undefined);
     };
-    const id = navigator.geolocation.watchPosition((p) => send(p.coords.latitude, p.coords.longitude), undefined, { enableHighAccuracy: true, maximumAge: 30_000 });
+    const onError = (e: GeolocationPositionError) => {
+      if (e.code === e.PERMISSION_DENIED) setGps((g) => ({ ...g, error: 'Localisation refusée : autorisez-la dans votre navigateur pour recevoir les demandes autour de vous.' }));
+    };
+    const id = navigator.geolocation.watchPosition((p) => send(p.coords.latitude, p.coords.longitude), onError, { enableHighAccuracy: true, maximumAge: 30_000 });
     const beat = setInterval(() => {
       navigator.geolocation.getCurrentPosition(
-        (p) => send(p.coords.latitude, p.coords.longitude),
-        () => { if (last) send(last.lat, last.lng); else void api('/providers/heartbeat', { body: {} }).catch(() => undefined); },
+        (p) => send(p.coords.latitude, p.coords.longitude, true),
+        (e) => { onError(e); if (last) send(last.lat, last.lng, true); else void api('/providers/heartbeat', { body: {} }).catch(() => undefined); },
         { maximumAge: 60_000, timeout: 15_000 },
       );
     }, 60_000);
     return () => { navigator.geolocation.clearWatch(id); clearInterval(beat); };
-  }, [me.data?.availability]);
+  }, [availability]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setAvailability = async (status: 'EN_LIGNE' | 'HORS_LIGNE', vehicleId?: string) => {
     setError(null);
@@ -174,6 +193,7 @@ function Dashboard() {
           </div>
         )}
       </Card>
+      {p.liveLocation && <LiveLocationCard live={p.liveLocation} availability={p.availability} gps={gps} onChanged={() => void me.reload()} />}
       <Alert>{error}</Alert>
 
       {offers.data && offers.data.length > 0 && (
@@ -257,5 +277,69 @@ function Reviews() {
         </Card>
       ))}
     </div>
+  );
+}
+
+const RADII = [5, 10, 20, 30, 50, 80, 100, 150];
+
+/** Réception des demandes autour de la position GPS en direct, en plus des zones d'intervention. */
+function LiveLocationCard({ live, availability, gps, onChanged }: { live: LiveLocation; availability: string; gps: { at: number | null; error: string | null }; onChanged: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  // Réglage affiché immédiatement (mise à jour optimiste), rétabli en cas d'erreur
+  const [local, setLocal] = useState({ enabled: live.enabled, radiusKm: live.radiusKm });
+  useEffect(() => setLocal({ enabled: live.enabled, radiusKm: live.radiusKm }), [live.enabled, live.radiusKm]);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const save = async (body: { enabled?: boolean; radiusKm?: number }) => {
+    const previous = local;
+    setLocal({ ...local, ...body });
+    setSaving(true);
+    setErr(null);
+    try {
+      await api('/providers/live-location', { method: 'PATCH', body });
+      onChanged();
+    } catch (e) {
+      setLocal(previous);
+      setErr((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const lastAt = Math.max(gps.at ?? 0, live.source === 'GPS' && live.lastLocationAt ? new Date(live.lastLocationAt).getTime() : 0);
+  const fresh = lastAt > 0 && Date.now() - lastAt <= live.maxAgeSec * 1000;
+  const ago = lastAt ? Math.max(0, Math.round((Date.now() - lastAt) / 60_000)) : null;
+  let status: { tone: 'green' | 'amber' | 'slate'; text: string };
+  if (!local.enabled) status = { tone: 'slate', text: 'Désactivé : vous recevez uniquement les demandes situées dans vos zones d’intervention.' };
+  else if (availability === 'HORS_LIGNE') status = { tone: 'slate', text: 'S’appliquera dès que vous passerez en ligne (votre position est partagée uniquement quand vous êtes en ligne).' };
+  else if (gps.error && !fresh) status = { tone: 'amber', text: `${gps.error} En attendant, seules vos zones d’intervention comptent.` };
+  else if (fresh && availability === 'OCCUPE') status = { tone: 'green', text: `Position GPS active — votre client suit votre arrivée (mise à jour ${ago ? `il y a ${ago} min` : 'à l’instant'}).` };
+  else if (fresh) status = { tone: 'green', text: `Position GPS active — vous recevez les demandes à moins de ${local.radiusKm} km de vous (mise à jour ${ago ? `il y a ${ago} min` : 'à l’instant'}).` };
+  else status = { tone: 'amber', text: 'En attente de votre position GPS… Autorisez la localisation. En attendant, seules vos zones d’intervention comptent.' };
+  const radii = RADII.includes(local.radiusKm) ? RADII : [...RADII, local.radiusKm].sort((a, b) => a - b);
+  return (
+    <Card className="mb-6 space-y-3" data-testid="live-location">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="flex items-center gap-3 font-semibold">
+          <input type="checkbox" className="h-5 w-5 accent-brand-600" checked={local.enabled} disabled={saving} onChange={(e) => void save({ enabled: e.target.checked })} />
+          📡 Recevoir les demandes autour de ma position actuelle
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          Jusqu’à
+          <select aria-label="Distance maximale" className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" value={local.radiusKm} disabled={saving || !local.enabled} onChange={(e) => void save({ radiusKm: Number(e.target.value) })}>
+            {radii.map((r) => <option key={r} value={r}>{r} km</option>)}
+          </select>
+        </label>
+      </div>
+      <div className={`flex items-start gap-2 text-sm ${status.tone === 'green' ? 'text-emerald-700' : status.tone === 'amber' ? 'text-amber-700' : 'text-slate-500'}`}>
+        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${status.tone === 'green' ? 'animate-pulse bg-emerald-500' : status.tone === 'amber' ? 'bg-amber-500' : 'bg-slate-400'}`} />
+        <span>{status.text}</span>
+      </div>
+      <p className="text-xs text-slate-500">Vos zones d’intervention restent prises en compte. Sur autoroute, seules les zones autorisées comptent. Les clients ne voient qu’une position approximative avant d’avoir accepté une mission avec vous.</p>
+      <Alert>{err}</Alert>
+    </Card>
   );
 }
