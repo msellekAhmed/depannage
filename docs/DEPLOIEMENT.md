@@ -165,13 +165,13 @@ cd /opt/depannage && git pull && bash deploy/build-android.sh
 La première fois, comptez 10 à 20 minutes ; les suivantes sont plus rapides grâce aux caches. Le script :
 - crée au premier lancement la **clé de signature** dans `/opt/towzly-android/` (hors du dépôt Git) ;
 - construit l'application pour `https://api.<DOMAIN>` (lu dans `deploy/.env`) ;
-- produit dans `/opt/towzly-android/builds/` un fichier **`.aab`** (pour Google Play) et un **`.apk`** (pour tester sur un téléphone) ;
+- produit dans `/opt/towzly-android-builds/` un fichier **`.aab`** (pour Google Play) et un **`.apk`** (pour tester sur un téléphone) ;
 - numérote chaque version avec le nombre de commits : un nouveau `git pull` donne un numéro plus grand, comme l'exige Google Play.
 
 Récupérez les fichiers sur votre ordinateur (commande à lancer **sur votre ordinateur**) :
 
 ```bash
-scp "ubuntu@IP_DU_SERVEUR:/opt/towzly-android/builds/*" .
+scp "ubuntu@IP_DU_SERVEUR:/opt/towzly-android-builds/*" .
 ```
 
 ⚠ **Sauvegardez une fois la clé de signature** hors du serveur (gestionnaire de mots de passe ou clé USB). Sur le serveur, en root :

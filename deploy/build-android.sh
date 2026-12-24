@@ -9,7 +9,7 @@
 set -euo pipefail
 APP_DIR="${APP_DIR:-/opt/depannage}"
 KEY_DIR="${KEY_DIR:-/opt/towzly-android}"
-OUT_DIR="${OUT_DIR:-$KEY_DIR/builds}"
+OUT_DIR="${OUT_DIR:-/opt/towzly-android-builds}"  # lisible par l'utilisateur ubuntu (scp), contrairement à $KEY_DIR
 IMAGE="${FLUTTER_IMAGE:-instrumentisto/flutter:3.27.1}"
 # Options docker run supplémentaires (rarement utile, ex. réseau d'un proxy d'entreprise)
 read -r -a EXTRA <<< "${DOCKER_RUN_ARGS:-}"
