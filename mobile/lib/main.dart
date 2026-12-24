@@ -115,6 +115,8 @@ class StaffScreen extends StatelessWidget {
           OutlinedButton(onPressed: () => Api.I.logout(), child: const Text('Se déconnecter')),
           const SizedBox(height: 20),
           const Text('Pour tester l’application, créez un compte client ou dépanneur avec un autre numéro de téléphone.', style: TextStyle(color: Colors.black54)),
+          const SizedBox(height: 20),
+          const Text('Version ${AppConfig.appVersion}', style: TextStyle(color: Colors.black38, fontSize: 11)),
         ]),
       ),
     );
@@ -123,54 +125,98 @@ class StaffScreen extends StatelessWidget {
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
+
+  static const steps = [
+    (Icons.location_on_rounded, '1', 'Signalez\nla panne'),
+    (Icons.map_rounded, '2', 'Choisissez\nun dépanneur'),
+    (Icons.local_shipping_rounded, '3', 'Suivez\nson arrivée'),
+  ];
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Brand.sand,
-        // Défilement si l'écran est petit ou le texte agrandi ; marges système (encoche, barre de navigation) respectées.
+        // Contenu centré verticalement ; défilement si l'écran est petit ou le texte agrandi ;
+        // marges système (encoche, barre de navigation) respectées.
         body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const HazardStripe(),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/towzly-logo.png', width: 150, semanticLabel: 'Towzly')),
-                          const Spacer(),
-                          const Text.rich(
-                              TextSpan(children: [
-                                TextSpan(text: 'Votre voiture est en panne ou accidentée ?\n'),
-                                TextSpan(text: 'Towzly', style: TextStyle(color: Brand.coral)),
-                                TextSpan(text: ' arrive.'),
-                              ]),
-                              style: TextStyle(color: Brand.petrol, fontSize: 30, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1)),
-                          const SizedBox(height: 14),
-                          const Text('Un dépannage automobile à portée de main. Trouvez un professionnel près de vous, comparez les tarifs et suivez son arrivée, gratuitement.',
-                              style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
-                          const Spacer(),
-                          FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: Brand.coral, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(58)),
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(guest: true))),
-                            child: const Text('Demander un dépannage', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                          ),
-                          const SizedBox(height: 10),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(52)),
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                            child: const Text('J’ai déjà un compte (client ou dépanneur)'),
-                          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const HazardStripe(),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight - 32),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Center(child: Image.asset('assets/brand/towzly-logo.png', width: 140, semanticLabel: 'Towzly')),
+                      const SizedBox(height: 28),
+                      const Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: 'En panne ?\n'),
+                          TextSpan(text: 'Towzly', style: TextStyle(color: Brand.coral)),
+                          TextSpan(text: ' arrive.'),
                         ]),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Brand.petrol, fontSize: 30, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -1),
                       ),
-                    ),
-                  ]),
+                      const SizedBox(height: 10),
+                      const Text('Un dépanneur près de vous, suivi en direct.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
+                      const SizedBox(height: 28),
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final (icon, n, label) in steps) Expanded(child: _Step(icon: icon, number: n, label: label)),
+                      ]),
+                      const SizedBox(height: 32),
+                      FilledButton(
+                        key: const Key('welcome-order'),
+                        style: FilledButton.styleFrom(backgroundColor: Brand.coral, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(56)),
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(guest: true))),
+                        child: const Text('Demander un dépannage', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        key: const Key('welcome-login'),
+                        style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(50)),
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                        child: const Text('J’ai déjà un compte', textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text('Version ${AppConfig.appVersion}', textAlign: TextAlign.center, style: TextStyle(color: Colors.black38, fontSize: 11)),
+                    ]),
+                  ),
                 ),
               ),
             ),
-          ),
+          ]),
         ),
       );
+}
+
+/// Une étape illustrée de l'accueil : pastille avec icône et numéro, libellé court.
+class _Step extends StatelessWidget {
+  final IconData icon;
+  final String number, label;
+  const _Step({required this.icon, required this.number, required this.label});
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Brand.sandLine, width: 2)),
+            child: Icon(icon, color: Brand.teal, size: 30),
+          ),
+          Positioned(
+            right: -4,
+            top: -4,
+            child: Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: Brand.coral, shape: BoxShape.circle),
+              child: Text(number, textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Brand.petrol, fontSize: 13, fontWeight: FontWeight.w600, height: 1.2)),
+      ]);
 }

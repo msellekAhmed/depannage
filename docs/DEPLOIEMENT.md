@@ -159,10 +159,11 @@ Les applications doivent pointer vers l'API en HTTPS. La version publiée refuse
 Rien à installer : la construction se fait dans Docker, sur le serveur de production. En root :
 
 ```bash
-cd /opt/depannage && git pull && bash deploy/build-android.sh
+bash /opt/depannage/deploy/build-android.sh
 ```
 
 La première fois, comptez 10 à 20 minutes ; les suivantes sont plus rapides grâce aux caches. Le script :
+- récupère la dernière version du code (`git pull`) ;
 - crée au premier lancement la **clé de signature** dans `/opt/towzly-android/` (hors du dépôt Git) ;
 - construit l'application pour `https://api.<DOMAIN>` (lu dans `deploy/.env`) ;
 - produit dans `/opt/towzly-android-builds/` un fichier **`.aab`** (pour Google Play) et un **`.apk`** (pour tester sur un téléphone) ;

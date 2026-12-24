@@ -61,8 +61,12 @@ class Api extends ChangeNotifier {
 
   Future<void> setSession(Map<String, dynamic> s) async {
     _apply(s);
-    await _storage.write(key: 'session', value: jsonEncode(s));
     notifyListeners();
+    try {
+      await _storage.write(key: 'session', value: jsonEncode(s));
+    } catch (_) {
+      // Trousseau indisponible : la session reste valable jusqu'à la fermeture de l'application.
+    }
   }
 
   Future<void> logout() async {
@@ -78,8 +82,10 @@ class Api extends ChangeNotifier {
     accessToken = null;
     _refreshToken = null;
     user = null;
-    await _storage.delete(key: 'session');
     notifyListeners();
+    try {
+      await _storage.delete(key: 'session');
+    } catch (_) {}
   }
 
   Future<bool> _refresh() {

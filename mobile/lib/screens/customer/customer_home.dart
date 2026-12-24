@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
 import '../../widgets/common.dart';
@@ -37,6 +38,7 @@ class _CustomerHomeState extends State<CustomerHome> {
           PopupMenuItem(value: 'vehicles', child: Text('Mes véhicules')),
           PopupMenuItem(value: 'delete', child: Text('Supprimer mon compte')),
           PopupMenuItem(value: 'logout', child: Text('Déconnexion')),
+          PopupMenuItem(enabled: false, child: Text('Version ${AppConfig.appVersion}', style: TextStyle(fontSize: 12))),
         ]),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: order, icon: const Icon(Icons.car_repair), label: const Text('Demander un dépannage')),

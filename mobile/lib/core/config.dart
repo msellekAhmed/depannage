@@ -11,5 +11,7 @@ class AppConfig {
     const w = String.fromEnvironment('WEB_URL');
     return w.isNotEmpty ? w : apiUrl.replaceFirst('://api.', '://');
   }
+  /// Version affichée (accueil, menus) : injectée par deploy/build-android.sh, ex. « 1.0.0 (22) ».
+  static const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'développement');
   static const tilesAttribution = String.fromEnvironment('MAP_ATTRIBUTION', defaultValue: '© CARTO © OpenStreetMap');
 }

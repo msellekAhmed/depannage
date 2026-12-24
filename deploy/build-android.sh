@@ -11,6 +11,14 @@ APP_DIR="${APP_DIR:-/opt/depannage}"
 KEY_DIR="${KEY_DIR:-/opt/towzly-android}"
 OUT_DIR="${OUT_DIR:-/opt/towzly-android-builds}"  # lisible par l'utilisateur ubuntu (scp), contrairement à $KEY_DIR
 IMAGE="${FLUTTER_IMAGE:-instrumentisto/flutter:3.27.1}"
+
+# Toujours construire la dernière version publiée (NO_PULL=1 pour construire le code tel quel),
+# puis relancer le script à jour.
+if [ "${NO_PULL:-}" != 1 ]; then
+  echo "▶ Récupération de la dernière version du code"
+  git -C "$APP_DIR" pull --ff-only
+  NO_PULL=1 exec bash "$APP_DIR/deploy/build-android.sh" "$@"
+fi
 # Options docker run supplémentaires (rarement utile, ex. réseau d'un proxy d'entreprise)
 read -r -a EXTRA <<< "${DOCKER_RUN_ARGS:-}"
 
@@ -62,7 +70,7 @@ docker run --rm "${EXTRA[@]}" \
   -e API_URL="$API_URL" -e MAP_TILES_URL="$MAP_TILES_URL" -e MAP_ATTRIBUTION="$MAP_ATTRIBUTION" \
   -e VERSION_NAME="$VERSION_NAME" -e BUILD_NUMBER="$BUILD_NUMBER" \
   -w /app "$IMAGE" bash -c 'set -e
-    set -- --release --build-name="$VERSION_NAME" --build-number="$BUILD_NUMBER" --dart-define=API_URL="$API_URL"
+    set -- --release --build-name="$VERSION_NAME" --build-number="$BUILD_NUMBER" --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME ($BUILD_NUMBER)"
     [ -n "$MAP_TILES_URL" ] && set -- "$@" --dart-define=MAP_TILES_URL="$MAP_TILES_URL"
     [ -n "$MAP_ATTRIBUTION" ] && set -- "$@" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION"
     flutter config --no-analytics >/dev/null

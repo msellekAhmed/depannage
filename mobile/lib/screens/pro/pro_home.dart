@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/api.dart';
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
 import '../../core/theme.dart';
@@ -174,7 +175,10 @@ class _ProHomeState extends State<ProHome> {
         PopupMenuButton<String>(
           key: const Key('pro-menu'),
           onSelected: (v) async { if (v == 'delete') await confirmDeleteAccount(context); },
-          itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Supprimer mon compte'))],
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'delete', child: Text('Supprimer mon compte')),
+            PopupMenuItem(enabled: false, child: Text('Version ${AppConfig.appVersion}', style: TextStyle(fontSize: 12))),
+          ],
         ),
       ]),
       bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [

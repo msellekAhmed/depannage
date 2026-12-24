@@ -58,7 +58,7 @@ void main() {
     t.view.physicalSize = const Size(360, 760);
     addTearDown(t.view.reset);
     await t.pumpWidget(const DepannageApp());
-    final open = find.text('J’ai déjà un compte (client ou dépanneur)');
+    final open = find.text('J’ai déjà un compte');
     await t.ensureVisible(open);
     await t.tap(open);
     await settle(t);
@@ -106,6 +106,39 @@ void main() {
     Api.I.dio.interceptors.add(InterceptorsWrapper(onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: 'pas du JSON'))));
     await openLogin(t);
     expect(find.text('Connexion impossible, réessayez dans un instant.'), findsOneWidget);
+    await finish(t);
+  });
+
+  Future<void> startWith(WidgetTester t, List<String> roles) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(360, 760);
+    addTearDown(t.view.reset);
+    Api.I.user = SessionUser.fromJson(Map<String, dynamic>.from(session(roles)['user'] as Map));
+    Api.I.accessToken = 'a';
+    Api.I.dio.interceptors.add(InterceptorsWrapper(onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: o.path == '/requests' ? <dynamic>[] : <String, dynamic>{}))));
+    await t.pumpWidget(const DepannageApp());
+    await settle(t);
+  }
+
+  testWidgets('session admin déjà enregistrée (mise à jour de l’appli) : écran admin, déconnexion possible', (t) async {
+    await startWith(t, ['ADMIN']);
+    expect(find.text('Compte d’administration'), findsOneWidget);
+    expect(find.text('Bonjour Ahmed'), findsNothing, reason: 'un admin ne doit pas arriver sur l’accueil client');
+    await t.tap(find.text('Se déconnecter'));
+    await settle(t);
+    expect(find.byKey(const Key('welcome-login')), findsOneWidget);
+    expect(Api.I.user, isNull);
+    await finish(t);
+  });
+
+  testWidgets('session client enregistrée : déconnexion depuis le menu', (t) async {
+    await startWith(t, ['CUSTOMER']);
+    expect(find.text('Bonjour Ahmed'), findsOneWidget);
+    await t.tap(find.byType(PopupMenuButton<String>));
+    await settle(t);
+    await t.tap(find.text('Déconnexion'));
+    await settle(t);
+    expect(find.byKey(const Key('welcome-login')), findsOneWidget);
     await finish(t);
   });
 }
