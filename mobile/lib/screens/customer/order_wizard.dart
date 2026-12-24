@@ -253,7 +253,7 @@ class _OrderWizardState extends State<OrderWizard> {
           const SizedBox(height: 8),
           TextField(controller: TextEditingController(text: address), onChanged: (v) => address = v, decoration: const InputDecoration(labelText: 'Adresse ou repère')),
           const SizedBox(height: 12),
-          DropdownButtonFormField(value: locationType, decoration: const InputDecoration(labelText: 'Type d’emplacement'), items: [for (final e in locationTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => locationType = v!)),
+          DropdownButtonFormField(isExpanded: true, value: locationType, decoration: const InputDecoration(labelText: 'Type d’emplacement'), items: [for (final e in locationTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))], onChanged: (v) => setState(() => locationType = v!)),
           if (locationType == 'HIGHWAY') Padding(padding: const EdgeInsets.only(top: 8), child: InfoBanner(countryCode == 'FR' ? 'Sur autoroute, seuls les dépanneurs agréés interviennent, au tarif réglementé.' : 'Sur autoroute, mettez-vous en sécurité derrière la glissière.')),
           if (locationType == 'UNDERGROUND_PARKING') const Padding(padding: EdgeInsets.only(top: 8), child: InfoBanner('Parking souterrain : précisez le niveau et la hauteur maximale si affichée.')),
           const SizedBox(height: 12),

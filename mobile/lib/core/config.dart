@@ -6,5 +6,10 @@ class AppConfig {
   /// Fond de carte (raster). Par défaut CARTO Voyager (style clair et moderne) ; en production, préférer un
   /// fournisseur sous contrat (MapTiler, Stadia…) via --dart-define=MAP_TILES_URL=...
   static const tilesUrl = String.fromEnvironment('MAP_TILES_URL', defaultValue: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png');
+  /// Site web (administration, compte) : WEB_URL, sinon déduit de l'API (https://api.towzly.com → https://towzly.com).
+  static String get webUrl {
+    const w = String.fromEnvironment('WEB_URL');
+    return w.isNotEmpty ? w : apiUrl.replaceFirst('://api.', '://');
+  }
   static const tilesAttribution = String.fromEnvironment('MAP_ATTRIBUTION', defaultValue: '© CARTO © OpenStreetMap');
 }

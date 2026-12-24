@@ -29,6 +29,8 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connexion impossible, réessayez dans un instant.')));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -42,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(controller: id, decoration: const InputDecoration(labelText: 'Téléphone ou e-mail'), autofillHints: const [AutofillHints.username]),
             const SizedBox(height: 12),
             TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe'), obscureText: true, autofillHints: const [AutofillHints.password]),
-            if (needMfa) ...[const SizedBox(height: 12), TextField(controller: mfa, decoration: const InputDecoration(labelText: 'Code d’authentification'), keyboardType: TextInputType.number, maxLength: 6)],
+            if (needMfa) ...[const SizedBox(height: 12), TextField(key: const Key('mfa-code'), controller: mfa, autofocus: true, decoration: const InputDecoration(labelText: 'Code d’authentification (6 chiffres)', helperText: 'Code affiché par votre application d’authentification'), keyboardType: TextInputType.number, maxLength: 6, onSubmitted: (_) => login())],
             const SizedBox(height: 20),
             BusyButton('Se connecter', busy: busy, onPressed: login),
             TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())), child: const Text('Créer un compte')),

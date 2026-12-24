@@ -274,7 +274,7 @@ extension on _ProHomeState {
         title: const Text('Recevoir les demandes autour de ma position actuelle', style: TextStyle(fontWeight: FontWeight.w600)),
         secondary: const Icon(Icons.my_location),
       ),
-      Row(children: [
+      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
         const Text('Jusqu’à '),
         DropdownButton<int>(
           key: const Key('live-location-radius'),
@@ -402,7 +402,16 @@ class _Earnings extends StatelessWidget {
             ('Frais plateforme', eur(e['platformFeesCents'])),
             ('Note moyenne', '★ ${e['rating']['avg'] ?? '—'} (${e['rating']['count']})'),
           ])
-            Card(child: ListTile(title: Text(l), trailing: Text(v, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)))),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(l)),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(v, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                ]),
+              ),
+            ),
         ]),
       );
 }

@@ -97,8 +97,16 @@ class _MapViewState extends State<MapView> {
                     ),
                   ),
               ]),
-              const SimpleAttributionWidget(source: Text('OpenStreetMap')),
-              SimpleAttributionWidget(source: const Text(AppConfig.tilesAttribution, style: TextStyle(fontSize: 10)), backgroundColor: Colors.white70),
+              // Mention obligatoire du fournisseur de carte : une seule, compacte, qui passe à la ligne sur petit écran.
+              Align(
+                alignment: Alignment.bottomRight,
+                child: Container(
+                  margin: const EdgeInsets.all(3),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(4)),
+                  child: Text(AppConfig.tilesAttribution, style: const TextStyle(fontSize: 10, color: Colors.black87), textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2)),
+                ),
+              ),
             ],
           ),
         ),
