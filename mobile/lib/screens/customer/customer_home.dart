@@ -31,13 +31,7 @@ class _CustomerHomeState extends State<CustomerHome> {
         if (widget.onSwitchMode != null) IconButton(tooltip: 'Mode professionnel', icon: const Icon(Icons.local_shipping), onPressed: widget.onSwitchMode),
         PopupMenuButton<String>(onSelected: (v) async {
           if (v == 'vehicles') Navigator.push(context, MaterialPageRoute(builder: (_) => const VehiclesScreen()));
-          if (v == 'delete') {
-            final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Supprimer mon compte ?'), content: const Text('Vos données personnelles seront anonymisées ; les factures sont conservées conformément à la loi.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer'))]));
-            if (ok == true && context.mounted) {
-              final r = await runAction(context, () => Api.I.delete('/auth/account'));
-              if (r != null) await Api.I.logout();
-            }
-          }
+          if (v == 'delete') await confirmDeleteAccount(context);
           if (v == 'logout') await Api.I.logout();
         }, itemBuilder: (_) => const [
           PopupMenuItem(value: 'vehicles', child: Text('Mes véhicules')),

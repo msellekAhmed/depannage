@@ -12,7 +12,7 @@ Internet ──443──▶ Caddy (HTTPS automatique Let's Encrypt)
 Sauvegarde chaque nuit (base + fichiers) sur le serveur et, si configuré, hors du serveur.
 ```
 
-Les fichiers sont dans `deploy/` : `docker-compose.prod.yml`, `Caddyfile`, `.env.example`, `install.sh`, `deploy.sh`, `backup.sh`, `restore.sh`.
+Les fichiers sont dans `deploy/` : `docker-compose.prod.yml`, `Caddyfile`, `.env.example`, `install.sh`, `deploy.sh`, `backup.sh`, `restore.sh`, `build-android.sh`.
 
 ---
 
@@ -154,22 +154,62 @@ cd /opt/depannage/deploy && docker compose -f docker-compose.prod.yml ps
 
 Les applications doivent pointer vers l'API en HTTPS. La version publiée refuse le HTTP non chiffré.
 
-Android :
+### Android : construction sur le serveur
+
+Rien à installer : la construction se fait dans Docker, sur le serveur de production. En root :
 
 ```bash
-flutter build appbundle --release --dart-define=API_URL=https://api.towzly.com
+cd /opt/depannage && git pull && bash deploy/build-android.sh
 ```
 
-iOS (depuis un Mac avec Xcode) :
+La première fois, comptez 10 à 20 minutes ; les suivantes sont plus rapides grâce aux caches. Le script :
+- crée au premier lancement la **clé de signature** dans `/opt/towzly-android/` (hors du dépôt Git) ;
+- construit l'application pour `https://api.<DOMAIN>` (lu dans `deploy/.env`) ;
+- produit dans `/opt/towzly-android/builds/` un fichier **`.aab`** (pour Google Play) et un **`.apk`** (pour tester sur un téléphone) ;
+- numérote chaque version avec le nombre de commits : un nouveau `git pull` donne un numéro plus grand, comme l'exige Google Play.
+
+Récupérez les fichiers sur votre ordinateur (commande à lancer **sur votre ordinateur**) :
+
+```bash
+scp "ubuntu@IP_DU_SERVEUR:/opt/towzly-android/builds/*" .
+```
+
+⚠ **Sauvegardez une fois la clé de signature** hors du serveur (gestionnaire de mots de passe ou clé USB). Sur le serveur, en root :
+
+```bash
+tar -czf /home/ubuntu/towzly-android-cle.tgz -C /opt towzly-android/upload-keystore.jks towzly-android/key.properties && chown ubuntu /home/ubuntu/towzly-android-cle.tgz
+```
+
+puis, sur votre ordinateur :
+
+```bash
+scp ubuntu@IP_DU_SERVEUR:towzly-android-cle.tgz .
+```
+
+et supprimez la copie du serveur (`rm /home/ubuntu/towzly-android-cle.tgz`). Avec la « signature d'application par Google Play » (activée par défaut), cette clé ne sert qu'à envoyer les mises à jour : en cas de perte, Google peut la réinitialiser, mais cela prend quelques jours.
+
+### Android : publication sur Google Play
+
+1. Créez un compte développeur sur play.google.com/console (25 $ une seule fois). La vérification d'identité de Google peut prendre quelques jours. Les **comptes personnels récents** doivent faire un test fermé avec au moins 12 testeurs pendant 14 jours avant de pouvoir publier ; un **compte d'organisation** (avec numéro D-U-N-S) en est dispensé.
+2. *Créer une application* : nom « Towzly », langue française, application gratuite.
+3. *Tester et publier › Tests internes › Créer une release* : importez le fichier `.aab`, ajoutez votre adresse e-mail dans les testeurs, puis installez l'application depuis le lien de test.
+4. Avant la publication, renseignez dans *Contenu de l'application* :
+   - **Règles de confidentialité** : `https://<DOMAIN>/legal/confidentialite` (à compléter avec vos informations) ;
+   - **Suppression du compte** : `https://<DOMAIN>/compte` (aussi possible dans l'application, menu ⋮) ;
+   - **Sécurité des données** : nom, téléphone, e-mail, position précise (au premier plan uniquement, pour la demande de dépannage et le suivi du dépanneur), photos ; données chiffrées en transit ; aucune donnée vendue ni partagée à des fins publicitaires ;
+   - **Accès à l'application** : un compte de test client et un compte de test dépanneur pour l'équipe de Google (le code SMS doit pouvoir être reçu ; donnez un numéro que vous contrôlez ou contactez-les) ;
+   - classification du contenu, public cible (adultes), catégorie « Auto et véhicules ».
+
+### iOS (depuis un Mac avec Xcode)
 
 ```bash
 flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 ```
 
-Avant de publier :
+### À prévoir
+
 - comptes développeur : Google Play (25 $ une seule fois) et Apple Developer (99 $ par an) ;
-- identifiant d'application définitif (actuellement `com.towzly.app`), icône, clé de signature Android ;
-- fond de carte mobile : CARTO demande une licence pour un usage commercial. Prenez une clé MapTiler ou Stadia, puis ajoutez `--dart-define=MAP_TILES_URL=…` ;
+- fond de carte mobile : CARTO demande une licence pour un usage commercial. Prenez une clé MapTiler ou Stadia et renseignez `MAP_TILES_URL` (et `MAP_ATTRIBUTION`) dans `deploy/.env` : `build-android.sh` les reprend ;
 - notifications push : projet Firebase (`google-services.json`, `GoogleService-Info.plist`) et `FCM_SERVICE_ACCOUNT_B64` côté serveur.
 
 ## 10. Avant l'ouverture au public

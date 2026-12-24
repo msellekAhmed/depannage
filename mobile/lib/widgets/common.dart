@@ -167,3 +167,21 @@ class EstimateTicket extends StatelessWidget {
     );
   }
 }
+
+/// Suppression du compte (exigée par Google Play et l'App Store) : confirmation, appel API, déconnexion.
+Future<void> confirmDeleteAccount(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Supprimer mon compte ?'),
+      content: const Text('Vos données personnelles seront anonymisées ; l’historique des interventions est conservé de façon anonyme. Cette action est définitive.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+        TextButton(key: const Key('confirm-delete-account'), onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final r = await runAction(context, () => Api.I.delete('/auth/account'));
+  if (r != null) await Api.I.logout();
+}

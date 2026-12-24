@@ -167,10 +167,15 @@ class _ProHomeState extends State<ProHome> {
     return Scaffold(
       appBar: AppBar(title: const Text('Espace professionnel'), actions: [
         if (widget.onSwitchMode != null) IconButton(tooltip: 'Mode client', icon: const Icon(Icons.person), onPressed: widget.onSwitchMode),
-        IconButton(icon: const Icon(Icons.logout), onPressed: () async {
+        IconButton(icon: const Icon(Icons.logout), tooltip: 'Déconnexion', onPressed: () async {
           if (me?['availability'] == 'EN_LIGNE') await Api.I.patch('/providers/availability', {'status': 'HORS_LIGNE'}).catchError((_) => null);
           await Api.I.logout();
         }),
+        PopupMenuButton<String>(
+          key: const Key('pro-menu'),
+          onSelected: (v) async { if (v == 'delete') await confirmDeleteAccount(context); },
+          itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Supprimer mon compte'))],
+        ),
       ]),
       bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
         NavigationDestination(icon: Icon(Icons.dashboard), label: 'Missions'),

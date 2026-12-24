@@ -15,7 +15,7 @@ const PAGES: Record<string, { title: string; body: string[] }> = {
     title: 'Politique de confidentialité',
     body: [
       'Données traitées : identité, téléphone, e-mail, véhicule, localisation de l’intervention, photos, échanges et montants déclarés à la clôture de l’intervention. Aucune donnée bancaire n’est collectée.',
-      'La position du dépanneur n’est partagée avec le client que pendant la mission ; les historiques de position sont purgés après la durée de conservation paramétrée (30 jours par défaut).',
+      'Lorsqu’il est en ligne, la position du dépanneur sert à lui proposer les demandes proches et n’apparaît qu’approximativement (à environ 1 km) sur la carte des dépanneurs ; sa position précise n’est partagée avec le client que pendant la mission. La position n’est jamais collectée hors ligne ni en arrière-plan ; les historiques de position sont purgés après la durée de conservation paramétrée (30 jours par défaut).',
       'Les justificatifs professionnels sont accessibles uniquement à l’équipe de vérification.',
       'Vous disposez de droits d’accès, de rectification, d’effacement et de portabilité. La suppression du compte anonymise vos données, l’historique des interventions étant conservé de façon anonyme.',
       'Document à faire valider par le DPO / un juriste avant mise en production.',
