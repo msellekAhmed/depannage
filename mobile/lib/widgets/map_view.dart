@@ -64,7 +64,13 @@ class _MapViewState extends State<MapView> {
               onTap: widget.onTap == null ? null : (_, p) => widget.onTap!(p),
             ),
             children: [
-              TileLayer(urlTemplate: AppConfig.tilesUrl, subdomains: const ['a', 'b', 'c', 'd'], retinaMode: RetinaMode.isHighDensity(context), userAgentPackageName: 'com.towzly.app'),
+              TileLayer(
+                urlTemplate: AppConfig.tilesUrl,
+                subdomains: AppConfig.tilesUrl.contains('{s}') ? const ['a', 'b', 'c', 'd'] : const [],
+                // Tuiles haute densité seulement si le fournisseur les sert ({r}) : sinon 4 fois plus de requêtes
+                retinaMode: AppConfig.tilesUrl.contains('{r}') && RetinaMode.isHighDensity(context),
+                userAgentPackageName: 'com.towzly.app',
+              ),
               if (widget.trail != null && widget.trail!.length > 1) PolylineLayer(polylines: [Polyline(points: widget.trail!, color: Brand.teal.withValues(alpha: .8), strokeWidth: 5)]),
               if (widget.line != null && widget.line!.length > 1)
                 PolylineLayer(polylines: [

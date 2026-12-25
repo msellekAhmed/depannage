@@ -153,7 +153,7 @@ Guide pas à pas (nom de domaine, serveur unique, HTTPS, SMS, sauvegardes, appli
 | Notifications push | Temps réel Socket.IO uniquement | `FCM_SERVICE_ACCOUNT_B64` + configuration Firebase (google-services.json / GoogleService-Info.plist) |
 | Itinéraires / ETA | Estimation à vol d'oiseau | `ROUTING_PROVIDER=google` ou `mapbox` + clé |
 | Cartes (web) | Carte vectorielle OpenFreeMap (`NEXT_PUBLIC_MAP_STYLE_URL`), libellés en français ; repli raster CARTO | Style MapLibre de votre choix (MapTiler, Stadia, OpenFreeMap…) |
-| Cartes (mobile) | Tuiles raster CARTO Voyager | `--dart-define MAP_TILES_URL=…` avec un fournisseur sous contrat (l'usage commercial de CARTO nécessite une licence) |
+| Cartes (mobile) | Tuiles raster OpenStreetMap (gratuites, sans clé, usage raisonnable, cache activé) | `MAP_TILES_URL` / `MAP_ATTRIBUTION` dans `deploy/.env` avec un fournisseur sous contrat quand le trafic grandit |
 | Adresses | France : Géoplateforme IGN / BAN (`GEOCODER_FR_URL`) ; autres pays : Photon (`GEOCODER_PHOTON_URL`) | Idem, ou `GEOCODER_PROVIDER=google`/`mapbox` + clé |
 | Stockage des fichiers | Disque local (`STORAGE_DIR`) | Stockage objet chiffré |
 

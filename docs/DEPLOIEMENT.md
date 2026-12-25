@@ -210,7 +210,7 @@ flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 ### À prévoir
 
 - comptes développeur : Google Play (25 $ une seule fois) et Apple Developer (99 $ par an) ;
-- fond de carte mobile : CARTO demande une licence pour un usage commercial. Prenez une clé MapTiler ou Stadia et renseignez `MAP_TILES_URL` (et `MAP_ATTRIBUTION`) dans `deploy/.env` : `build-android.sh` les reprend ;
+- fond de carte mobile : par défaut les tuiles d'OpenStreetMap (gratuites, sans clé, mention « © les contributeurs OpenStreetMap » affichée, cache activé). Leurs règles interdisent un usage intensif : quand le trafic grandit, prenez une offre MapTiler ou Stadia et renseignez `MAP_TILES_URL` (et `MAP_ATTRIBUTION`) dans `deploy/.env`, `build-android.sh` les reprend ;
 - notifications push : projet Firebase (`google-services.json`, `GoogleService-Info.plist`) et `FCM_SERVICE_ACCOUNT_B64` côté serveur.
 
 ## 10. Avant l'ouverture au public
