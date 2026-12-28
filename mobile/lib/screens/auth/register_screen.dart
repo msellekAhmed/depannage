@@ -6,7 +6,7 @@ import '../../core/api.dart';
 import '../../widgets/common.dart';
 import 'otp_screen.dart';
 
-/// Inscription client, ou commande sans compte (guest = true) : nom + téléphone vérifié par SMS.
+/// Inscription client, ou commande sans compte (guest = true) : nom, téléphone et e-mail, vérifié par un code envoyé par e-mail.
 class RegisterScreen extends StatefulWidget {
   final bool guest;
   const RegisterScreen({super.key, this.guest = false});
@@ -21,14 +21,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> submit() async {
     setState(() => busy = true);
     final body = {
-      'firstName': first.text.trim(), 'lastName': last.text.trim(), 'phone': phone.text.trim(), 'acceptTerms': terms, 'acceptPrivacy': privacy,
-      if (!widget.guest) ...{'email': email.text.trim(), 'password': pwd.text},
+      'firstName': first.text.trim(), 'lastName': last.text.trim(), 'phone': phone.text.trim(), 'email': email.text.trim(), 'acceptTerms': terms, 'acceptPrivacy': privacy,
+      if (!widget.guest) 'password': pwd.text,
     };
     final r = await runAction(context, () => Api.I.post(widget.guest ? '/auth/guest/start' : '/auth/register', body));
     if (mounted) setState(() => busy = false);
     if (r is Map && mounted) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => OtpScreen(
-            phone: phone.text.trim(), devCode: r['devCode'],
+            phone: r['phone'] ?? phone.text.trim(), devCode: r['devCode'], channel: r['channel'], sentTo: r['sentTo'],
             verifyPath: widget.guest ? '/auth/guest/verify' : '/auth/verify-phone',
             resendPath: widget.guest ? '/auth/guest/start' : '/auth/send-otp',
             resendBody: widget.guest ? body : const {},
@@ -43,8 +43,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
           TextField(controller: first, decoration: const InputDecoration(labelText: 'Prénom')),
           TextField(controller: last, decoration: const InputDecoration(labelText: 'Nom')),
           Row(children: [const CountryPicker(), const SizedBox(width: 8), Expanded(child: ListenableBuilder(listenable: CountryStore.I, builder: (_, __) => TextField(controller: phone, decoration: InputDecoration(labelText: 'Téléphone mobile${CountryStore.I.current != null ? ' (${CountryStore.I.current!['phonePrefix']})' : ''}', hintText: CountryStore.I.phoneHint), keyboardType: TextInputType.phone)))]),
+          TextField(
+            key: const Key('register-email'),
+            controller: email,
+            decoration: InputDecoration(labelText: 'E-mail', helperText: widget.guest ? 'Un code de vérification vous sera envoyé' : null),
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+          ),
           if (!widget.guest) ...[
-            TextField(controller: email, decoration: const InputDecoration(labelText: 'E-mail'), keyboardType: TextInputType.emailAddress),
             TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe', helperText: '10 caractères, majuscule, minuscule, chiffre'), obscureText: true),
           ],
           CheckboxListTile(value: terms, onChanged: (v) => setState(() => terms = v!), title: const Text('J’accepte les conditions générales'), contentPadding: EdgeInsets.zero),

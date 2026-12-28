@@ -9,7 +9,7 @@ export class CustomersService {
 
   async me(userId: string) {
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { customerProfile: true } });
-    return { id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, phone: u.phone, isGuest: u.isGuest, phoneVerified: !!u.phoneVerifiedAt, profile: u.customerProfile };
+    return { id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, phone: u.phone, isGuest: u.isGuest, phoneVerified: !!u.phoneVerifiedAt, emailVerified: !!u.emailVerifiedAt, verified: !!(u.phoneVerifiedAt || u.emailVerifiedAt), profile: u.customerProfile };
   }
 
   async update(userId: string, dto: UpdateMeDto) {

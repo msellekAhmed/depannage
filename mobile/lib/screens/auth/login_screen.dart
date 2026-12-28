@@ -25,7 +25,12 @@ class _LoginScreenState extends State<LoginScreen> {
       if (e.code == 'MFA_CODE_REQUIRED') {
         setState(() => needMfa = true);
       } else if (e.code == 'PHONE_NOT_VERIFIED') {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => OtpScreen(phone: id.text.trim(), verifyPath: '/auth/verify-phone', resendPath: '/auth/send-otp')));
+        // L'identifiant saisi peut être l'e-mail : le code est rattaché au téléphone du compte, renvoyé par l'API
+        final d = e.details is Map ? e.details as Map : const {};
+        Navigator.push(context, MaterialPageRoute(builder: (_) => OtpScreen(
+              phone: d['phone'] ?? id.text.trim(), devCode: d['devCode'], channel: d['channel'], sentTo: d['sentTo'],
+              verifyPath: '/auth/verify-phone', resendPath: '/auth/send-otp',
+            )));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }

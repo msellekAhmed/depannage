@@ -22,7 +22,7 @@ export class SmsService implements OnModuleInit {
     if (this.provider === 'twilio' && !(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM || process.env.TWILIO_MESSAGING_SERVICE_SID))) {
       throw new Error('TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN et TWILIO_FROM (ou TWILIO_MESSAGING_SERVICE_SID) sont requis');
     }
-    if (this.provider === 'console' && process.env.NODE_ENV === 'production') {
+    if (this.provider === 'console' && process.env.NODE_ENV === 'production' && process.env.VERIFICATION_CHANNEL === 'sms') {
       this.logger.warn('SMS_PROVIDER=console en production : aucun SMS ne sera envoyé, les utilisateurs ne pourront pas vérifier leur numéro.');
     }
   }

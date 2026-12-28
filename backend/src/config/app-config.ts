@@ -23,6 +23,8 @@ export class AppConfig {
   readonly jwtRefreshTtlDays = Number(process.env.JWT_REFRESH_TTL_DAYS ?? 30);
   readonly dataEncryptionKey = process.env.DATA_ENCRYPTION_KEY ?? '';
   readonly otpDevEcho = !this.isProd && process.env.OTP_DEV_ECHO !== 'false';
+  /** Canal des codes de vérification (inscription, connexion, mot de passe oublié) : e-mail (défaut) ou SMS. */
+  readonly verificationChannel: 'email' | 'sms' = process.env.VERIFICATION_CHANNEL === 'sms' ? 'sms' : 'email';
 
   readonly routingProvider = (process.env.ROUTING_PROVIDER ?? 'estimate') as 'estimate' | 'google' | 'mapbox';
   readonly googleMapsKey = process.env.GOOGLE_MAPS_API_KEY ?? '';
@@ -34,6 +36,9 @@ export class AppConfig {
 
 
   constructor() {
+    if (process.env.VERIFICATION_CHANNEL && !['email', 'sms'].includes(process.env.VERIFICATION_CHANNEL)) {
+      throw new Error(`VERIFICATION_CHANNEL doit valoir email ou sms (reçu : ${process.env.VERIFICATION_CHANNEL})`);
+    }
     if (this.isProd) {
       if (!this.dataEncryptionKey) throw new Error('DATA_ENCRYPTION_KEY obligatoire en production');
     }

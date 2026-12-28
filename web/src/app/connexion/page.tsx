@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { Logo } from '@/components/Logo';
-import { OtpForm } from '@/components/OtpForm';
+import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { api, ApiError, SessionUser } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
 
@@ -18,7 +18,7 @@ function LoginInner() {
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [needMfa, setNeedMfa] = useState(false);
-  const [verifyPhone, setVerifyPhone] = useState<string | null>(null);
+  const [verify, setVerify] = useState<CodeSent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,19 +36,18 @@ function LoginInner() {
     } catch (err) {
       const ae = err as ApiError;
       if (ae.code === 'MFA_CODE_REQUIRED') setNeedMfa(true);
-      else if (ae.code === 'PHONE_NOT_VERIFIED') setVerifyPhone(identifier);
+      else if (ae.code === 'PHONE_NOT_VERIFIED') setVerify((ae.details as CodeSent | undefined) ?? {});
       else setError(ae.message);
     } finally {
       setBusy(false);
     }
   };
 
-  if (verifyPhone)
+  if (verify)
     return (
       <Card className="space-y-4">
-        <h1 className="text-xl font-bold">Vérifiez votre téléphone</h1>
-        <p className="text-sm text-slate-600">Un code a été envoyé par SMS au numéro associé à votre compte. Saisissez votre numéro et le code reçu.</p>
-        <OtpForm askPhone onVerified={done} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" />
+        <h1 className="text-xl font-bold">Vérifiez votre compte</h1>
+        <OtpForm sent={verify} askPhone={!verify.phone} onVerified={done} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" />
       </Card>
     );
 

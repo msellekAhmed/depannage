@@ -76,7 +76,7 @@ Mot de passe commun : `Demo-Password-2026`
 | `admin@demo.local` | Administrateur plateforme | MFA TOTP obligatoire : scanner `docs/qr-admin-mfa.png` dans une application d'authentification (Microsoft Authenticator : « Autre compte »), ou saisir la clé `KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD` |
 | `support@demo.local` | Support (droits limités) | |
 
-En développement, les codes OTP SMS sont affichés dans l'interface (`devCode`) et dans les journaux de l'API.
+En développement, les codes de vérification (envoyés par e-mail par défaut, ou par SMS avec `VERIFICATION_CHANNEL=sms`) sont affichés dans l'interface (`devCode`) et dans les journaux de l'API.
 
 **Tester une commande de bout en bout** (deux navigateurs, ou une fenêtre de navigation privée) :
 1. Se connecter avec `pro@demo.local` (ou `tech@demo.local`), ouvrir *Espace pro* et cliquer **Passer en ligne** (autoriser la
@@ -149,7 +149,7 @@ Guide pas à pas (nom de domaine, serveur unique, HTTPS, SMS, sauvegardes, appli
 
 | Sujet | Développement | Production |
 |---|---|---|
-| SMS / OTP | Console + `devCode` | `SMS_PROVIDER=brevo` (ou `twilio`) + clé API |
+| Codes de vérification | Console + `devCode` | E-mail : `BREVO_API_KEY` + `MAIL_FROM` (domaine authentifié) ; ou SMS : `VERIFICATION_CHANNEL=sms`, `SMS_PROVIDER=brevo` (ou `twilio`) |
 | Notifications push | Temps réel Socket.IO uniquement | `FCM_SERVICE_ACCOUNT_B64` + configuration Firebase (google-services.json / GoogleService-Info.plist) |
 | Itinéraires / ETA | Estimation à vol d'oiseau | `ROUTING_PROVIDER=google` ou `mapbox` + clé |
 | Cartes (web) | Carte vectorielle OpenFreeMap (`NEXT_PUBLIC_MAP_STYLE_URL`), libellés en français ; repli raster CARTO | Style MapLibre de votre choix (MapTiler, Stadia, OpenFreeMap…) |

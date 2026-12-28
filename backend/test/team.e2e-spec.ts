@@ -27,7 +27,7 @@ describe('Équipe entreprise : passer un collaborateur en ligne', () => {
 
   it('collaborateur ajouté par le responsable : autorisé, validé, équipé, mis en ligne par le responsable', async () => {
     const phone = ctx.nextPhone();
-    await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Nina', lastName: 'Nouvelle', phone, role: 'TECHNICIAN' }).expect(201);
+    await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Nina', lastName: 'Nouvelle', phone, email: `nina${phone.slice(-6)}@test.local`, role: 'TECHNICIAN' }).expect(201);
     let co = (await ctx.http.get('/companies/me').set(auth(boss)).expect(200)).body;
     const nina = co.members.find((m: { user: { firstName: string } }) => m.user.firstName === 'Nina');
     const p = co.providers.find((x: { userId: string }) => x.userId === nina.user.id);
@@ -44,7 +44,7 @@ describe('Équipe entreprise : passer un collaborateur en ligne', () => {
 
   it('mise en ligne refusée avec le motif quand le collaborateur n’a pas de véhicule', async () => {
     const phone = ctx.nextPhone();
-    await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Sam', lastName: 'SansCamion', phone, role: 'TECHNICIAN' }).expect(201);
+    await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Sam', lastName: 'SansCamion', phone, email: `sam${phone.slice(-6)}@test.local`, role: 'TECHNICIAN' }).expect(201);
     const co = (await ctx.http.get('/companies/me').set(auth(boss)).expect(200)).body;
     const sam = co.members.find((m: { user: { firstName: string } }) => m.user.firstName === 'Sam');
     const p = co.providers.find((x: { userId: string }) => x.userId === sam.user.id);

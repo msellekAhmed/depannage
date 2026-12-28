@@ -39,7 +39,7 @@ async function main() {
   const now = new Date();
   const data = {
     phone, firstName: arg('first')!, lastName: arg('last')!, roles: [role], passwordHash: await bcrypt.hash(password, 12),
-    phoneVerifiedAt: now, termsAcceptedAt: now, privacyAcceptedAt: now, mfaEnabled: true, mfaSecret: crypto.encrypt(secret),
+    phoneVerifiedAt: now, emailVerifiedAt: now, termsAcceptedAt: now, privacyAcceptedAt: now, mfaEnabled: true, mfaSecret: crypto.encrypt(secret),
     failedLogins: 0, lockedUntil: null, deletedAt: null,
   };
   const existing = await prisma.user.findUnique({ where: { email } });

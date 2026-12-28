@@ -12,7 +12,7 @@ import { DomainError, Errors } from '../../common/http/errors';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { GuestStartDto, LoginDto, RegisterDto, ResetPasswordDto } from './auth.dto';
-import { OtpService } from './otp.service';
+import { isVerified, OtpService } from './otp.service';
 import { currentCountry } from '../../common/context/request-context';
 import { DIAL_PREFIX, normalizePhone } from './phone';
 
@@ -64,22 +64,22 @@ export class AuthService {
     const user = existing
       ? await this.prisma.user.update({ where: { id: existing.id }, data })
       : await this.prisma.user.create({ data: { ...data, roles: ['CUSTOMER'], customerProfile: { create: {} } } });
-    const otp = await this.otp.send(phone, 'verify');
-    return { userId: user.id, phone, otpSent: true, ...otp };
+    const otp = await this.otp.send(phone, 'verify', email);
+    return { userId: user.id, phone, ...otp };
   }
 
   async sendVerification(rawPhone: string) {
     const phone = this.phone(rawPhone);
     const user = await this.prisma.user.findUnique({ where: { phone } });
     // Réponse identique que le compte existe ou non (pas d'énumération)
-    if (!user || user.phoneVerifiedAt) return { otpSent: true };
-    return { otpSent: true, ...(await this.otp.send(phone, 'verify')) };
+    if (!user || isVerified(user)) return { otpSent: true, channel: this.otp.channel };
+    return this.otp.send(phone, 'verify');
   }
 
   async verifyPhone(rawPhone: string, code: string, userAgent?: string) {
     const phone = this.phone(rawPhone);
     await this.otp.verify(phone, 'verify', code);
-    const user = await this.prisma.user.update({ where: { phone }, data: { phoneVerifiedAt: new Date() } });
+    const user = await this.prisma.user.update({ where: { phone }, data: this.otp.verifiedField() });
     return this.issueTokens(user, false, userAgent);
   }
 
@@ -105,9 +105,13 @@ export class AuthService {
       });
       throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Identifiants incorrects' });
     }
-    if (!user.phoneVerifiedAt) {
-      await this.otp.send(user.phone, 'verify').catch(() => undefined);
-      throw new DomainError('PHONE_NOT_VERIFIED', 'Téléphone non vérifié : un code vient de vous être envoyé', HttpStatus.FORBIDDEN);
+    if (!isVerified(user)) {
+      // Identifiants corrects : on renvoie un code et on indique où (le téléphone sert de clé pour la vérification)
+      const sent = await this.otp.send(user.phone, 'verify').catch(() => null);
+      const where = this.otp.channel === 'email' ? 'par e-mail' : 'par SMS';
+      throw new DomainError('PHONE_NOT_VERIFIED', `Compte non vérifié : un code vient de vous être envoyé ${where}`, HttpStatus.FORBIDDEN, {
+        phone: user.phone, channel: this.otp.channel, sentTo: sent?.sentTo, devCode: sent?.devCode,
+      });
     }
     const staff = user.roles.includes('ADMIN') || user.roles.includes('SUPPORT');
     let mfa = false;
@@ -126,23 +130,33 @@ export class AuthService {
   /** Commande sans compte (§4.1) : profil temporaire vérifié par OTP (REG-002). */
   async guestStart(dto: GuestStartDto) {
     const phone = this.phone(dto.phone);
+    const email = dto.email?.toLowerCase().trim() || null;
+    if (this.otp.channel === 'email' && !email) throw Errors.invalid('EMAIL_REQUIRED', 'Adresse e-mail obligatoire pour recevoir le code');
     const existing = await this.prisma.user.findUnique({ where: { phone } });
     if (existing && !existing.isGuest) throw Errors.conflict('ACCOUNT_EXISTS', 'Un compte existe pour ce numéro : connectez-vous');
-    await this.redis.setJson(`guest:${phone}`, { firstName: dto.firstName, lastName: dto.lastName }, 900);
-    return { otpSent: true, ...(await this.otp.send(phone, 'guest')) };
+    if (email) {
+      const byEmail = await this.prisma.user.findUnique({ where: { email } });
+      if (byEmail && byEmail.id !== existing?.id) {
+        throw Errors.conflict('ACCOUNT_EXISTS', byEmail.isGuest ? 'Cette adresse e-mail est déjà utilisée avec un autre numéro' : 'Un compte existe pour cette adresse e-mail : connectez-vous');
+      }
+    }
+    await this.redis.setJson(`guest:${phone}`, { firstName: dto.firstName, lastName: dto.lastName, email }, 900);
+    return this.otp.send(phone, 'guest', email ?? existing?.email);
   }
 
   async guestVerify(rawPhone: string, code: string, userAgent?: string) {
     const phone = this.phone(rawPhone);
     await this.otp.verify(phone, 'guest', code);
-    const pending = await this.redis.getJson<{ firstName: string; lastName: string }>(`guest:${phone}`);
+    const pending = await this.redis.getJson<{ firstName: string; lastName: string; email?: string | null }>(`guest:${phone}`);
     const now = new Date();
+    const verified = this.otp.verifiedField();
+    const email = pending?.email || undefined;
     const user = await this.prisma.user.upsert({
       where: { phone },
-      update: { phoneVerifiedAt: now },
+      update: { ...verified, ...(email ? { email } : {}) },
       create: {
-        phone, firstName: pending?.firstName ?? 'Invité', lastName: pending?.lastName ?? '', roles: ['CUSTOMER'], isGuest: true,
-        phoneVerifiedAt: now, termsAcceptedAt: now, privacyAcceptedAt: now, customerProfile: { create: {} },
+        phone, email, firstName: pending?.firstName ?? 'Invité', lastName: pending?.lastName ?? '', roles: ['CUSTOMER'], isGuest: true,
+        ...verified, termsAcceptedAt: now, privacyAcceptedAt: now, customerProfile: { create: {} },
       },
     });
     if (!user.isGuest) throw Errors.conflict('ACCOUNT_EXISTS', 'Un compte existe pour ce numéro');
@@ -169,19 +183,32 @@ export class AuthService {
     return { ok: true };
   }
 
-  async forgotPassword(rawPhone: string) {
-    const phone = this.phone(rawPhone);
-    const user = await this.prisma.user.findUnique({ where: { phone } });
-    if (!user || user.deletedAt) return { otpSent: true };
-    return { otpSent: true, ...(await this.otp.send(phone, 'reset')) };
+  /** Compte désigné par son téléphone ou son adresse e-mail. */
+  private async byIdentifier(raw: string) {
+    const id = raw.trim().toLowerCase();
+    if (id.includes('@')) return this.prisma.user.findUnique({ where: { email: id } });
+    return this.prisma.user.findUnique({ where: { phone: this.phone(raw) } });
+  }
+
+  async forgotPassword(identifier: string) {
+    const user = await this.byIdentifier(identifier);
+    // Réponse identique que le compte existe ou non (pas d'énumération)
+    if (!user || user.deletedAt) return { otpSent: true, channel: this.otp.channel };
+    const sent = await this.otp.send(user.phone, 'reset').catch((e) => {
+      if ((e as { response?: { code?: string } }).response?.code === 'EMAIL_REQUIRED') return null;
+      throw e;
+    });
+    return { otpSent: true, channel: this.otp.channel, ...(sent?.devCode ? { devCode: sent.devCode } : {}) };
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    const phone = this.phone(dto.phone);
+    const found = await this.byIdentifier(dto.phone);
+    if (!found || found.deletedAt) throw new DomainError('OTP_EXPIRED', 'Code expiré, demandez-en un nouveau', HttpStatus.BAD_REQUEST);
+    const phone = found.phone;
     await this.otp.verify(phone, 'reset', dto.code);
     const user = await this.prisma.user.update({
       where: { phone },
-      data: { passwordHash: await bcrypt.hash(dto.newPassword, 12), failedLogins: 0, lockedUntil: null, phoneVerifiedAt: new Date() },
+      data: { passwordHash: await bcrypt.hash(dto.newPassword, 12), failedLogins: 0, lockedUntil: null, ...this.otp.verifiedField() },
     });
     await this.prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
     return { ok: true };

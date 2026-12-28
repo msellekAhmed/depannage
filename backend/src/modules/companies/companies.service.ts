@@ -7,6 +7,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { SettingsService } from '../../common/settings/settings.service';
 import { AuthService } from '../auth/auth.service';
 import { SmsService } from '../auth/sms.service';
+import { MailService } from '../auth/mail.service';
+import { AppConfig } from '../../config/app-config';
 import { ProviderVehicleDto, ServiceAreaDto } from '../providers/providers.dto';
 import { ProvidersService } from '../providers/providers.service';
 
@@ -17,6 +19,8 @@ export class CompaniesService {
     private prisma: PrismaService,
     private auth: AuthService,
     private sms: SmsService,
+    private mail: MailService,
+    private cfg: AppConfig,
     private audit: AuditService,
     private settings: SettingsService,
     private providers: ProvidersService,
@@ -55,6 +59,9 @@ export class CompaniesService {
     const companyId = await this.managed(u);
     if (dto.role === 'OWNER') throw Errors.invalid('ROLE_INVALID', 'Rôle non autorisé');
     const phone = this.auth.phone(dto.phone);
+    if (this.cfg.verificationChannel === 'email' && !dto.email && !(await this.prisma.user.findUnique({ where: { phone }, select: { email: true } }))?.email) {
+      throw Errors.invalid('EMAIL_REQUIRED', 'Adresse e-mail obligatoire : votre collaborateur y recevra son invitation');
+    }
     let user = await this.prisma.user.findUnique({ where: { phone } });
     if (user) {
       const other = await this.prisma.companyMember.findFirst({ where: { userId: user.id, active: true, companyId: { not: companyId } } });
@@ -77,7 +84,10 @@ export class CompaniesService {
       if (autoAuthorize) await this.prepareMember(tx, await tx.company.findUniqueOrThrow({ where: { id: companyId } }), profile.id);
       return { member, profile };
     });
-    await this.sms.send(phone, `${dto.firstName}, vous avez été ajouté(e) à une équipe de dépannage. Activez votre compte via « Mot de passe oublié » dans l’application.`);
+    const invite = `${dto.firstName}, vous avez été ajouté(e) à une équipe de dépannage sur Towzly. Activez votre compte via « Mot de passe oublié » dans l’application ou sur ${this.cfg.publicWebUrl}/mot-de-passe.`;
+    const to = dto.email?.toLowerCase() ?? (await this.prisma.user.findUnique({ where: { phone }, select: { email: true } }))?.email;
+    if (this.cfg.verificationChannel === 'email' && to) await this.mail.send(to, 'Invitation à rejoindre une équipe Towzly', invite);
+    else if (this.cfg.verificationChannel === 'sms') await this.sms.send(phone, invite);
     await this.audit.log(u, 'company.member_created', 'company_member', result.member.id, { after: { phone: phone.slice(0, 6) + '…', role: dto.role } });
     return result;
   }

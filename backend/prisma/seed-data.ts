@@ -88,7 +88,7 @@ export async function addValidDocs(prisma: PrismaClient, ownerId: string, target
 export async function seedDemo(prisma: PrismaClient, storageDir: string) {
   const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const now = new Date();
-  const base = { passwordHash: hash, phoneVerifiedAt: now, termsAcceptedAt: now, privacyAcceptedAt: now };
+  const base = { passwordHash: hash, phoneVerifiedAt: now, emailVerifiedAt: now, termsAcceptedAt: now, privacyAcceptedAt: now };
   const { CryptoService } = await import('../src/common/crypto/crypto.service');
   const { AppConfig } = await import('../src/config/app-config');
   const crypto = new CryptoService(new AppConfig());

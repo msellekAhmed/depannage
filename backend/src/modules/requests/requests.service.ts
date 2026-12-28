@@ -1,3 +1,4 @@
+import { isVerified } from '../auth/otp.service';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { RequestStatus, Service, Vehicle } from '@prisma/client';
 import { randomBytes } from 'crypto';
@@ -163,7 +164,7 @@ export class RequestsService {
   /** Confirmation de la demande (CLI-003 étape 8, REG-001→004). */
   async create(u: AuthUser, dto: CreateRequestDto) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
-    if (!user.phoneVerifiedAt) throw new DomainError('PHONE_NOT_VERIFIED', 'Vérifiez votre numéro de téléphone avant de commander', HttpStatus.FORBIDDEN);
+    if (!isVerified(user)) throw new DomainError('PHONE_NOT_VERIFIED', 'Vérifiez votre compte avant de commander', HttpStatus.FORBIDDEN);
     const active = await this.prisma.serviceRequest.findFirst({ where: { customerId: u.id, status: { notIn: [...TERMINAL, 'DISPUTED'] as RequestStatus[] } } });
     if (active) throw Errors.conflict('ACTIVE_REQUEST_EXISTS', `Une demande est déjà en cours (${active.reference})`, { requestId: active.id });
     const service = await this.prisma.service.findUnique({ where: { id: dto.serviceId } });

@@ -9,6 +9,7 @@ export default function ForgotPassword() {
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'phone' | 'reset'>('phone');
   const [devCode, setDevCode] = useState<string>();
+  const [channel, setChannel] = useState<'email' | 'sms'>('email');
   const [code, setCode] = useState('');
   const [pwd, setPwd] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -18,8 +19,9 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError(null);
     try {
-      const r = await api<{ devCode?: string }>('/auth/forgot-password', { body: { phone } });
+      const r = await api<{ devCode?: string; channel?: 'email' | 'sms' }>('/auth/forgot-password', { body: { phone } });
       setDevCode(r.devCode);
+      setChannel(r.channel ?? 'email');
       setStep('reset');
     } catch (err) { setError((err as Error).message); }
   };
@@ -39,15 +41,15 @@ export default function ForgotPassword() {
         <h1 className="text-2xl font-bold">Mot de passe oublié</h1>
         {step === 'phone' ? (
           <form onSubmit={send} className="space-y-4">
-            <Field label="Téléphone du compte"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>
+            <Field label="Adresse e-mail ou téléphone du compte"><Input value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="username" required /></Field>
             <Alert>{error}</Alert>
             <Button className="w-full">Recevoir un code</Button>
           </form>
         ) : (
           <form onSubmit={reset} className="space-y-4">
-            <p className="text-sm text-slate-600">Si un compte existe pour ce numéro, un code vous a été envoyé.</p>
+            <p className="text-sm text-slate-600">{channel === 'sms' ? 'Si un compte existe, un code vous a été envoyé par SMS.' : 'Si un compte existe, un code vous a été envoyé à son adresse e-mail. Pensez à regarder dans vos courriers indésirables.'}</p>
             {devCode && <Alert tone="blue">Mode développement — code : <strong>{devCode}</strong></Alert>}
-            <Field label="Code reçu"><Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
+            <Field label={channel === 'sms' ? 'Code reçu par SMS' : 'Code reçu par e-mail'}><Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
             <Field label="Nouveau mot de passe" hint="10 caractères, majuscule, minuscule, chiffre"><Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} required /></Field>
             <Alert>{error}</Alert>
             <Alert tone="green">{msg}</Alert>

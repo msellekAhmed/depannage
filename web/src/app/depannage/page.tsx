@@ -7,7 +7,7 @@ import { AddressSearch, Place } from '@/components/AddressSearch';
 import { CountrySelect } from '@/components/CountrySelect';
 import { setCountry, useCountry } from '@/lib/country';
 import { DynamicMap } from '@/components/DynamicMap';
-import { OtpForm } from '@/components/OtpForm';
+import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { MapProvider, ProviderPicker } from '@/components/ProviderPicker';
 import { EstimateCard, Estimate } from '@/components/Estimate';
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Textarea } from '@/components/ui';
@@ -425,16 +425,16 @@ export default function OrderPage() {
   );
 }
 
-/** Identification : compte existant ou commande sans compte avec vérification du téléphone (§4.1, REG-002). */
+/** Identification : compte existant ou commande sans compte, vérifiée par un code envoyé par e-mail (§4.1, REG-002). */
 function Identify({ onDone }: { onDone: (b: never) => void }) {
-  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', acceptTerms: false, acceptPrivacy: false });
-  const [otp, setOtp] = useState<{ devCode?: string } | null>(null);
+  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', acceptTerms: false, acceptPrivacy: false });
+  const [otp, setOtp] = useState<CodeSent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      setOtp(await api<{ devCode?: string }>('/auth/guest/start', { body: f }));
+      setOtp(await api<CodeSent>('/auth/guest/start', { body: f }));
     } catch (err) {
       setError((err as Error).message);
     }
@@ -450,14 +450,15 @@ function Identify({ onDone }: { onDone: (b: never) => void }) {
       <Card className="space-y-4">
         <h2 className="text-lg font-bold">Commander sans compte</h2>
         {otp ? (
-          <OtpForm phone={f.phone} devCode={otp.devCode} verifyPath="/auth/guest/verify" resendPath="/auth/guest/start" resendBody={f} onVerified={(b) => onDone(b as never)} />
+          <OtpForm phone={f.phone} sent={otp} verifyPath="/auth/guest/verify" resendPath="/auth/guest/start" resendBody={f} onVerified={(b) => onDone(b as never)} />
         ) : (
           <form onSubmit={start} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <Field label="Prénom"><Input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} required /></Field>
               <Field label="Nom"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} required /></Field>
             </div>
-            <Field label="Téléphone mobile" hint="Un code de vérification vous sera envoyé"><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required /></Field>
+            <Field label="Téléphone mobile" hint="Le dépanneur vous appellera sur ce numéro"><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" required /></Field>
+            <Field label="Adresse e-mail" hint="Un code de vérification vous sera envoyé"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" required /></Field>
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={f.acceptTerms} onChange={(e) => setF({ ...f, acceptTerms: e.target.checked })} required /> J’accepte les CGU</label>
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={f.acceptPrivacy} onChange={(e) => setF({ ...f, acceptPrivacy: e.target.checked })} required /> J’ai lu la politique de confidentialité</label>
             <Alert>{error}</Alert>

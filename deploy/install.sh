@@ -49,7 +49,7 @@ CRON
 cat <<MSG
 
 ✔ Serveur prêt. Étapes suivantes :
-  1. nano $APP_DIR/deploy/.env      → DOMAIN, ACME_EMAIL, BREVO_API_KEY (ou Twilio)
+  1. nano $APP_DIR/deploy/.env      → DOMAIN, ACME_EMAIL, BREVO_API_KEY (e-mails des codes de vérification)
   2. Vérifier que les DNS pointent vers ce serveur (DOMAIN, www.DOMAIN, api.DOMAIN)
   3. bash $APP_DIR/deploy/deploy.sh
   4. Créer votre compte administrateur :

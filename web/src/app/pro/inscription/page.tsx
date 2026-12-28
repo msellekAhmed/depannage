@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CountrySelect } from '@/components/CountrySelect';
-import { OtpForm } from '@/components/OtpForm';
+import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { Alert, Button, Card, Field, Input, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -20,7 +20,7 @@ export default function ProRegister() {
   const [ind, setInd] = useState({ siret: '', legalStatus: 'Micro-entreprise', address: '' });
   const [co, setCo] = useState({ legalName: '', tradeName: '', siret: '', vatNumber: '', headOfficeAddress: '', legalRepresentative: '', billingEmail: '', billingAddress: '' });
   const [ownerIsTechnician, setOwnerIsTechnician] = useState(true);
-  const [otp, setOtp] = useState<{ phone: string; devCode?: string } | null>(null);
+  const [otp, setOtp] = useState<(CodeSent & { phone: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,8 +32,8 @@ export default function ProRegister() {
       const body = kind === 'INDEPENDENT'
         ? { accountType: kind, account: acc, ...ind }
         : { accountType: kind, account: acc, company: { ...co, tradeName: co.tradeName || undefined, vatNumber: co.vatNumber || undefined, legalRepresentative: co.legalRepresentative || `${acc.firstName} ${acc.lastName}`, billingAddress: co.billingAddress || co.headOfficeAddress, billingEmail: co.billingEmail || acc.email }, ownerIsTechnician };
-      const r = await api<{ devCode?: string }>('/providers/register', { body });
-      setOtp({ phone: acc.phone, devCode: r.devCode });
+      const r = await api<CodeSent>('/providers/register', { body });
+      setOtp({ ...r, phone: acc.phone });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -50,7 +50,7 @@ export default function ProRegister() {
           <p className="text-sm text-slate-600">Recevez des missions près de chez vous. Votre dossier (identité, numéro d’entreprise, véhicules) est vérifié avant activation.</p>
         </div>
         {otp ? (
-          <OtpForm phone={otp.phone} devCode={otp.devCode} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push(b.user.roles.includes('PROVIDER') ? '/pro/onboarding' : '/pro/entreprise'); }} />
+          <OtpForm phone={otp.phone} sent={otp} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push(b.user.roles.includes('PROVIDER') ? '/pro/onboarding' : '/pro/entreprise'); }} />
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <Tabs tabs={[['INDEPENDENT', 'Dépanneur indépendant'], ['COMPANY', 'Entreprise de dépannage']]} value={kind} onChange={(v) => setKind(v as typeof kind)} />

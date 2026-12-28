@@ -21,7 +21,7 @@ export class VerifyPhoneDto {
 }
 
 export class SendOtpDto {
-  @ApiProperty() @IsString() phone: string;
+  @ApiProperty({ description: 'Téléphone (ou adresse e-mail pour le mot de passe oublié)' }) @IsString() @MaxLength(120) phone: string;
 }
 
 export class LoginDto {
@@ -38,12 +38,13 @@ export class GuestStartDto {
   @ApiProperty() @IsString() @Length(1, 80) firstName: string;
   @ApiProperty() @IsString() @Length(1, 80) lastName: string;
   @ApiProperty() @IsString() phone: string;
+  @ApiPropertyOptional({ description: 'Adresse e-mail : reçoit le code de vérification (obligatoire en vérification par e-mail)' }) @IsOptional() @IsEmail({}, { message: 'Adresse e-mail invalide' }) email?: string;
   @ApiProperty() @IsBoolean() @Equals(true) acceptTerms: boolean;
   @ApiProperty() @IsBoolean() @Equals(true) acceptPrivacy: boolean;
 }
 
 export class ResetPasswordDto {
-  @ApiProperty() @IsString() phone: string;
+  @ApiProperty({ description: 'Téléphone ou adresse e-mail du compte' }) @IsString() @MaxLength(120) phone: string;
   @ApiProperty() @IsString() @Length(6, 6) code: string;
   @ApiProperty() @Matches(PASSWORD_RULE, { message: 'Mot de passe trop faible' }) newPassword: string;
 }

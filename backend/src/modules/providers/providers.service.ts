@@ -57,7 +57,7 @@ export class ProvidersService {
         },
       });
       userId = u.id;
-      otpInfo = { otpSent: true, ...(await this.otp.send(phone, 'verify')) };
+      otpInfo = { ...(await this.otp.send(phone, 'verify', email)) };
     }
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { providerProfile: true } });
     if (user.providerProfile) throw Errors.conflict('ALREADY_PROVIDER', 'Profil professionnel déjà existant');

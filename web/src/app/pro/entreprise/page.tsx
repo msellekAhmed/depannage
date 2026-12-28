@@ -119,10 +119,10 @@ function Team({ co, services, run }: { co: Company; services: Svc[]; run: (fn: (
             <Field label="Prénom"><Input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
             <Field label="Nom"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
             <Field label="Téléphone"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-            <Field label="E-mail"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+            <Field label="E-mail"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></Field>
             <Field label="Rôle"><Select value={f.role} options={ROLES} onChange={(e) => setF({ ...f, role: e.target.value })} /></Field>
           </div>
-          <p className="text-xs text-slate-500">Le collaborateur reçoit un SMS pour activer son compte. Il est autorisé d’office (véhicule libre et prestations courantes attribués, modifiables via « Compétences ») ; sa pièce d’identité et son permis peuvent être ajoutés plus tard.</p>
+          <p className="text-xs text-slate-500">Le collaborateur reçoit un e-mail pour activer son compte. Il est autorisé d’office (véhicule libre et prestations courantes attribués, modifiables via « Compétences ») ; sa pièce d’identité et son permis peuvent être ajoutés plus tard.</p>
           <Button className="w-full" onClick={() => run(async () => { await api('/companies/me/members', { body: { ...f, email: f.email || undefined } }); setAdd(false); }, 'Invitation envoyée')}>Créer et inviter</Button>
         </div>
       </Modal>

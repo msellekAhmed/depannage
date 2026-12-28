@@ -234,6 +234,8 @@ model User {
   /// Pays de l'utilisateur (ISO 3166-1 alpha-2) : indicatif, adresses, devise
   countryCode         String    @default("FR") @db.VarChar(2)
   phoneVerifiedAt   DateTime?
+  /// Adresse e-mail vérifiée par code (canal de vérification par défaut)
+  emailVerifiedAt   DateTime?
   firstName         String
   lastName          String
   passwordHash      String?

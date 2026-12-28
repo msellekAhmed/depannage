@@ -36,7 +36,7 @@ describe('Marketplace de dépannage — recette e2e', () => {
     await ctx.http.post('/auth/verify-phone').send({ phone, code: '000000' === reg.body.devCode ? '111111' : '000000' }).expect(400);
     const ok = await ctx.http.post('/auth/verify-phone').send({ phone, code: reg.body.devCode }).expect(200);
     const me = await ctx.http.get('/customers/me').set(auth(ok.body.accessToken)).expect(200);
-    expect(me.body).toMatchObject({ firstName: 'Léa', phoneVerified: true });
+    expect(me.body).toMatchObject({ firstName: 'Léa', emailVerified: true, verified: true });
     // CGU obligatoires
     await ctx.http.post('/auth/register').send({ firstName: 'X', lastName: 'Y', phone: ctx.nextPhone(), email: 'x@test.local', password: 'Sup3rSecretPass', acceptTerms: false, acceptPrivacy: true }).expect(400);
     // Rotation du refresh token + détection de réutilisation
@@ -47,7 +47,7 @@ describe('Marketplace de dépannage — recette e2e', () => {
 
   it('T01b — commande sans compte : profil temporaire vérifié', async () => {
     const phone = ctx.nextPhone();
-    const s = await ctx.http.post('/auth/guest/start').send({ firstName: 'Invité', lastName: 'Pressé', phone, acceptTerms: true, acceptPrivacy: true }).expect(201);
+    const s = await ctx.http.post('/auth/guest/start').send({ firstName: 'Invité', lastName: 'Pressé', phone, email: `g${phone}@test.local`, acceptTerms: true, acceptPrivacy: true }).expect(201);
     const v = await ctx.http.post('/auth/guest/verify').send({ phone, code: s.body.devCode }).expect(200);
     expect(v.body.user.isGuest).toBe(true);
   });
@@ -106,7 +106,7 @@ describe('Marketplace de dépannage — recette e2e', () => {
     }).expect(201);
     const v = await ctx.http.post('/auth/verify-phone').send({ phone, code: reg.body.devCode }).expect(200);
     const boss = v.body.accessToken;
-    const m = await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Zoé', lastName: 'Zélée', phone: ctx.nextPhone(), role: 'TECHNICIAN' }).expect(201);
+    const m = await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Zoé', lastName: 'Zélée', phone: ctx.nextPhone(), email: 'zoe.zelee@test.local', role: 'TECHNICIAN' }).expect(201);
     const company = await ctx.http.get('/companies/me').set(auth(boss)).expect(200);
     expect(company.body.members).toHaveLength(2);
     expect(company.body.providers.map((p: { id: string }) => p.id)).toContain(m.body.profile.id);

@@ -54,17 +54,21 @@ Si le serveur a une adresse IPv6, ajoutez aussi les mêmes noms en `AAAA`. La pr
 dig +short api.towzly.com
 ```
 
-## 4. SMS (obligatoire)
+## 4. Codes de vérification : e-mail (obligatoire)
 
-Les inscriptions et connexions demandent un code reçu par SMS. Sans fournisseur de SMS, personne ne peut s'inscrire.
+Les inscriptions, la commande sans compte, la connexion d'un compte pas encore vérifié et le mot de passe oublié demandent un code à 6 chiffres. Par défaut (`VERIFICATION_CHANNEL=email`), ce code est envoyé **par e-mail** via Brevo : gratuit jusqu'à 300 e-mails par jour. Sans envoi d'e-mail configuré, personne ne peut s'inscrire.
 
-**Brevo** (recommandé, français) :
-1. Créez un compte sur brevo.com, puis achetez un pack de crédits SMS. Le prix varie selon le pays : quelques centimes par SMS en France, plus cher au Maghreb.
+**Brevo, envoi d'e-mails** :
+1. Créez un compte sur brevo.com (offre gratuite).
 2. Dans *Paramètres → Clés API*, créez une clé.
-3. Dans `deploy/.env`, renseignez `SMS_PROVIDER=brevo`, `BREVO_API_KEY=…` et `SMS_SENDER=Towzly` (11 caractères au maximum, sans espace ni accent).
-4. Certains pays (Maroc, Algérie…) exigent d'enregistrer le nom d'expéditeur à l'avance : faites la demande au support Brevo.
+3. Authentifiez votre domaine : *Paramètres → Expéditeurs, domaines et IP dédiées → Domaines → Ajouter un domaine* → `towzly.com`. Brevo affiche 3 ou 4 enregistrements DNS (code Brevo, DKIM, DMARC). Ajoutez-les chez OVH : *Web Cloud → Noms de domaine → towzly.com → Zone DNS → Ajouter une entrée* (type TXT ou CNAME, comme indiqué par Brevo), puis cliquez sur *Vérifier* dans Brevo (quelques minutes à quelques heures).
+4. Créez l'expéditeur `no-reply@towzly.com` (nom « Towzly ») dans *Expéditeurs*.
+5. Dans `deploy/.env` : `VERIFICATION_CHANNEL=email`, `BREVO_API_KEY=…`, `MAIL_FROM=no-reply@towzly.com`, `MAIL_FROM_NAME=Towzly`, puis `./deploy.sh`.
+6. Testez : créez un compte avec votre adresse sur le site. Si l'e-mail n'arrive pas, regardez les courriers indésirables, puis les journaux : `docker compose -f docker-compose.prod.yml logs api | grep Mail`.
 
-**Twilio** est une alternative : `SMS_PROVIDER=twilio`, avec `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` et `TWILIO_FROM`.
+Les comptes déjà vérifiés par SMS restent vérifiés. Le code reste rattaché au numéro de téléphone : on peut repasser au SMS plus tard sans rien changer aux comptes.
+
+**Repasser au SMS plus tard** : `VERIFICATION_CHANNEL=sms`, avec `SMS_PROVIDER=brevo` (crédits SMS achetés sur Brevo, `SMS_SENDER=Towzly`, 11 caractères au maximum, sans espace ni accent ; certains pays comme le Maroc ou l'Algérie exigent d'enregistrer le nom d'expéditeur auprès du support Brevo) ou `SMS_PROVIDER=twilio` (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`).
 
 ## 5. Installation
 
@@ -88,7 +92,7 @@ Ensuite, complétez la configuration :
 nano /opt/depannage/deploy/.env
 ```
 
-Renseignez au minimum `DOMAIN` (sans `www`), `ACME_EMAIL` et le SMS.
+Renseignez au minimum `DOMAIN` (sans `www`), `ACME_EMAIL` et `BREVO_API_KEY` (e-mails des codes de vérification, §4).
 
 ⚠ **Copiez `DATA_ENCRYPTION_KEY` dans votre gestionnaire de mots de passe.** Sans elle, les données chiffrées (comme les clés de double authentification) sont perdues, même avec une sauvegarde.
 
@@ -198,7 +202,7 @@ et supprimez la copie du serveur (`rm /home/ubuntu/towzly-android-cle.tgz`). Ave
    - **Règles de confidentialité** : `https://<DOMAIN>/legal/confidentialite` (à compléter avec vos informations) ;
    - **Suppression du compte** : `https://<DOMAIN>/compte` (aussi possible dans l'application, menu ⋮) ;
    - **Sécurité des données** : nom, téléphone, e-mail, position précise (au premier plan uniquement, pour la demande de dépannage et le suivi du dépanneur), photos ; données chiffrées en transit ; aucune donnée vendue ni partagée à des fins publicitaires ;
-   - **Accès à l'application** : un compte de test client et un compte de test dépanneur pour l'équipe de Google (le code SMS doit pouvoir être reçu ; donnez un numéro que vous contrôlez ou contactez-les) ;
+   - **Accès à l'application** : un compte de test client et un compte de test dépanneur pour l'équipe de Google (comptes déjà vérifiés, que vous créez vous-même : le code de vérification arrive par e-mail) ;
    - classification du contenu, public cible (adultes), catégorie « Auto et véhicules ».
 
 ### iOS (depuis un Mac avec Xcode)
@@ -216,7 +220,7 @@ flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 ## 10. Avant l'ouverture au public
 
 - [ ] Pages légales `/legal/*` : mentions légales, CGU (rôle d'intermédiaire, paiement direct en espèces), politique de confidentialité (RGPD).
-- [ ] SMS reçus en France et dans chaque pays ouvert.
+- [ ] E-mails de code reçus (Gmail, Outlook, Yahoo…), domaine authentifié dans Brevo et pas de classement en indésirables.
 - [ ] Compte administrateur avec double authentification, et `DATA_ENCRYPTION_KEY` sauvegardée hors du serveur.
 - [ ] Sauvegarde hors du serveur configurée et restauration testée.
 - [ ] Prix de référence et coefficients par pays vérifiés dans le back-office.
@@ -229,5 +233,5 @@ flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 | Serveur 8 Go + sauvegardes de l'hébergeur | ≈ 12 à 18 € |
 | Nom de domaine (.com + .fr) | ≈ 2 € (payé à l'année) |
 | Sauvegarde hors du serveur | < 1 € |
-| SMS | selon l'usage (quelques centimes par inscription en France) |
+| E-mails de vérification | 0 € jusqu'à 300 par jour (Brevo gratuit) ; SMS en option, quelques centimes par code |
 | Carte, adresses, certificats HTTPS | 0 € (OpenFreeMap, IGN/BAN, Photon, Let's Encrypt) |

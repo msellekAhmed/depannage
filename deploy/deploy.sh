@@ -5,7 +5,11 @@ cd "$(dirname "$0")"
 [ -f .env ] || { echo "deploy/.env absent : lancez d'abord install.sh"; exit 1; }
 set -a; . ./.env; set +a
 [ -n "${DOMAIN:-}" ] && [ -n "${DATA_ENCRYPTION_KEY:-}" ] || { echo "DOMAIN et DATA_ENCRYPTION_KEY doivent être renseignés dans deploy/.env"; exit 1; }
-[ "${SMS_PROVIDER:-console}" != console ] || echo "⚠ SMS_PROVIDER=console : aucun SMS ne sera envoyé, les inscriptions seront bloquées."
+if [ "${VERIFICATION_CHANNEL:-email}" = sms ]; then
+  [ "${SMS_PROVIDER:-console}" != console ] || echo "⚠ SMS_PROVIDER=console : aucun SMS ne sera envoyé, les inscriptions seront bloquées."
+elif [ "${MAIL_PROVIDER:-}" = console ] || { [ -z "${MAIL_PROVIDER:-}" ] && [ -z "${BREVO_API_KEY:-}" ]; }; then
+  echo "⚠ Aucun envoi d'e-mail configuré (BREVO_API_KEY vide) : les codes de vérification ne partiront pas, les inscriptions seront bloquées."
+fi
 
 C="docker compose -f docker-compose.prod.yml"
 if [ "${1:-}" != "--no-pull" ]; then

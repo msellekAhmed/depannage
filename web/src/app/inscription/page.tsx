@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CountrySelect } from '@/components/CountrySelect';
-import { OtpForm } from '@/components/OtpForm';
+import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -14,7 +14,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { country, hint } = useCountry();
   const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
-  const [otp, setOtp] = useState<{ phone: string; devCode?: string } | null>(null);
+  const [otp, setOtp] = useState<(CodeSent & { phone: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -24,7 +24,7 @@ export default function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ phone: string; devCode?: string }>('/auth/register', { body: f });
+      const r = await api<CodeSent & { phone: string }>('/auth/register', { body: f });
       setOtp(r);
     } catch (err) {
       setError((err as Error).message);
@@ -36,11 +36,10 @@ export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <Card className="space-y-5">
-        <h1 className="text-2xl font-bold">{otp ? 'Vérification du téléphone' : 'Créer mon compte'}</h1>
+        <h1 className="text-2xl font-bold">{otp ? (otp.channel === 'sms' ? 'Vérification du téléphone' : 'Vérification de votre e-mail') : 'Créer mon compte'}</h1>
         {otp ? (
           <>
-            <p className="text-sm text-slate-600">Un code a été envoyé au {otp.phone}.</p>
-            <OtpForm phone={otp.phone} devCode={otp.devCode} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push('/depannage'); }} />
+            <OtpForm phone={otp.phone} sent={otp} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push('/depannage'); }} />
           </>
         ) : (
           <form onSubmit={submit} className="space-y-4">
