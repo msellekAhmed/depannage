@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config';
 import { RedisService } from '../../common/redis/redis.service';
 import { AdminArea, searchAdminAreas } from '../../domain/fr-admin';
+import { COUNTRY_BBOX, countryMatches } from '../../domain/country-bbox';
 
 export interface Address {
   label: string;
@@ -101,7 +102,7 @@ export function fromGeopf(f: GeopfFeature): Address {
  * Géocodage direct (autocomplétion) et inverse, par pays :
  * - Google ou Mapbox si une clé est configurée (restreints au pays choisi) ;
  * - sinon France : Géoplateforme IGN / Base Adresse Nationale (adresses, villes, codes postaux) ;
- * - autres pays (Europe, Afrique du Nord) : Photon (OpenStreetMap), filtré sur le pays.
+ * - autres pays (tous les pays du monde) : Photon (OpenStreetMap), limité à l'emprise du pays puis filtré sur le pays.
  * Résultats mis en cache (Redis).
  */
 @Injectable()
@@ -113,7 +114,7 @@ export class GeocodingService {
     const query = q.trim().replace(/\s+/g, ' ');
     const country = opts.country?.toUpperCase();
     const limit = opts.limit ?? 7;
-    const key = `geo:s2:${country ?? '*'}:${opts.near ? `${opts.near.lat.toFixed(1)},${opts.near.lng.toFixed(1)}` : ''}:${query.toLowerCase()}`;
+    const key = `geo:s3:${country ?? '*'}:${opts.near ? `${opts.near.lat.toFixed(1)},${opts.near.lng.toFixed(1)}` : ''}:${query.toLowerCase()}`;
     const cached = await this.redis.getJson<Address[]>(key);
     if (cached) return cached;
     let out: Address[] = [];
@@ -179,9 +180,16 @@ export class GeocodingService {
 
   private async photon(q: string, country: string | undefined, near: SearchOptions['near'], limit: number): Promise<Address[]> {
     const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : '';
-    // Photon ne filtre pas nativement par pays : on demande plus de résultats puis on filtre
-    const j = await getJson<{ features: PhotonFeature[] }>(`${PHOTON}/api/?q=${encodeURIComponent(q)}&lang=fr&limit=${country ? 25 : limit}${bias}`);
-    return (j.features ?? []).map(fromPhoton).filter((a) => !country || a.countryCode === country);
+    // Photon ne filtre pas par pays : on limite la recherche à l'emprise du pays, puis on filtre sur le code pays
+    const run = async (bbox?: number[]) => {
+      const j = await getJson<{ features: PhotonFeature[] }>(
+        `${PHOTON}/api/?q=${encodeURIComponent(q)}&lang=fr&limit=${country ? (bbox ? 15 : 25) : limit}${bias}${bbox ? `&bbox=${bbox.join(',')}` : ''}`);
+      return (j.features ?? []).map(fromPhoton).filter((a) => !country || countryMatches(country, a.countryCode));
+    };
+    const box = country ? COUNTRY_BBOX[country] : undefined;
+    const out = box ? await run(box) : [];
+    // Pays sans emprise connue, ou rien dans l'emprise : recherche mondiale filtrée sur le pays
+    return out.length ? out : run();
   }
 
   private async google(q: string, country?: string): Promise<Address[]> {
