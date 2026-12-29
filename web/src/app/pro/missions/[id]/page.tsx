@@ -147,7 +147,7 @@ function Mission() {
               <Badge tone="green">💶 Espèces · 0 % commission</Badge>
             </div>
             <div className="font-display text-3xl font-bold text-brand-900">{eur(r.payment.finalPriceCents ?? current.totalTtcCents, r.currency)} <span className="text-sm font-normal text-slate-500">{r.payment.finalPriceCents != null ? 'encaissé' : 'TTC à encaisser sur place'}</span></div>
-            {current.items.length > 1 && <div className="mt-3"><PriceBreakdown quote={current} /></div>}
+            {current.items.length > 1 && <div className="mt-3"><PriceBreakdown quote={current} currency={r.currency} /></div>}
           </Card>
         )}
       </div>

@@ -8,6 +8,7 @@ export class RegisterDto {
   @ApiProperty() @IsString() @Length(1, 80) lastName: string;
   @ApiProperty({ example: '0612345678' }) @IsString() @MaxLength(20) phone: string;
   @ApiProperty() @IsEmail() email: string;
+  @ApiPropertyOptional({ description: 'Ville (le pays est celui choisi dans l’application, en-tête X-Country)' }) @IsOptional() @IsString() @Length(1, 120) city?: string;
   @ApiProperty({ description: '10 caractères min., majuscule, minuscule, chiffre' })
   @Matches(PASSWORD_RULE, { message: 'Mot de passe trop faible (10 caractères, majuscule, minuscule, chiffre)' })
   password: string;

@@ -8,7 +8,8 @@ import { CountrySelect } from '@/components/CountrySelect';
 import { setCountry, useCountry } from '@/lib/country';
 import { DynamicMap } from '@/components/DynamicMap';
 import { CodeSent, OtpForm } from '@/components/OtpForm';
-import { MapProvider, ProviderPicker } from '@/components/ProviderPicker';
+import { CountryNotice } from '@/components/CountryNotice';
+import { MapProvider, priceRange, ProviderPicker } from '@/components/ProviderPicker';
 import { EstimateCard, Estimate } from '@/components/Estimate';
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -402,7 +403,7 @@ export default function OrderPage() {
               <dt className="text-slate-500">Véhicule</dt><dd>{vehicles.data?.find((v) => v.id === vehicleId)?.brand} {vehicles.data?.find((v) => v.id === vehicleId)?.model}</dd>
               <dt className="text-slate-500">Panne</dt><dd>{cat?.label}</dd>
               <dt className="text-slate-500">Prestation</dt><dd>{selected.service.name}</dd>
-              {chosen && (<><dt className="text-slate-500">Dépanneur</dt><dd><strong>{chosen.name}</strong>{chosen.company ? ` · ${chosen.company}` : ''}{chosen.etaSeconds != null ? ` · arrivée ~${minutes(chosen.etaSeconds)}` : ''}{chosen.approxPriceCents != null ? ` · ≈ ${eur(chosen.approxPriceCents)}` : ''}</dd></>)}
+              {chosen && (<><dt className="text-slate-500">Dépanneur</dt><dd><strong>{chosen.name}</strong>{chosen.company ? ` · ${chosen.company}` : ''}{chosen.etaSeconds != null ? ` · arrivée ~${minutes(chosen.etaSeconds)}` : ''}{chosen.approxPriceCents != null ? ` · ${priceRange(chosen, selected.estimate?.currency)}` : ''}</dd></>)}
               {dest && (<><dt className="text-slate-500">Destination</dt><dd>{dest.address}</dd></>)}
               <dt className="text-slate-500">Estimation</dt><dd className="text-lg font-bold">{selected.estimate.regulated ? `${eur(selected.estimate.minCents, selected.estimate.currency)} (tarif réglementé)` : `${eur(selected.estimate.minCents, selected.estimate.currency)} – ${eur(selected.estimate.maxCents, selected.estimate.currency)}`}</dd>
               <dt className="text-slate-500">Règlement</dt><dd>En espèces, directement au dépanneur, à la fin de l’intervention. Aucun frais de service.</dd>
@@ -453,6 +454,7 @@ function Identify({ onDone }: { onDone: (b: never) => void }) {
           <OtpForm phone={f.phone} sent={otp} verifyPath="/auth/guest/verify" resendPath="/auth/guest/start" resendBody={f} onVerified={(b) => onDone(b as never)} />
         ) : (
           <form onSubmit={start} className="space-y-3">
+            <CountryNotice />
             <div className="grid grid-cols-2 gap-2">
               <Field label="Prénom"><Input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} required /></Field>
               <Field label="Nom"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} required /></Field>

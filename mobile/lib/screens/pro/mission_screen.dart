@@ -157,7 +157,7 @@ class _MissionScreenState extends State<MissionScreen> {
             Section(title: 'Prix convenu avec le client (v${current['version']})', children: [
               Text(eur(r['payment']?['finalPriceCents'] ?? current['totalTtcCents'], r['currency']), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.petrol)),
               Text(r['payment']?['finalPriceCents'] != null ? 'Encaissé en espèces' : 'TTC à encaisser en espèces sur place · 0 % commission', style: const TextStyle(color: Colors.black54)),
-              if ((current['items'] as List).length > 1) ...[const SizedBox(height: 8), PriceBreakdown(current)],
+              if ((current['items'] as List).length > 1) ...[const SizedBox(height: 8), PriceBreakdown(current, currency: r['currency'])],
             ]),
           Section(title: 'Messages', children: [ChatPanel(requestId: id, enabled: active || status == 'COMPLETED', presets: const ['ON_MY_WAY', 'ARRIVING_SOON', 'CANNOT_FIND_VEHICLE'])]),
         ]),

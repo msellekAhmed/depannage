@@ -14,6 +14,7 @@ export class ProviderAccountDto {
   @ApiProperty() @IsString() @Length(1, 80) lastName: string;
   @ApiProperty() @IsString() phone: string;
   @ApiProperty() @IsEmail() email: string;
+  @ApiPropertyOptional({ description: 'Ville (le pays est celui choisi dans l’application)' }) @IsOptional() @IsString() @Length(1, 120) city?: string;
   @ApiProperty() @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,128}$/, { message: 'Mot de passe trop faible' }) password: string;
   @ApiProperty() @IsBoolean() @Equals(true) acceptTerms: boolean;
   @ApiProperty() @IsBoolean() @Equals(true) acceptPrivacy: boolean;

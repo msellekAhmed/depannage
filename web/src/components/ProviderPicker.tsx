@@ -23,6 +23,9 @@ export interface MapProvider {
   distanceMeters: number | null;
   etaSeconds: number | null;
   approxPriceCents: number | null;
+  /** Fourchette de prix propre à ce dépanneur */
+  approxMinCents?: number | null;
+  approxMaxCents?: number | null;
   priceBasis: 'REGULATED' | 'REFERENCE' | 'HISTORY' | null;
 }
 
@@ -33,6 +36,14 @@ const STATUS_UI: Record<MapProvider['status'], { label: string; tone: 'green' | 
   OFFLINE: { label: 'Hors ligne', tone: 'gray', color: '#a8a29e' },
 };
 const UNSUITABLE_WHY: Record<string, string> = { VEHICLE: 'en ligne, mais son véhicule n’est pas équipé pour ce service', DOCUMENTS: 'en ligne, mais pas encore habilité pour ce service' };
+/** Fourchette de prix d'un dépanneur (« 85 – 100 € »), prix unique si tarif réglementé. */
+export function priceRange(p: Pick<MapProvider, 'approxPriceCents' | 'approxMinCents' | 'approxMaxCents'>, currency?: string) {
+  const min = p.approxMinCents ?? p.approxPriceCents;
+  const max = p.approxMaxCents ?? p.approxPriceCents;
+  if (min == null || max == null) return '';
+  return min === max ? eur(min, currency) : `${eur(min, currency)} – ${eur(max, currency)}`;
+}
+
 const BASIS: Record<string, string> = { REGULATED: 'tarif réglementé', REFERENCE: 'prix de référence', HISTORY: 'selon ses tarifs habituels' };
 
 /**
@@ -65,7 +76,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
             ...shown.map((p) => ({
               id: p.id, lat: p.position.lat, lng: p.position.lng,
               custom: { color: p.alreadyContacted ? '#a8a29e' : STATUS_UI[p.status].color, emoji: '🛻', size: p.id === selectedId ? 46 : 34, ring: p.id === selectedId ? '#ff5a36' : 'white' },
-              label: `${p.name} — ${p.alreadyContacted ? 'déjà sollicité' : STATUS_UI[p.status].label}${p.approxPriceCents != null ? ` · ≈ ${eur(p.approxPriceCents, currency)}` : ''}`,
+              label: `${p.name} — ${p.alreadyContacted ? 'déjà sollicité' : STATUS_UI[p.status].label}${p.approxPriceCents != null ? ` · ${priceRange(p, currency)}` : ''}`,
               onClick: p.selectable ? () => onSelect(p.id) : undefined,
             })),
           ]}
@@ -107,7 +118,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
                 </span>
                 {p.approxPriceCents != null && (
                   <span className="text-right">
-                    <span className="block font-display text-lg font-bold tabular-nums text-brand-800">≈ {eur(p.approxPriceCents, currency)}</span>
+                    <span className="block whitespace-nowrap font-display text-lg font-bold tabular-nums text-brand-800" data-testid="provider-price">{priceRange(p, currency)}</span>
                     <span className="block text-[11px] text-slate-500">{p.priceBasis ? BASIS[p.priceBasis] : ''}</span>
                   </span>
                 )}

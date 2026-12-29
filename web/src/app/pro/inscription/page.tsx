@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CountrySelect } from '@/components/CountrySelect';
 import { CodeSent, OtpForm } from '@/components/OtpForm';
+import { CountryNotice } from '@/components/CountryNotice';
 import { Alert, Button, Card, Field, Input, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -16,7 +17,7 @@ export default function ProRegister() {
   const { code: cc, country, hint } = useCountry();
   const bizLabel = country?.businessIdLabel ?? 'SIRET';
   const fr = cc === 'FR';
-  const [acc, setAcc] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
+  const [acc, setAcc] = useState({ firstName: '', lastName: '', phone: '', email: '', city: '', password: '', acceptTerms: false, acceptPrivacy: false });
   const [ind, setInd] = useState({ siret: '', legalStatus: 'Micro-entreprise', address: '' });
   const [co, setCo] = useState({ legalName: '', tradeName: '', siret: '', vatNumber: '', headOfficeAddress: '', legalRepresentative: '', billingEmail: '', billingAddress: '' });
   const [ownerIsTechnician, setOwnerIsTechnician] = useState(true);
@@ -54,7 +55,11 @@ export default function ProRegister() {
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <Tabs tabs={[['INDEPENDENT', 'Dépanneur indépendant'], ['COMPANY', 'Entreprise de dépannage']]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
-            <Field label="Pays d’activité"><CountrySelect /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Pays d’activité"><CountrySelect wide /></Field>
+              <Field label="Ville"><Input value={acc.city} onChange={a('city')} autoComplete="address-level2" maxLength={120} required /></Field>
+            </div>
+            <CountryNotice />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Prénom"><Input value={acc.firstName} onChange={a('firstName')} required /></Field>
               <Field label="Nom"><Input value={acc.lastName} onChange={a('lastName')} required /></Field>

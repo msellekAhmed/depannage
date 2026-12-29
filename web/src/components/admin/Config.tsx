@@ -236,7 +236,7 @@ export function Users() {
   );
 }
 
-interface CountryRow { code: string; name: string; phonePrefix: string; currency: string; priceFactor: number; highwayRegulated: boolean; businessIdLabel: string; active: boolean; sortOrder: number }
+interface CountryRow { code: string; name: string; phonePrefix: string; currency: string; priceFactor: number; highwayRegulated: boolean; businessIdLabel: string; active: boolean; launched: boolean; sortOrder: number }
 
 /** Pays desservis : activation, devise, conversion du barème de référence (France, euros). */
 export function Countries() {
@@ -249,7 +249,7 @@ export function Countries() {
     try {
       const { code, isNew, factor, ...rest } = edit;
       void isNew;
-      await api(`/admin/countries/${code.toUpperCase()}`, { method: 'PUT', body: { name: rest.name, phonePrefix: rest.phonePrefix, currency: rest.currency?.toUpperCase(), priceFactor: Number((factor ?? String(rest.priceFactor ?? 1)).replace(',', '.')), highwayRegulated: rest.highwayRegulated, businessIdLabel: rest.businessIdLabel, active: rest.active } });
+      await api(`/admin/countries/${code.toUpperCase()}`, { method: 'PUT', body: { name: rest.name, phonePrefix: rest.phonePrefix, currency: rest.currency?.toUpperCase(), priceFactor: Number((factor ?? String(rest.priceFactor ?? 1)).replace(',', '.')), highwayRegulated: rest.highwayRegulated, businessIdLabel: rest.businessIdLabel, active: rest.active, launched: !!rest.launched } });
       setEdit(null);
       void list.reload();
     } catch (e) {
@@ -268,11 +268,11 @@ export function Countries() {
         head={['Pays', 'Indicatif', 'Devise', 'Facteur', 'Ex. démarrage batterie', 'Identifiant entreprise', 'Autoroute réglementée', 'Statut', '']}
         rows={(list.data ?? []).map((c) => [
           <strong key="n">{c.name} <span className="font-normal text-slate-400">{c.code}</span></strong>, c.phonePrefix, c.currency, String(c.priceFactor), sample(c), c.businessIdLabel,
-          c.highwayRegulated ? 'Oui' : '—', <Badge key="s" tone={c.active ? 'green' : 'gray'}>{c.active ? 'Actif' : 'Inactif'}</Badge>,
+          c.highwayRegulated ? 'Oui' : '—', <Badge key="s" tone={!c.active ? 'gray' : c.launched ? 'green' : 'amber'}>{!c.active ? 'Inactif' : c.launched ? 'Ouvert' : 'Inscriptions (avertissement)'}</Badge>,
           <Button key="e" size="sm" variant="secondary" onClick={() => setEdit({ ...c, factor: String(c.priceFactor) })}>Modifier</Button>,
         ])}
       />
-      <Button onClick={() => setEdit({ isNew: true, code: '', name: '', phonePrefix: '+', currency: 'EUR', factor: '1', businessIdLabel: 'Numéro d’entreprise', active: true, highwayRegulated: false })}>Ajouter un pays</Button>
+      <Button onClick={() => setEdit({ isNew: true, code: '', name: '', phonePrefix: '+', currency: 'EUR', factor: '1', businessIdLabel: 'Numéro d’entreprise', active: true, launched: false, highwayRegulated: false })}>Ajouter un pays</Button>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.isNew ? 'Nouveau pays' : `Pays — ${edit?.name ?? ''}`}>
         {edit && (
           <div className="space-y-3">
@@ -285,6 +285,7 @@ export function Countries() {
               <Field label="Libellé identifiant entreprise"><Input value={edit.businessIdLabel} onChange={(e) => setEdit({ ...edit, businessIdLabel: e.target.value })} /></Field>
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Pays actif (proposé aux clients et aux dépanneurs)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.launched} disabled={!edit.active} onChange={(e) => setEdit({ ...edit, launched: e.target.checked })} /> Service ouvert (sinon, à l’inscription : « pas encore disponible dans votre pays »)</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.highwayRegulated} onChange={(e) => setEdit({ ...edit, highwayRegulated: e.target.checked })} /> Tarif réglementé sur autoroute</label>
             <Alert>{error}</Alert>
             <Button className="w-full" onClick={save}>Enregistrer</Button>

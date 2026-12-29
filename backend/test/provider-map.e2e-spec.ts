@@ -8,7 +8,7 @@ import { auth, Ctx, PARIS } from './helpers';
 
 jest.setTimeout(120_000);
 
-interface MapProvider { id: string; name: string; status: string; unsuitableReason: string | null; selectable: boolean; alreadyContacted: boolean; approxPriceCents: number | null; priceBasis: string; etaSeconds: number | null; position: { lat: number; lng: number; source: string }; area: { name: string } }
+interface MapProvider { id: string; name: string; status: string; unsuitableReason: string | null; selectable: boolean; alreadyContacted: boolean; approxPriceCents: number | null; approxMinCents: number | null; approxMaxCents: number | null; priceBasis: string; etaSeconds: number | null; position: { lat: number; lng: number; source: string }; area: { name: string } }
 
 describe('Carte des dépanneurs et choix par le client', () => {
   const ctx = new Ctx();
@@ -44,6 +44,8 @@ describe('Carte des dépanneurs et choix par le client', () => {
     const paul = map.providers.find((p) => p.id === paulId)!;
     expect(paul).toMatchObject({ name: 'Paul D.', status: 'AVAILABLE', selectable: true, alreadyContacted: false, priceBasis: 'REFERENCE' });
     expect(paul.approxPriceCents).toBe(map.estimate.recommendedCents);
+    // Sans historique : la fourchette du dépanneur est celle de l'estimation
+    expect([paul.approxMinCents, paul.approxMaxCents]).toEqual([map.estimate.minCents, map.estimate.maxCents]);
     expect(paul.etaSeconds).toBeGreaterThan(0);
     // Position arrondie au centième de degré (vie privée)
     expect(Math.round(paul.position.lat * 100) / 100).toBe(paul.position.lat);
@@ -190,5 +192,10 @@ describe('Carte des dépanneurs et choix par le client', () => {
     const after = (await mapFor(c.token, c.vehicleId, 'BATTERY_START')).map.providers.find((p) => p.id === paulId)!;
     expect(after.priceBasis).toBe('HISTORY');
     expect(after.approxPriceCents).toBe(Math.round((rec * 0.9) / 500) * 500);
+    // Fourchette propre au dépanneur : plus basse que l'estimation (il encaisse 10 % de moins en moyenne)
+    expect(after.approxMinCents!).toBeLessThanOrEqual(after.approxPriceCents!);
+    expect(after.approxMaxCents!).toBeGreaterThanOrEqual(after.approxPriceCents!);
+    expect(after.approxMaxCents!).toBeLessThan(map.estimate.maxCents);
+    expect(after.approxMinCents! % 500).toBe(0);
   });
 });

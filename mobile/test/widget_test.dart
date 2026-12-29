@@ -53,8 +53,10 @@ void main() {
     expect(find.textContaining('–'), findsNothing);
   });
 
-  testWidgets('carte des dépanneurs : disponibilité et prix approximatif', (tester) async {
+  testWidgets('carte des dépanneurs : disponibilité et fourchette de prix par dépanneur', (tester) async {
     Map<String, dynamic> pro(String id, String name, String status, {bool contacted = false}) => {
+          // Fourchette propre au dépanneur (une ancienne API n'envoyait que le prix approximatif)
+          if (!contacted) ...{'approxMinCents': 8500, 'approxMaxCents': 10500},
           'id': id, 'name': name, 'company': null, 'ratingAvg': 4.8, 'ratingCount': 3, 'status': status, 'selectable': status == 'AVAILABLE' && !contacted, 'alreadyContacted': contacted,
           'position': {'lat': 48.86, 'lng': 2.35, 'source': 'LIVE'}, 'area': {'name': 'Paris', 'centerLat': 48.85, 'centerLng': 2.35, 'radiusKm': 25},
           'distanceMeters': 2400, 'etaSeconds': 600, 'approxPriceCents': 9500, 'priceBasis': 'HISTORY',
@@ -75,7 +77,8 @@ void main() {
     expect(find.text('Paul D.'), findsOneWidget);
     expect(find.text('EN MISSION'), findsOneWidget);
     expect(find.text('DÉJÀ SOLLICITÉ'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'≈ 95\s€')), findsNWidgets(3));
+    expect(find.textContaining(RegExp(r'^85\s€ – 105\s€$')), findsNWidgets(2));
+    expect(find.textContaining(RegExp(r'^95\s€$')), findsOneWidget);
     await tester.tap(find.text('Tom T.'));
     expect(picked, isNull);
     await tester.tap(find.text('Paul D.'));

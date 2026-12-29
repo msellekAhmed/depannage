@@ -1,4 +1,4 @@
-import { announcedQuote, computeQuote, estimateFromReference, PlatformRuleInput, providerApproxPrice, reviseQuote, TariffInput } from './pricing';
+import { announcedQuote, computeQuote, estimateFromReference, PlatformRuleInput, priceStep, providerApproxPrice, reviseQuote, TariffInput } from './pricing';
 
 const tariff: TariffInput = {
   basePriceCents: 6000, travelFeeCents: 1500, perKmCents: 200, includedKm: 10, minimumCents: 0,
@@ -108,21 +108,38 @@ describe('Prix annoncé et nouveau devis', () => {
   });
 });
 
-describe('Prix approximatif par dépanneur (carte)', () => {
-  const est = { recommendedCents: 10_200, maxAllowedCents: 60_000, regulated: false };
-  it('sans historique : prix recommandé', () => {
-    expect(providerApproxPrice(est, null)).toEqual({ cents: 10_200, basis: 'REFERENCE' });
-    expect(providerApproxPrice(est, { ratio: 0.9, count: 0 })).toEqual({ cents: 10_200, basis: 'REFERENCE' });
+describe('Fourchette de prix par dépanneur (carte)', () => {
+  const est = { recommendedCents: 10_200, minCents: 8_500, maxCents: 12_000, maxAllowedCents: 60_000, regulated: false };
+  it('sans historique : fourchette de l’estimation', () => {
+    expect(providerApproxPrice(est, null)).toEqual({ cents: 10_200, minCents: 8_500, maxCents: 12_000, basis: 'REFERENCE' });
+    expect(providerApproxPrice(est, { ratio: 0.9, count: 0 })).toEqual({ cents: 10_200, minCents: 8_500, maxCents: 12_000, basis: 'REFERENCE' });
   });
-  it('avec historique : ajusté et arrondi à 5 €', () => {
-    expect(providerApproxPrice(est, { ratio: 0.95, count: 3 })).toEqual({ cents: 9_500, basis: 'HISTORY' });
+  it('avec historique : fourchette ajustée et arrondie à 5 €', () => {
+    expect(providerApproxPrice(est, { ratio: 0.95, count: 3 })).toEqual({ cents: 9_500, minCents: 8_000, maxCents: 11_500, basis: 'HISTORY' });
   });
   it('écart borné à ±25 % et plafond respecté', () => {
-    expect(providerApproxPrice(est, { ratio: 3, count: 2 }).cents).toBe(13_000);
-    expect(providerApproxPrice(est, { ratio: 0.1, count: 2 }).cents).toBe(7_500);
-    expect(providerApproxPrice({ ...est, maxAllowedCents: 11_000 }, { ratio: 1.2, count: 2 }).cents).toBe(11_000);
+    expect(providerApproxPrice(est, { ratio: 3, count: 2 })).toMatchObject({ cents: 13_000, maxCents: 15_000 });
+    expect(providerApproxPrice(est, { ratio: 0.1, count: 2 })).toMatchObject({ cents: 7_500, minCents: 6_000 });
+    expect(providerApproxPrice({ ...est, maxAllowedCents: 11_000 }, { ratio: 1.2, count: 2 })).toMatchObject({ cents: 11_000, maxCents: 11_000 });
   });
   it('tarif réglementé : prix unique', () => {
-    expect(providerApproxPrice({ recommendedCents: 14_950, maxAllowedCents: 14_950, regulated: true }, { ratio: 0.8, count: 5 })).toEqual({ cents: 14_950, basis: 'REGULATED' });
+    expect(providerApproxPrice({ ...est, recommendedCents: 14_950, regulated: true }, { ratio: 0.8, count: 5 })).toEqual({ cents: 14_950, minCents: 14_950, maxCents: 14_950, basis: 'REGULATED' });
+  });
+  it('dirhams : montants arrondis à 10 MAD', () => {
+    const mad = { recommendedCents: 40_800, minCents: 34_000, maxCents: 47_000, maxAllowedCents: null, regulated: false };
+    const r = providerApproxPrice(mad, { ratio: 1.1, count: 4 });
+    expect(r).toEqual({ cents: 45_000, minCents: 37_000, maxCents: 52_000, basis: 'HISTORY' });
+    expect([r.minCents, r.cents, r.maxCents].every((c) => c % 1_000 === 0)).toBe(true);
+  });
+});
+
+describe('Pas d’arrondi selon le montant', () => {
+  it('5, 10 ou 50 unités', () => {
+    expect([priceStep(9_500), priceStep(40_800), priceStep(150_000)]).toEqual([500, 1_000, 5_000]);
+  });
+  it('estimation en dirhams arrondie à 10 MAD', () => {
+    const ref = announcedQuote('Remorquage', 40_800, 2000);
+    const e = estimateFromReference(ref, { spreadBps: 1500 });
+    expect(e).toMatchObject({ recommendedCents: 40_800, minCents: 34_000, maxCents: 47_000 });
   });
 });

@@ -53,6 +53,7 @@ export class ProvidersService {
       const u = await this.prisma.user.create({
         data: {
           firstName: dto.account.firstName, lastName: dto.account.lastName, phone, email, roles: [], countryCode,
+          ...(dto.account.city?.trim() ? { city: dto.account.city.trim() } : {}),
           passwordHash: await bcrypt.hash(dto.account.password, 12), termsAcceptedAt: now, privacyAcceptedAt: now,
         },
       });
@@ -327,8 +328,10 @@ export class ProvidersService {
       this.prisma.serviceRequest.count({ where: { assignedProviderId: p.id, status: 'COMPLETED', createdAt: range } }),
       this.prisma.intervention.aggregate({ where: { providerId: p.id, completedAt: range, finalPriceCents: { not: null } }, _sum: { finalPriceCents: true }, _avg: { finalPriceCents: true }, _count: true }),
     ]);
+    // Devise des montants : celle du pays du professionnel
+    const currency = (await this.prisma.country.findUnique({ where: { code: p.countryCode ?? 'FR' }, select: { currency: true } }))?.currency ?? 'EUR';
     return {
-      period: range,
+      period: range, currency,
       missions, activeMissions: active, completedMissions: completed,
       cashCollectedCents: cash._sum.finalPriceCents ?? 0,
       averagePriceCents: Math.round(cash._avg.finalPriceCents ?? 0),

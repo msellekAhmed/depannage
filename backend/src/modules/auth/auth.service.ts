@@ -55,6 +55,7 @@ export class AuthService {
       email,
       phone,
       countryCode: this.country(),
+      ...(dto.city?.trim() ? { city: dto.city.trim() } : {}),
       passwordHash: await bcrypt.hash(dto.password, 12),
       isGuest: false,
       termsAcceptedAt: now,

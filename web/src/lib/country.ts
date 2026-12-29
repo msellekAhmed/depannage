@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { API_URL } from './api';
 
-export interface Country { code: string; name: string; phonePrefix: string; currency: string; businessIdLabel: string }
+export interface Country { code: string; name: string; phonePrefix: string; currency: string; businessIdLabel: string; /** Service pleinement ouvert (sinon : avertissement à l'inscription) */ launched?: boolean }
 
 const KEY = 'dep.country';
 const EVENT = 'dep-country';

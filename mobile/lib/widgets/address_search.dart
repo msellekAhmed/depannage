@@ -107,7 +107,9 @@ class _AddressSearchState extends State<AddressSearch> {
 
 /// Choix du pays (drapeau) : adresses, indicatif téléphonique, devise.
 class CountryPicker extends StatelessWidget {
-  const CountryPicker({super.key});
+  /// Affiche le nom du pays (formulaires) plutôt que son code
+  final bool showName;
+  const CountryPicker({super.key, this.showName = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: CountryStore.I,
@@ -122,7 +124,7 @@ class CountryPicker extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(border: Border.all(color: Brand.mintLine), borderRadius: BorderRadius.circular(14), color: Colors.white),
-              child: Text('${flag(s.code)} ${s.code} ▾', style: const TextStyle(fontWeight: FontWeight.w600)),
+              child: Text('${flag(s.code)} ${showName ? (s.current?['name'] ?? s.code) : s.code} ▾', style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           );
         },

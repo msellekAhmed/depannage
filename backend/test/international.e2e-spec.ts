@@ -19,20 +19,24 @@ describe('International : un dépannage au Maroc, en dirhams', () => {
   const CASA = { lat: 33.5731, lng: -7.5898, address: '12 Boulevard Zerktouni, 20000 Casablanca, Maroc', city: 'Casablanca', postalCode: '20000', countryCode: 'MA', locationType: 'PUBLIC_ROAD', vehicleAccessible: true };
 
   it('liste des pays desservis', async () => {
-    const list = (await ctx.http.get('/geo/countries').expect(200)).body as Array<{ code: string; currency: string; phonePrefix: string }>;
-    expect(list.find((c) => c.code === 'MA')).toMatchObject({ currency: 'MAD', phonePrefix: '+212' });
-    expect(list.map((c) => c.code)).toEqual(expect.arrayContaining(['FR', 'BE', 'ES', 'DZ', 'TN']));
+    const list = (await ctx.http.get('/geo/countries').expect(200)).body as Array<{ code: string; currency: string; phonePrefix: string; launched: boolean }>;
+    expect(list.find((c) => c.code === 'MA')).toMatchObject({ currency: 'MAD', phonePrefix: '+212', launched: true });
+    expect(list.map((c) => c.code)).toEqual(expect.arrayContaining(['FR', 'BE', 'ES', 'DZ', 'TN', 'NL', 'DE']));
+    // France et Maroc pleinement ouverts, en tête de liste ; les autres pays restent proposés (avec avertissement)
+    expect(list.slice(0, 2).map((c) => c.code)).toEqual(['FR', 'MA']);
+    expect(list.filter((c) => c.launched).map((c) => c.code).sort()).toEqual(['FR', 'MA']);
+    expect(list.find((c) => c.code === 'NL')).toMatchObject({ launched: false, currency: 'EUR' });
   });
 
   it('dépanneur marocain : numéro national, ICE, validé, en ligne ; client : estimation et prix en MAD', async () => {
     const phone = '06' + String(Date.now()).slice(-8);
     const reg = await ctx.http.post('/providers/register').set('X-Country', 'MA').send({
       accountType: 'INDEPENDENT', siret: '001525375000088', legalStatus: 'Auto-entrepreneur', address: 'Casablanca',
-      account: { firstName: 'Youssef', lastName: 'Amrani', phone, email: 'youssef@test.local', password: 'Sup3rSecretPass', acceptTerms: true, acceptPrivacy: true },
+      account: { firstName: 'Youssef', lastName: 'Amrani', phone, email: 'youssef@test.local', city: ' Casablanca ', password: 'Sup3rSecretPass', acceptTerms: true, acceptPrivacy: true },
     }).expect(201);
     const token = (await ctx.http.post('/auth/verify-phone').set('X-Country', 'MA').send({ phone, code: reg.body.devCode }).expect(200)).body.accessToken;
     const user = await ctx.prisma.user.findFirstOrThrow({ where: { email: 'youssef@test.local' } });
-    expect(user).toMatchObject({ phone: `+212${phone.slice(1)}`, countryCode: 'MA' });
+    expect(user).toMatchObject({ phone: `+212${phone.slice(1)}`, countryCode: 'MA', city: 'Casablanca' });
     const services = (await ctx.http.get('/catalog/services').expect(200)).body as Array<{ id: string; code: string }>;
     await ctx.http.put('/providers/services').set(auth(token)).send({ serviceIds: [services.find((s) => s.code === 'BATTERY_START')!.id] }).expect(200);
     await ctx.http.post('/providers/areas').set(auth(token)).send({ name: 'Casablanca', centerLat: 33.57, centerLng: -7.59, radiusKm: 40 }).expect(201);
@@ -58,11 +62,36 @@ describe('International : un dépannage au Maroc, en dirhams', () => {
     const rec = opt.estimate.recommendedCents;
     const map = (await ctx.http.post('/requests/providers-map').set(auth(c.token)).send({ ...base, serviceId: opt.service.id }).expect(200)).body;
     expect(map.providers[0]).toMatchObject({ id: reg.body.providerId, status: 'AVAILABLE' });
+    // Fourchette du dépanneur en dirhams, arrondie à la dizaine
+    expect(map.estimate.currency).toBe('MAD');
+    expect(map.providers[0]).toMatchObject({ approxMinCents: opt.estimate.minCents, approxMaxCents: opt.estimate.maxCents });
+    expect(map.providers[0].approxMinCents).toBeLessThan(map.providers[0].approxMaxCents);
+    expect([opt.estimate.minCents % 1000, opt.estimate.maxCents % 1000]).toEqual([0, 0]);
     const r = (await ctx.http.post('/requests').set(auth(c.token)).send({ ...base, serviceId: opt.service.id, providerId: reg.body.providerId, displayedEstimateMaxCents: opt.estimate.maxCents }).expect(201)).body;
     const stored = await ctx.prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id ?? r.request?.id } });
     expect(stored).toMatchObject({ countryCode: 'MA', currency: 'MAD', recommendedPriceCents: rec });
     const offers = (await ctx.http.get('/providers/missions?scope=offers').set(auth(token)).expect(200)).body;
     expect(offers[0]).toMatchObject({ currency: 'MAD', recommendedPriceCents: rec });
+  });
+
+  it('inscription client dans un pays pas encore ouvert (Pays-Bas) : acceptée, pays et ville enregistrés', async () => {
+    const phone = '06' + String(Date.now()).slice(-8);
+    const reg = await ctx.http.post('/auth/register').set('X-Country', 'NL').send({
+      firstName: 'Daan', lastName: 'de Vries', phone, email: `daan${phone.slice(-6)}@test.local`, city: 'Amsterdam', password: 'Sup3rSecretPass', acceptTerms: true, acceptPrivacy: true,
+    }).expect(201);
+    expect(reg.body.phone).toBe(`+31${phone.slice(1)}`);
+    const user = await ctx.prisma.user.findUniqueOrThrow({ where: { id: reg.body.userId } });
+    expect(user).toMatchObject({ countryCode: 'NL', city: 'Amsterdam' });
+    // Ancienne version de l'application, sans ville : toujours acceptée
+    await ctx.http.post('/auth/register').send({ firstName: 'Old', lastName: 'App', phone: ctx.nextPhone(), email: `old${phone.slice(-6)}@test.local`, password: 'Sup3rSecretPass', acceptTerms: true, acceptPrivacy: true }).expect(201);
+    await ctx.http.post('/auth/register').send({ firstName: 'Trop', lastName: 'Long', phone: ctx.nextPhone(), email: `long${phone.slice(-6)}@test.local`, city: 'x'.repeat(121), password: 'Sup3rSecretPass', acceptTerms: true, acceptPrivacy: true }).expect(400);
+  });
+
+  it('back-office : ouvrir un pays (plus d’avertissement)', async () => {
+    await ctx.http.put('/admin/countries/BE').set(auth(admin)).send({ launched: true }).expect(200);
+    const list = (await ctx.http.get('/geo/countries').expect(200)).body as Array<{ code: string; launched: boolean }>;
+    expect(list.find((c) => c.code === 'BE')!.launched).toBe(true);
+    await ctx.http.put('/admin/countries/BE').set(auth(admin)).send({ launched: false }).expect(200);
   });
 
   it('pays non desservi : refus explicite', async () => {

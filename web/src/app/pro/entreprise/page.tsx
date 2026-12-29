@@ -1,4 +1,5 @@
 'use client';
+import { useCountry } from '@/lib/country';
 import { useEffect, useState } from 'react';
 import { Guard } from '@/components/Guard';
 import { Area, AreaEditor, Doc, DocList, DocUpload, PVehicle, Svc, VehicleEditor } from '@/components/ProEditors';
@@ -11,7 +12,7 @@ import { blockerLabel, PROVIDER_VEHICLES, VERIFICATION } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
 
 interface Company {
-  id: string; legalName: string; tradeName?: string; siret: string; vatNumber?: string; billingEmail: string; billingAddress: string; verificationStatus: string; rejectionReason?: string;
+  id: string; legalName: string; tradeName?: string; countryCode?: string; siret: string; vatNumber?: string; billingEmail: string; billingAddress: string; verificationStatus: string; rejectionReason?: string;
   members: Array<{ id: string; role: string; active: boolean; user: { id: string; firstName: string; lastName: string; phone: string; email?: string } }>;
   providers: Array<{ id: string; userId: string; availability: string; authorizedByCompany: boolean; verificationStatus: string; activeVehicleId?: string; ratingAvg: number; ratingCount: number; services: Array<{ serviceId: string }> }>;
   vehicles: PVehicle[]; serviceAreas: Area[]; documents: Doc[];
@@ -145,7 +146,7 @@ function Team({ co, services, run }: { co: Company; services: Svc[]; run: (fn: (
 
 function Interventions({ co }: { co: Company }) {
   const [scope, setScope] = useState('active');
-  const { data } = useApi<Array<{ id: string; reference: string; status: string; address: string; createdAt: string; service: { name: string }; intervention?: { providerId: string }; quotes: Array<{ totalTtcCents: number }> }>>(`/companies/me/interventions?scope=${scope}`, [scope]);
+  const { data } = useApi<Array<{ id: string; reference: string; status: string; address: string; createdAt: string; currency?: string; service: { name: string }; intervention?: { providerId: string }; quotes: Array<{ totalTtcCents: number }> }>>(`/companies/me/interventions?scope=${scope}`, [scope]);
   const name = (pid?: string) => {
     const p = co.providers.find((x) => x.id === pid);
     const m = p && co.members.find((x) => x.user.id === p.userId);
@@ -154,24 +155,26 @@ function Interventions({ co }: { co: Company }) {
   return (
     <div className="space-y-3">
       <Tabs tabs={[['active', 'En cours'], ['all', 'Toutes']]} value={scope} onChange={setScope} />
-      <Table head={['Référence', 'Prestation', 'Adresse', 'Dépanneur', 'Statut', 'Montant', 'Date']} rows={(data ?? []).map((r) => [r.reference, r.service.name, r.address, name(r.intervention?.providerId), <StatusBadge key="s" status={r.status} />, r.quotes.at(-1) ? eur(r.quotes.at(-1)!.totalTtcCents) : '—', dateTime(r.createdAt)])} empty="Aucune intervention" />
+      <Table head={['Référence', 'Prestation', 'Adresse', 'Dépanneur', 'Statut', 'Montant', 'Date']} rows={(data ?? []).map((r) => [r.reference, r.service.name, r.address, name(r.intervention?.providerId), <StatusBadge key="s" status={r.status} />, r.quotes.at(-1) ? eur(r.quotes.at(-1)!.totalTtcCents, r.currency) : '—', dateTime(r.createdAt)])} empty="Aucune intervention" />
     </div>
   );
 }
 
 function Revenue({ co }: { co: Company }) {
   const { data } = useApi<{ completedMissions: number; cashCollectedCents: number; averagePriceCents: number; platformFeesCents: number; missionsByMember: Array<{ providerId: string; count: number; cashCollectedCents: number }> }>('/companies/me/revenue');
+  const { countries } = useCountry();
+  const cur = countries.find((c) => c.code === (co.countryCode ?? 'FR'))?.currency ?? 'EUR';
   if (!data) return <Spinner />;
   return (
     <div className="space-y-4">
       <div className="text-sm text-slate-500">30 derniers jours</div>
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="Missions réalisées" value={data.completedMissions} />
-        <Stat label="Encaissé (espèces)" value={eur(data.cashCollectedCents)} hint="Déclaré par vos techniciens" />
-        <Stat label="Prix moyen" value={eur(data.averagePriceCents)} />
-        <Stat label="Frais plateforme" value={eur(data.platformFeesCents)} hint="0 % de commission" />
+        <Stat label="Encaissé (espèces)" value={eur(data.cashCollectedCents, cur)} hint="Déclaré par vos techniciens" />
+        <Stat label="Prix moyen" value={eur(data.averagePriceCents, cur)} />
+        <Stat label="Frais plateforme" value={eur(data.platformFeesCents, cur)} hint="0 % de commission" />
       </div>
-      <Table head={['Collaborateur', 'Missions', 'Encaissé']} rows={data.missionsByMember.map((m) => { const p = co.providers.find((x) => x.id === m.providerId); const u = co.members.find((x) => x.user.id === p?.userId)?.user; return [u ? `${u.firstName} ${u.lastName}` : m.providerId, m.count, eur(m.cashCollectedCents)]; })} empty="Aucune mission sur la période" />
+      <Table head={['Collaborateur', 'Missions', 'Encaissé']} rows={data.missionsByMember.map((m) => { const p = co.providers.find((x) => x.id === m.providerId); const u = co.members.find((x) => x.user.id === p?.userId)?.user; return [u ? `${u.firstName} ${u.lastName}` : m.providerId, m.count, eur(m.cashCollectedCents, cur)]; })} empty="Aucune mission sur la période" />
     </div>
   );
 }

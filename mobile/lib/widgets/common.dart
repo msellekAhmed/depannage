@@ -86,7 +86,9 @@ Future<T?> runAction<T>(BuildContext context, Future<T> Function() fn, {String? 
 
 class PriceBreakdown extends StatelessWidget {
   final Map<String, dynamic> quote;
-  const PriceBreakdown(this.quote, {super.key});
+  /// Devise de la demande (EUR, MAD…)
+  final String? currency;
+  const PriceBreakdown(this.quote, {super.key, this.currency});
   @override
   Widget build(BuildContext context) {
     final items = List<Map<String, dynamic>>.from(quote['items'] ?? []);
@@ -95,10 +97,10 @@ class PriceBreakdown extends StatelessWidget {
           child: Row(children: [Expanded(child: Text(l, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 17 : null))), Text(v, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 17 : null))]),
         );
     return Column(children: [
-      for (final i in items) row(i['label'], eur((i['totalHtCents'] as int) + ((i['totalHtCents'] as int) * ((i['vatRateBps'] ?? 2000) as int) / 10000).round())),
+      for (final i in items) row(i['label'], eur((i['totalHtCents'] as int) + ((i['totalHtCents'] as int) * ((i['vatRateBps'] ?? 2000) as int) / 10000).round(), currency)),
       const Divider(),
-      row('dont TVA', eur(quote['vatCents'])),
-      row('Total TTC', eur(quote['totalTtcCents']), bold: true),
+      row('dont TVA', eur(quote['vatCents'], currency)),
+      row('Total TTC', eur(quote['totalTtcCents'], currency), bold: true),
     ]);
   }
 }

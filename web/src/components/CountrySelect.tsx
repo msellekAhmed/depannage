@@ -3,15 +3,15 @@ import clsx from 'clsx';
 import { flag, useCountry } from '@/lib/country';
 
 /** Choix du pays (adresses, indicatif téléphonique, devise). */
-export function CountrySelect({ className, compact }: { className?: string; compact?: boolean }) {
+export function CountrySelect({ className, compact, wide }: { className?: string; compact?: boolean; /** Pleine largeur (formulaires) */ wide?: boolean }) {
   const { code, countries, setCountry } = useCountry();
   return (
-    <label className={clsx('relative inline-flex items-center', className)}>
+    <label className={clsx('relative inline-flex items-center', wide && 'w-full', className)}>
       <span className="sr-only">Pays</span>
       <select
         value={code}
         onChange={(e) => setCountry(e.target.value)}
-        className="cursor-pointer appearance-none rounded-full border border-sand-300 bg-white py-1.5 pl-3 pr-7 text-sm font-medium text-slate-700 hover:bg-sand-100 focus:outline-none focus:ring-2 focus:ring-brand-300"
+        className={clsx('cursor-pointer appearance-none border border-sand-300 bg-white pl-3 pr-7 text-sm font-medium text-slate-700 hover:bg-sand-100 focus:outline-none focus:ring-2 focus:ring-brand-300', wide ? 'w-full rounded-xl py-2.5' : 'rounded-full py-1.5')}
         aria-label="Pays"
       >
         {(countries.length ? countries : [{ code, name: code }]).map((c) => (

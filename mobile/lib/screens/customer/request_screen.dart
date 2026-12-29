@@ -184,7 +184,7 @@ class _RequestScreenState extends State<RequestScreen> {
           if (proposed != null)
             Section(title: 'Nouveau devis — votre accord est nécessaire', color: const Color(0xFFFFF2EE), children: [
               if (proposed['reason'] != null) Text('Motif : « ${proposed['reason']} »'),
-              PriceBreakdown(proposed),
+              PriceBreakdown(proposed, currency: r['currency']),
               if (accepted.isNotEmpty) Text('Prix convenu jusqu’ici : ${eur(accepted['totalTtcCents'], r['currency'])} TTC · réglé en espèces', style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 8),
               Row(children: [

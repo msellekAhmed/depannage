@@ -80,7 +80,7 @@ function Inner() {
             <Card key={q.id}>
               <div className="mb-2 flex items-center gap-2 font-semibold">Devis v{q.version} <Badge>{q.kind}</Badge><Badge tone={q.status === 'ACCEPTED' ? 'green' : q.status === 'PROPOSED' ? 'amber' : 'gray'}>{q.status}</Badge></div>
               {q.reason && <p className="mb-2 text-sm text-slate-600">{q.reason}</p>}
-              <PriceBreakdown quote={q} />
+              <PriceBreakdown quote={q} currency={r.currency} />
             </Card>
           ))}
         </div>

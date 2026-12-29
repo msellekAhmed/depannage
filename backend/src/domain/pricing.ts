@@ -172,8 +172,14 @@ export function summarize(items: QuoteLine[], priceType: PriceType, flags: Quote
 const roundTo = (cents: number, step: number, mode: 'floor' | 'ceil' | 'round') => Math[mode](cents / step) * step;
 
 /**
+ * Pas d'arrondi des montants affichés, selon leur ordre de grandeur (toutes devises) :
+ * 5 unités jusqu'à 200, 10 jusqu'à 1 000, 50 au-delà (ex. 85–100 €, 380–420 MAD, 1 450–1 700 MAD).
+ */
+export const priceStep = (cents: number) => (cents < 20_000 ? 500 : cents < 100_000 ? 1_000 : 5_000);
+
+/**
  * Estimation client et prix recommandé au professionnel à partir du prix de référence.
- * Fourchette = référence ± écart (paramètre administrable), arrondie à 5 €, bornée par le plafond.
+ * Fourchette = référence ± écart (paramètre administrable), arrondie (5, 10 ou 50 unités), bornée par le plafond.
  * Tarif réglementé : pas de fourchette, le prix est celui fixé par la réglementation.
  */
 export function estimateFromReference(ref: QuoteComputation, opts: { spreadBps: number; maxTotalCents?: number | null }): PriceEstimate {
@@ -183,8 +189,9 @@ export function estimateFromReference(ref: QuoteComputation, opts: { spreadBps: 
   }
   let recommended = Math.max(100, roundTo(ref.totalTtcCents, 100, 'round'));
   if (cap != null) recommended = Math.min(recommended, cap);
-  let min = Math.max(500, roundTo(bps(recommended, 10_000 - opts.spreadBps), 500, 'floor'));
-  let max = roundTo(bps(recommended, 10_000 + opts.spreadBps), 500, 'ceil');
+  const step = priceStep(recommended);
+  let min = Math.max(500, roundTo(bps(recommended, 10_000 - opts.spreadBps), step, 'floor'));
+  let max = roundTo(bps(recommended, 10_000 + opts.spreadBps), step, 'ceil');
   if (cap != null) max = Math.min(max, cap);
   min = Math.min(min, recommended);
   max = Math.max(max, recommended);
@@ -233,18 +240,24 @@ export function reviseQuote(
 export type ApproxPriceBasis = 'REGULATED' | 'REFERENCE' | 'HISTORY';
 
 /**
- * Prix approximatif affiché pour un dépanneur sur la carte : prix recommandé (règles administrées)
- * ajusté selon ses habitudes (moyenne prix encaissé / prix recommandé de ses dernières missions),
- * borné à ±25 %, arrondi à 5 € et plafonné. Tarif réglementé : prix unique.
+ * Fourchette de prix affichée pour chaque dépanneur sur la carte : fourchette de l'estimation (règles
+ * administrées, devise du pays) ajustée selon ses habitudes (moyenne prix encaissé / prix recommandé de ses
+ * dernières missions), bornée à ±25 %, arrondie et plafonnée. Tarif réglementé : prix unique fixé par la loi.
+ * `cents` : milieu de fourchette (prix approximatif).
  */
 export function providerApproxPrice(
-  est: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'>,
+  est: Pick<PriceEstimate, 'recommendedCents' | 'minCents' | 'maxCents' | 'maxAllowedCents' | 'regulated'>,
   history: { ratio: number; count: number } | null,
-): { cents: number; basis: ApproxPriceBasis } {
-  if (est.regulated) return { cents: est.recommendedCents, basis: 'REGULATED' };
-  if (!history || history.count < 1 || !Number.isFinite(history.ratio)) return { cents: est.recommendedCents, basis: 'REFERENCE' };
-  const ratio = Math.min(1.25, Math.max(0.75, history.ratio));
-  let cents = Math.max(500, roundTo(est.recommendedCents * ratio, 500, 'round'));
-  if (est.maxAllowedCents != null) cents = Math.min(cents, est.maxAllowedCents);
-  return { cents, basis: 'HISTORY' };
+): { cents: number; minCents: number; maxCents: number; basis: ApproxPriceBasis } {
+  if (est.regulated) return { cents: est.recommendedCents, minCents: est.recommendedCents, maxCents: est.recommendedCents, basis: 'REGULATED' };
+  const useHistory = !!history && history.count >= 1 && Number.isFinite(history.ratio);
+  const ratio = useHistory ? Math.min(1.25, Math.max(0.75, history!.ratio)) : 1;
+  const cap = (c: number) => (est.maxAllowedCents != null ? Math.min(c, est.maxAllowedCents) : c);
+  const step = priceStep(est.recommendedCents * ratio);
+  const cents = cap(useHistory ? Math.max(500, roundTo(est.recommendedCents * ratio, step, 'round')) : est.recommendedCents);
+  let minCents = useHistory ? Math.max(500, roundTo(est.minCents * ratio, step, 'floor')) : est.minCents;
+  let maxCents = cap(useHistory ? roundTo(est.maxCents * ratio, step, 'ceil') : est.maxCents);
+  minCents = Math.min(minCents, cents);
+  maxCents = Math.max(maxCents, cents);
+  return { cents, minCents, maxCents, basis: useHistory ? 'HISTORY' : 'REFERENCE' };
 }

@@ -110,7 +110,7 @@ class _ProviderTile extends StatelessWidget {
               ),
               if (p['approxPriceCents'] != null)
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('≈ ${eur(p['approxPriceCents'], currency)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Brand.teal)),
+                  Text(priceRange(p, currency), key: const Key('provider-price'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Brand.teal)),
                   Text(_basis[p['priceBasis']] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ]),
             ]),

@@ -187,7 +187,7 @@ function Inner() {
           <Card className="space-y-4 border-amber-300 ring-2 ring-amber-200">
             <div className="flex items-center gap-2"><Badge tone="amber">Nouveau devis</Badge><span className="font-semibold">Votre accord est nécessaire</span></div>
             {proposed.reason && <p className="text-sm text-slate-700">Motif du dépanneur : « {proposed.reason} »</p>}
-            <PriceBreakdown quote={proposed} />
+            <PriceBreakdown quote={proposed} currency={r.currency} />
             {accepted && <p className="text-sm text-slate-500">Prix convenu jusqu’ici : {eur(accepted.totalTtcCents, r.currency)} TTC · à régler en espèces sur place</p>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => act(() => api(`/quotes/${proposed.id}/approve`, { method: 'POST' }))}>Accepter le devis</Button>

@@ -60,6 +60,9 @@ export interface MapProvider {
   distanceMeters: number | null;
   etaSeconds: number | null;
   approxPriceCents: number | null;
+  /** Fourchette de prix propre à ce dépanneur (devise de l'estimation) */
+  approxMinCents: number | null;
+  approxMaxCents: number | null;
   priceBasis: ApproxPriceBasis | null;
   lastSeenAt: Date | null;
 }
@@ -185,7 +188,7 @@ export class MatchingService {
    * en direct est à portée de la panne) et qui savent réaliser
    * la prestation, avec leur disponibilité (en ligne / en mission / hors ligne) et un prix approximatif.
    */
-  async providerMapEntries(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'> | null): Promise<MapEntry[]> {
+  async providerMapEntries(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'minCents' | 'maxCents' | 'maxAllowedCents' | 'regulated'> | null): Promise<MapEntry[]> {
     const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${s.lng}, ${s.lat}), 4326)::geography`;
     const eq = s.service.requiredEquipment as string[];
     const liveMaxAge = await this.settings.get('location.liveMaxAgeSec');
@@ -264,7 +267,7 @@ export class MatchingService {
           area, coverage,
           distanceMeters: Math.round(haversineMeters(pos, { lat: s.lat, lng: s.lng }) * 1.3),
           etaSeconds: null,
-          approxPriceCents: price?.cents ?? null, priceBasis: price?.basis ?? null,
+          approxPriceCents: price?.cents ?? null, approxMinCents: price?.minCents ?? null, approxMaxCents: price?.maxCents ?? null, priceBasis: price?.basis ?? null,
           lastSeenAt: p.lastLocationAt,
         },
       };
@@ -279,7 +282,7 @@ export class MatchingService {
       || (a.view.etaSeconds ?? a.view.distanceMeters ?? 0) - (b.view.etaSeconds ?? b.view.distanceMeters ?? 0));
   }
 
-  async providerMap(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'maxAllowedCents' | 'regulated'> | null) {
+  async providerMap(s: SearchSubject, estimate: Pick<PriceEstimate, 'recommendedCents' | 'minCents' | 'maxCents' | 'maxAllowedCents' | 'regulated'> | null) {
     const entries = await this.providerMapEntries(s, estimate);
     const views = entries.map((e) => e.view);
     return {

@@ -109,5 +109,6 @@ export class CountryDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() highwayRegulated?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 60) businessIdLabel?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() active?: boolean;
+  @ApiPropertyOptional({ description: 'Service pleinement ouvert : pas d’avertissement à l’inscription' }) @IsOptional() @IsBoolean() launched?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsInt() sortOrder?: number;
 }

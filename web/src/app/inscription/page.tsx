@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CountrySelect } from '@/components/CountrySelect';
 import { CodeSent, OtpForm } from '@/components/OtpForm';
+import { CountryNotice } from '@/components/CountryNotice';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -13,7 +14,7 @@ export default function RegisterPage() {
   const { setSession } = useAuth();
   const router = useRouter();
   const { country, hint } = useCountry();
-  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
+  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', city: '', password: '', acceptTerms: false, acceptPrivacy: false });
   const [otp, setOtp] = useState<(CodeSent & { phone: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,11 @@ export default function RegisterPage() {
               <Field label="Prénom"><Input value={f.firstName} onChange={set('firstName')} required /></Field>
               <Field label="Nom"><Input value={f.lastName} onChange={set('lastName')} required /></Field>
             </div>
-            <Field label="Pays"><CountrySelect /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Pays"><CountrySelect wide /></Field>
+              <Field label="Ville"><Input value={f.city} onChange={set('city')} autoComplete="address-level2" maxLength={120} required /></Field>
+            </div>
+            <CountryNotice />
             <Field label={`Téléphone mobile${country ? ` (${country.phonePrefix})` : ''}`}><Input type="tel" value={f.phone} onChange={set('phone')} placeholder={hint.phone} required /></Field>
             <Field label="E-mail"><Input type="email" value={f.email} onChange={set('email')} required /></Field>
             <Field label="Mot de passe" hint="10 caractères minimum, avec majuscule, minuscule et chiffre"><Input type="password" value={f.password} onChange={set('password')} autoComplete="new-password" required /></Field>

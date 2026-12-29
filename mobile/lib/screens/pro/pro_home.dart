@@ -387,7 +387,7 @@ class _History extends StatelessWidget {
         builder: (context, list, _) => ListView(padding: const EdgeInsets.all(12), children: [
           if (list.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Text('Aucune mission passée', textAlign: TextAlign.center)),
           for (final m in list)
-            Card(child: ListTile(title: Text(m['service']['name']), subtitle: Text('${m['reference']} · ${dateTime(m['createdAt'])}${m['intervention']?['finalPriceCents'] != null ? ' · ${eur(m['intervention']['finalPriceCents'])} encaissés' : ''}'), trailing: StatusChip(m['status']))),
+            Card(child: ListTile(title: Text(m['service']['name']), subtitle: Text('${m['reference']} · ${dateTime(m['createdAt'])}${m['intervention']?['finalPriceCents'] != null ? ' · ${eur(m['intervention']['finalPriceCents'], m['currency'])} encaissés' : ''}'), trailing: StatusChip(m['status']))),
         ]),
       );
 }
@@ -401,9 +401,9 @@ class _Earnings extends StatelessWidget {
           const Text('30 derniers jours', style: TextStyle(color: Colors.grey)),
           for (final (l, v) in [
             ('Missions réalisées', '${e['completedMissions']} / ${e['missions']} reçues'),
-            ('Encaissé (espèces)', eur(e['cashCollectedCents'])),
-            ('Prix moyen', eur(e['averagePriceCents'])),
-            ('Frais plateforme', eur(e['platformFeesCents'])),
+            ('Encaissé (espèces)', eur(e['cashCollectedCents'], e['currency'])),
+            ('Prix moyen', eur(e['averagePriceCents'], e['currency'])),
+            ('Frais plateforme', eur(e['platformFeesCents'], e['currency'])),
             ('Note moyenne', '★ ${e['rating']['avg'] ?? '—'} (${e['rating']['count']})'),
           ])
             Card(

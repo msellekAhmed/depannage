@@ -378,7 +378,7 @@ class _OrderWizardState extends State<OrderWizard> {
             if (v != null) Text('🚗 ${v['brand']} ${v['model']}'),
             Text('${categoryIcons[category]} ${categories.where((c) => c['code'] == category).firstOrNull?['label'] ?? ''}'),
             Text('🔧 ${selected!['service']['name']}'),
-            if (chosen != null) Text('🛻 ${chosen!['name']}${chosen!['company'] != null ? ' · ${chosen!['company']}' : ''}${chosen!['approxPriceCents'] != null ? ' · ≈ ${eur(chosen!['approxPriceCents'], selected!['estimate']['currency'])}' : ''}'),
+            if (chosen != null) Text('🛻 ${chosen!['name']}${chosen!['company'] != null ? ' · ${chosen!['company']}' : ''}${chosen!['approxPriceCents'] != null ? ' · ${priceRange(chosen!, selected!['estimate']['currency'])}' : ''}'),
             if (destination != null) Text('🏁 ${destination!['address']}'),
             const Divider(),
             Text(selected!['estimate']['regulated'] == true ? 'Tarif réglementé : ${eur(selected!['estimate']['minCents'], selected!['estimate']['currency'])}' : 'Estimation : ${eur(selected!['estimate']['minCents'], selected!['estimate']['currency'])} – ${eur(selected!['estimate']['maxCents'], selected!['estimate']['currency'])}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),

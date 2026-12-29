@@ -233,6 +233,8 @@ model User {
   phone             String    @unique
   /// Pays de l'utilisateur (ISO 3166-1 alpha-2) : indicatif, adresses, devise
   countryCode         String    @default("FR") @db.VarChar(2)
+  /// Ville déclarée à l'inscription
+  city              String?   @db.VarChar(120)
   phoneVerifiedAt   DateTime?
   /// Adresse e-mail vérifiée par code (canal de vérification par défaut)
   emailVerifiedAt   DateTime?
@@ -927,6 +929,8 @@ model Country {
   /// Libellé de l'identifiant d'entreprise (SIRET, BCE, ICE…)
   businessIdLabel  String  @default("Numéro d’entreprise")
   active           Boolean @default(true)
+  /// Service pleinement ouvert (clients et dépanneurs). Sinon, inscription possible avec un avertissement.
+  launched         Boolean @default(false)
   sortOrder        Int     @default(100)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt

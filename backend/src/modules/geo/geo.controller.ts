@@ -29,8 +29,12 @@ export class GeoController {
   @Public() @Get('search') search(@Query() q: SearchQuery) {
     return this.geo.search(q.q, { country: q.country ?? currentCountry(), near: q.lat != null && q.lng != null ? { lat: q.lat, lng: q.lng } : undefined });
   }
-  /** Pays desservis : indicatif, devise, libellé de l'identifiant d'entreprise. */
+  /**
+   * Pays proposés : indicatif, devise, libellé de l'identifiant d'entreprise. Les pays pleinement ouverts
+   * (launched) viennent en tête ; dans les autres, l'inscription est possible avec un avertissement.
+   */
   @Public() @Get('countries') async list() {
-    return (await this.countries.active()).map((c) => ({ code: c.code, name: c.name, phonePrefix: c.phonePrefix, currency: c.currency, businessIdLabel: c.businessIdLabel }));
+    const rows = [...(await this.countries.active())].sort((a, b) => Number(b.launched) - Number(a.launched));
+    return rows.map((c) => ({ code: c.code, name: c.name, phonePrefix: c.phonePrefix, currency: c.currency, businessIdLabel: c.businessIdLabel, launched: c.launched }));
   }
 }

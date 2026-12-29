@@ -217,6 +217,12 @@ flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 - fond de carte mobile : par défaut les tuiles d'OpenStreetMap (gratuites, sans clé, mention « © les contributeurs OpenStreetMap » affichée, cache activé). Leurs règles interdisent un usage intensif : quand le trafic grandit, prenez une offre MapTiler ou Stadia et renseignez `MAP_TILES_URL` (et `MAP_ATTRIBUTION`) dans `deploy/.env`, `build-android.sh` les reprend ;
 - notifications push : projet Firebase (`google-services.json`, `GoogleService-Info.plist`) et `FCM_SERVICE_ACCOUNT_B64` côté serveur.
 
+## Pays, devises et prix
+
+- **Pays ouverts** : France et Maroc. Dans les autres pays proposés, l'inscription reste possible, avec un message (dans la langue du navigateur ou du téléphone : français, anglais, néerlandais, allemand, espagnol, italien, portugais, polonais, arabe) indiquant que le service n'y est pas encore configuré. Pour ouvrir un pays : back-office → *Pays* → *Modifier* → cocher « Service ouvert ».
+- **Devise** : celle du pays de la panne (euro, dirham « DH »…). **Prix** : barème France × facteur du pays (Maroc : 4), modifiable dans le même écran.
+- **Fourchette par dépanneur** : chaque dépanneur de la carte affiche sa propre fourchette (celle de l'estimation, ajustée selon les prix qu'il a réellement encaissés). Seul le tarif réglementé des autoroutes françaises reste un prix unique.
+
 ## 10. Avant l'ouverture au public
 
 - [ ] Pages légales `/legal/*` : mentions légales, CGU (rôle d'intermédiaire, paiement direct en espèces), politique de confidentialité (RGPD).
