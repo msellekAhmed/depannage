@@ -3,6 +3,8 @@ const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   poweredByHeader: false,
+  // Photos déjà optimisées (WebP, < 100 Ko) : servies telles quelles, sans recalcul par le serveur
+  images: { unoptimized: true },
   async headers() {
     return [{
       source: '/(.*)',

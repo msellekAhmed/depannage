@@ -20,9 +20,9 @@ const STEPS: Array<[string, string, () => JSX.Element]> = [
 ];
 
 const PROS: Array<[string, string, string, string, boolean]> = [
-  ['P', 'Paul D.', '8 min', '≈ 85 €', true],
-  ['K', 'Karim B.', '14 min', '≈ 95 €', false],
-  ['S', 'Sophie L.', '21 min', '≈ 110 €', false],
+  ['P', 'Paul D.', '8 min', '80 € – 95 €', true],
+  ['K', 'Karim B.', '14 min', '90 € – 105 €', false],
+  ['S', 'Sophie L.', '21 min', '100 € – 120 €', false],
 ];
 
 export default function Home() {
