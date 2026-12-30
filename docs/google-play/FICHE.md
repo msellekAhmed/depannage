@@ -5,9 +5,7 @@ Les textes sont prêts à copier-coller. Les images sont dans ce dossier.
 
 ## À régler avant d'envoyer l'application à Google
 
-1. **Pages légales incomplètes (bloquant).** Sur towzly.com, la politique de confidentialité affiche encore « Document à faire valider par le DPO / un juriste avant mise en production », et les mentions légales affichent « [Raison sociale], [adresse], SIRET [à compléter] ». Google refuse une politique de confidentialité qui n'identifie pas l'éditeur ou qui donne l'impression d'un brouillon. Il faut y mettre au minimum :
-   - le nom de l'éditeur (vous ou votre société), son adresse et un e-mail de contact ;
-   - l'hébergeur : le nom et l'adresse de l'entité OVHcloud qui figure sur votre contrat ou vos factures.
+1. **Pages légales.** Complétées (éditeur particulier non commercial, coordonnées confiées à l'hébergeur, contact contact@towzly.com). À vérifier : l'entité OVHcloud indiquée comme hébergeur (OVH SAS, Roubaix) doit correspondre à celle de vos factures ; corrigez-la dans `web/src/app/legal/[slug]/page.tsx` si c'est une autre filiale (OVH Hosting Inc. au Canada, par exemple). Les pages doivent être déployées (`./deploy.sh`) avant l'envoi à Google.
 2. **Adresse e-mail de contact.** La Play Console exige un e-mail public (par exemple contact@towzly.com). Elle doit exister et être lue.
 3. **Comptes de test pour l'examen par Google** (voir la partie « Accès à l'application »).
 4. **Test fermé obligatoire.** Pour un compte développeur **personnel** créé après novembre 2023, Google exige un test fermé avec **au moins 12 testeurs pendant 14 jours** avant de pouvoir publier en production. Ce n'est pas exigé pour un compte **organisation** (société avec numéro D-U-N-S).
