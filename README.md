@@ -80,8 +80,8 @@ En développement, les codes de vérification (envoyés par e-mail par défaut, 
 
 **Tester une commande de bout en bout** (deux navigateurs, ou une fenêtre de navigation privée) :
 1. Se connecter avec `pro@demo.local` (ou `tech@demo.local`), ouvrir *Espace pro* et cliquer **Passer en ligne** (autoriser la
-   géolocalisation). Garder l'onglet ouvert : il envoie un signal de présence chaque minute. Un dépanneur sans signal depuis 15 min
-   est mis hors ligne automatiquement.
+   géolocalisation). Il reste en ligne (même application en arrière-plan ou
+   téléphone en veille) jusqu'à ce qu'il passe lui-même hors ligne ou se déconnecte.
 2. Avec `client@demo.local`, commander : le dépanneur apparaît *disponible* sur la carte. Les dépanneurs de démonstration couvrent
    toute la France métropolitaine (zone de démonstration ajoutée par `npm run seed` / Docker), le test fonctionne donc où que vous soyez.
 3. Le dépanneur accepte (ou refuse) dans son espace ; le client suit la réponse en direct.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
 import '../../widgets/common.dart';
+import 'forgot_password_screen.dart';
 import 'otp_screen.dart';
 import 'register_screen.dart';
 
@@ -49,7 +50,18 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(controller: id, decoration: const InputDecoration(labelText: 'Téléphone ou e-mail'), autofillHints: const [AutofillHints.username]),
             const SizedBox(height: 12),
             TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe'), obscureText: true, autofillHints: const [AutofillHints.password]),
-            if (needMfa) ...[const SizedBox(height: 12), TextField(key: const Key('mfa-code'), controller: mfa, autofocus: true, decoration: const InputDecoration(labelText: 'Code d’authentification (6 chiffres)', helperText: 'Code affiché par votre application d’authentification'), keyboardType: TextInputType.number, maxLength: 6, onSubmitted: (_) => login())],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const Key('forgot-password-link'),
+                onPressed: () async {
+                  final used = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialIdentifier: id.text.trim())));
+                  if (used != null && mounted) setState(() { id.text = used; pwd.clear(); });
+                },
+                child: const Text('Mot de passe oublié ?'),
+              ),
+            ),
+            if (needMfa) ...[const SizedBox(height: 4), TextField(key: const Key('mfa-code'), controller: mfa, autofocus: true, decoration: const InputDecoration(labelText: 'Code d’authentification (6 chiffres)', helperText: 'Code affiché par votre application d’authentification'), keyboardType: TextInputType.number, maxLength: 6, onSubmitted: (_) => login())],
             const SizedBox(height: 20),
             BusyButton('Se connecter', busy: busy, onPressed: login),
             TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())), child: const Text('Créer un compte')),

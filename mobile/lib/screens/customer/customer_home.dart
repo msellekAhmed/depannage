@@ -4,6 +4,7 @@ import '../../core/api.dart';
 import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
+import '../../core/order_draft.dart';
 import '../../widgets/common.dart';
 import 'order_wizard.dart';
 import 'request_screen.dart';
@@ -19,9 +20,25 @@ class CustomerHome extends StatefulWidget {
 class _CustomerHomeState extends State<CustomerHome> {
   Key reloadKey = UniqueKey();
 
-  Future<void> order() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const OrderWizard()));
-    setState(() => reloadKey = UniqueKey());
+  @override
+  void initState() {
+    super.initState();
+    _resumeDraft();
+  }
+
+  /// L'application a été fermée par le système pendant une prise de photo : on rouvre la demande en cours.
+  Future<void> _resumeDraft() async {
+    final uid = Api.I.user?.id;
+    final draft = uid == null ? null : await OrderDraft.load(uid);
+    if (draft == null) return;
+    // Effacé tout de suite : la reprise n'a lieu qu'une fois, même si l'application se ferme à nouveau
+    await OrderDraft.clear();
+    if (mounted) await order(draft: draft);
+  }
+
+  Future<void> order({Map<String, dynamic>? draft}) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => OrderWizard(draft: draft)));
+    if (mounted) setState(() => reloadKey = UniqueKey());
   }
 
   @override
@@ -41,7 +58,7 @@ class _CustomerHomeState extends State<CustomerHome> {
           PopupMenuItem(enabled: false, child: Text('Version ${AppConfig.appVersion}', style: TextStyle(fontSize: 12))),
         ]),
       ]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: order, icon: const Icon(Icons.car_repair), label: const Text('Demander un dépannage')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => order(), icon: const Icon(Icons.car_repair), label: const Text('Demander un dépannage')),
       body: Loader<List<dynamic>>(
         key: reloadKey,
         load: () async => List<dynamic>.from(await Api.I.get('/requests', query: {'scope': 'all'})),

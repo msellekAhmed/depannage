@@ -74,12 +74,12 @@ Future<T?> runAction<T>(BuildContext context, Future<T> Function() fn, {String? 
   final messenger = ScaffoldMessenger.of(context);
   try {
     final r = await fn();
-    if (success != null) messenger.showSnackBar(SnackBar(content: Text(success)));
+    if (success != null) messenger..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(success)));
     return r;
   } on ApiException catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700));
+    messenger..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700));
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: Colors.red.shade700));
+    messenger..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text('$e'), backgroundColor: Colors.red.shade700));
   }
   return null;
 }

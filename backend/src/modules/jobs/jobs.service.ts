@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression, Interval } from '@nestjs/schedule';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { SettingsService } from '../../common/settings/settings.service';
@@ -61,14 +61,7 @@ export class JobsService {
     });
   }
 
-  /** Professionnels « en ligne » sans position depuis 15 min → hors ligne (évite des propositions vaines). */
-  @Interval('stale-providers', 60_000)
-  async offlineStaleProviders() {
-    await this.redis.withLock('job:stale', 50_000, async () => {
-      const stale = await this.prisma.providerProfile.findMany({ where: { availability: 'EN_LIGNE', OR: [{ lastLocationAt: null }, { lastLocationAt: { lt: new Date(Date.now() - 15 * 60_000) } }] }, select: { id: true, userId: true } });
-      if (!stale.length) return;
-      await this.prisma.providerProfile.updateMany({ where: { id: { in: stale.map((s) => s.id) }, availability: 'EN_LIGNE' }, data: { availability: 'HORS_LIGNE' } });
-      for (const s of stale) await this.notifications.notify(s.userId, 'AUTO_OFFLINE', 'Vous êtes passé hors ligne', 'Aucune position reçue depuis 15 minutes.', {});
-    });
-  }
+  // Pas de passage automatique hors ligne : un dépanneur en ligne le reste (application en arrière-plan,
+  // téléphone en veille…) jusqu'à ce qu'il se mette lui-même hors ligne ou se déconnecte. Sa dernière position
+  // connue sert au matching ; la couverture « position en direct » exige une position récente (liveMaxAgeSec).
 }

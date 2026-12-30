@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,7 @@ import '../../core/api.dart';
 import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
+import '../../core/order_draft.dart';
 import '../../core/theme.dart';
 import '../../widgets/address_search.dart';
 import '../../widgets/common.dart';
@@ -19,7 +21,9 @@ import 'vehicles_screen.dart';
 
 /// Parcours de commande (CLI-003) : localisation → véhicule → panne → description/photos → prestation → choix du dépanneur sur la carte → confirmation.
 class OrderWizard extends StatefulWidget {
-  const OrderWizard({super.key});
+  /// Demande en cours à reprendre (l'application a été fermée par le système pendant la prise de photo)
+  final Map<String, dynamic>? draft;
+  const OrderWizard({super.key, this.draft});
   @override
   State<OrderWizard> createState() => _OrderWizardState();
 }
@@ -57,7 +61,55 @@ class _OrderWizardState extends State<OrderWizard> {
     super.initState();
     CountryStore.I.addListener(_onCountry);
     _loadRefs();
-    _locate();
+    final d = widget.draft;
+    if (d == null) {
+      _locate();
+    } else {
+      _restore(d);
+      _recoverLostPhoto();
+    }
+  }
+
+  /// État de la demande, enregistré avant d'ouvrir l'appareil photo ou la galerie (voir OrderDraft).
+  Map<String, dynamic> _toDraft() => {
+        'step': step, 'lat': pos.latitude, 'lng': pos.longitude, 'located': located, 'countryCode': countryCode,
+        'address': address, 'city': city, 'postalCode': postalCode, 'locationType': locationType, 'approximate': approximate,
+        'complement': complement.text, 'description': description.text, 'accessNotes': accessNotes.text,
+        'accessible': accessible, 'danger': danger, 'vehicleId': vehicleId, 'category': category, 'answers': answers, 'photos': photos,
+      };
+
+  void _restore(Map<String, dynamic> d) {
+    step = (d['step'] as num?)?.toInt() ?? 3;
+    pos = LatLng((d['lat'] as num).toDouble(), (d['lng'] as num).toDouble());
+    located = d['located'] == true;
+    countryCode = d['countryCode'] ?? '';
+    address = d['address'] ?? '';
+    city = d['city'] ?? '';
+    postalCode = d['postalCode'] ?? '';
+    locationType = d['locationType'] ?? 'PUBLIC_ROAD';
+    approximate = d['approximate'];
+    complement.text = d['complement'] ?? '';
+    description.text = d['description'] ?? '';
+    accessNotes.text = d['accessNotes'] ?? '';
+    accessible = d['accessible'] != false;
+    danger = d['danger'] == true;
+    vehicleId = d['vehicleId'];
+    category = d['category'];
+    answers.addAll(Map<String, dynamic>.from((d['answers'] as Map?) ?? {}));
+    photos.addAll([for (final p in (d['photos'] as List?) ?? []) Map<String, String>.from(p as Map)]);
+  }
+
+  /// Photo prise juste avant que le système ferme l'application : Android la conserve, on la récupère ici.
+  Future<void> _recoverLostPhoto() async {
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final lost = await ImagePicker().retrieveLostData();
+        final f = lost.file;
+        if (f != null && mounted) await _uploadPhoto(f.path);
+      }
+    } catch (_) {
+      // Rien à récupérer
+    }
   }
 
   /// Carte recentrée sur le pays choisi tant que la position n'est pas connue.
@@ -146,10 +198,25 @@ class _OrderWizardState extends State<OrderWizard> {
   Map<String, dynamic>? get selected => (options?['services'] as List?)?.cast<Map<String, dynamic>>().where((o) => o['service']['id'] == serviceId).firstOrNull;
 
   Future<void> _addPhoto(ImageSource src) async {
-    final f = await ImagePicker().pickImage(source: src, maxWidth: 1920, imageQuality: 80);
+    // Sur Android, le système peut fermer l'application pendant la prise de photo : la demande est enregistrée
+    // pour être reprise au redémarrage (voir OrderDraft), puis effacée si l'on revient normalement.
+    final uid = Api.I.user?.id;
+    if (uid != null) await OrderDraft.save(uid, _toDraft());
+    XFile? f;
+    try {
+      f = await ImagePicker().pickImage(source: src, maxWidth: 1920, imageQuality: 80);
+    } catch (e) {
+      _snack(src == ImageSource.camera ? 'Appareil photo indisponible : autorisez-le dans les réglages du téléphone, ou choisissez une photo dans la galerie.' : 'Galerie indisponible : autorisez l’accès aux photos dans les réglages du téléphone.');
+    } finally {
+      await OrderDraft.clear();
+    }
     if (f == null || !mounted) return;
-    final r = await runAction(context, () => Api.I.upload('/requests/photos', f.path));
-    if (r != null) setState(() => photos.add({'id': r['id'], 'path': f.path}));
+    await _uploadPhoto(f.path);
+  }
+
+  Future<void> _uploadPhoto(String path) async {
+    final r = await runAction(context, () => Api.I.upload('/requests/photos', path));
+    if (r != null && mounted) setState(() => photos.add({'id': '${r['id']}', 'path': path}));
   }
 
   Future<void> _confirm() async {
@@ -278,7 +345,7 @@ class _OrderWizardState extends State<OrderWizard> {
         final cat = categories.where((c) => c['code'] == category).firstOrNull;
         return [
           GridView.count(
-            crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: .95,
+            crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: .85,
             children: [
               for (final c in categories)
                 InkWell(
@@ -287,7 +354,7 @@ class _OrderWizardState extends State<OrderWizard> {
                   child: Container(
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: category == c['code'] ? Brand.teal : Colors.grey.shade300, width: category == c['code'] ? 2 : 1)),
                     padding: const EdgeInsets.all(8),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(categoryIcons[c['code']] ?? '', style: const TextStyle(fontSize: 30)), Text(c['label'], textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))]),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(categoryIcons[c['code']] ?? '', style: const TextStyle(fontSize: 28)), Flexible(child: Text(c['label'], textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)))]),
                   ),
                 ),
             ],

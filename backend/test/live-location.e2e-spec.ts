@@ -5,6 +5,7 @@
  *  - aucune position conservée hors ligne.
  */
 import { RedisService } from '../src/common/redis/redis.service';
+import { JobsService } from '../src/modules/jobs/jobs.service';
 import { auth, Ctx } from './helpers';
 
 jest.setTimeout(120_000);
@@ -180,5 +181,25 @@ describe('Position en direct des dépanneurs et suivi par le client', () => {
     // Collaborateur sans position GPS : mis en ligne au centre de sa zone (origine « zone »)
     const tom = await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: tomId } });
     expect(tom.locationSource).toBeNull();
+  });
+
+  it('en ligne, il le reste (application en arrière-plan, plus de position depuis des heures) jusqu’à ce qu’il change lui-même', async () => {
+    await ctx.http.patch('/providers/availability').set(auth(pro)).send({ status: 'EN_LIGNE' }).expect(200);
+    await ctx.prisma.providerProfile.update({ where: { id: paulId }, data: { lastLocationAt: new Date(Date.now() - 6 * 3_600_000) } });
+    // Aucune tâche planifiée ne le met hors ligne
+    const jobs = ctx.get(JobsService) as unknown as Record<string, unknown>;
+    expect(jobs.offlineStaleProviders).toBeUndefined();
+    await ctx.get(JobsService).purgeLocations();
+    let p = await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: paulId } });
+    expect(p.availability).toBe('EN_LIGNE');
+    expect(p.currentLat).not.toBeNull();
+    // Toujours en ligne dans son espace ; le signal de présence ne change rien
+    await ctx.http.post('/providers/heartbeat').set(auth(pro)).expect(200);
+    expect((await ctx.http.get('/providers/me').set(auth(pro)).expect(200)).body.availability).toBe('EN_LIGNE');
+    // Lui seul le change
+    await ctx.http.patch('/providers/availability').set(auth(pro)).send({ status: 'HORS_LIGNE' }).expect(200);
+    p = await ctx.prisma.providerProfile.findUniqueOrThrow({ where: { id: paulId } });
+    expect(p.availability).toBe('HORS_LIGNE');
+    await ctx.prisma.providerProfile.update({ where: { id: paulId }, data: { availability: 'EN_LIGNE', lastLocationAt: new Date() } });
   });
 });

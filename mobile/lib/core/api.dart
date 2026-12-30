@@ -131,8 +131,16 @@ class Api extends ChangeNotifier {
   Future<dynamic> delete(String path) => request('DELETE', path);
 
   Future<Map<String, dynamic>> upload(String path, String filePath, {Map<String, dynamic> fields = const {}}) async {
-    final form = FormData.fromMap({...fields, 'file': await MultipartFile.fromFile(filePath)});
-    return Map<String, dynamic>.from(await request('POST', path, body: form));
+    // Un formulaire multipart ne peut être envoyé qu'une fois : après un renouvellement de session (401), on le recrée.
+    Future<FormData> form() async => FormData.fromMap({...fields, 'file': await MultipartFile.fromFile(filePath)});
+    try {
+      return Map<String, dynamic>.from(await request('POST', path, body: await form(), retry: false));
+    } on ApiException catch (e) {
+      if (e.status == 401 && _refreshToken != null && await _refresh()) {
+        return Map<String, dynamic>.from(await request('POST', path, body: await form(), retry: false));
+      }
+      rethrow;
+    }
   }
 
   Future<Uint8List> bytes(String path) async => Uint8List.fromList(List<int>.from(await request('GET', path, bytes: true)));
