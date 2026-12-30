@@ -23,7 +23,7 @@ const walk = (dir) => {
   }
 };
 // Tables de libellés traduites à l'affichage (t(variable)) : chaque texte doit aussi être traduit.
-const TABLES = new Set(['STATUS_UI', 'UNSUITABLE_WHY', 'BASIS', 'MESSAGES', 'AVAIL', 'KINDS', 'STEPS', 'SERVICES']);
+const TABLES = new Set(['STATUS_UI', 'UNSUITABLE_WHY', 'BASIS', 'MESSAGES', 'AVAIL', 'KINDS', 'STEPS', 'SERVICES', 'SAFETY_TIPS', 'HOW_IT_WORKS']);
 const TABLE_FIELDS = new Set(['label', 'title', 'text', 'alt']);
 const isText = (s) => /\p{L}/u.test(s) && !/^[A-Z_]+$/.test(s) && !/^#|^[a-z]+(-[a-z0-9]+)*$/.test(s);
 function checkTable(sf, file, decl) {

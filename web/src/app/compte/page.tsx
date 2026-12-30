@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Guard } from '@/components/Guard';
+import { CustomerWelcome } from '@/components/CustomerWelcome';
 import { SupportPanel } from '@/components/Support';
-import { Alert, Button, Card, Empty, Field, Input, LinkButton, Modal, PageHeader, Select, StatusBadge, Table, Tabs } from '@/components/ui';
+import { Alert, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, StatusBadge, Table, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, eur } from '@/lib/format';
@@ -33,7 +34,9 @@ function Account() {
   const { user } = useAuth();
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <PageHeader title={t('Bonjour {v}', { v: user?.firstName ?? '' })} subtitle={user?.isGuest ? t('Compte invité — créez un mot de passe pour retrouver votre historique.') : undefined} actions={<LinkButton href="/depannage" variant="accent">{t('Nouveau dépannage')}</LinkButton>} />
+      <PageHeader title={t('Bonjour {v}', { v: user?.firstName ?? '' })} subtitle={user?.isGuest ? t('Compte invité — créez un mot de passe pour retrouver votre historique.') : undefined} />
+      <CustomerWelcome onTab={(x) => { setTab(x); document.getElementById('compte-onglets')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      <div id="compte-onglets" className="scroll-mt-24" />
       <Tabs tabs={[['demandes', t('Mes demandes')], ['vehicules', t('Mes véhicules')], ['support', t('Assistance')], ['profil', t('Profil')]]} value={tab} onChange={setTab} />
       <div className="mt-6">
         {tab === 'demandes' && <Requests />}
