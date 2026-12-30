@@ -8,6 +8,7 @@ import 'core/api.dart';
 import 'core/config.dart';
 import 'core/country.dart';
 import 'core/i18n.dart';
+import 'core/push.dart';
 import 'core/theme.dart';
 import 'core/realtime.dart';
 import 'screens/auth/login_screen.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   await initializeDateFormatting('en_GB');
   await Api.I.init();
   await CountryStore.I.init();
+  await Push.I.init();
   runApp(const DepannageApp());
 }
 
@@ -60,6 +62,7 @@ class _RootScreenState extends State<RootScreen> {
   void initState() {
     super.initState();
     Api.I.addListener(_onSession);
+    Push.I.register();
   }
 
   @override
@@ -76,6 +79,7 @@ class _RootScreenState extends State<RootScreen> {
     if (id != lastUserId) {
       lastUserId = id;
       proMode = true;
+      if (id != null) Push.I.register();
       Navigator.of(context).popUntil((r) => r.isFirst);
     }
     setState(() {});

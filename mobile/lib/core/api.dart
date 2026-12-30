@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'config.dart';
+import 'push.dart';
 import 'i18n.dart';
 
 class ApiException implements Exception {
@@ -71,6 +72,7 @@ class Api extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await Push.I.unregister();
     if (_refreshToken != null) {
       try {
         await dio.post('/auth/logout', data: {'refreshToken': _refreshToken});

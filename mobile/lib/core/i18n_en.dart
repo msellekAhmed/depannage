@@ -710,4 +710,5 @@ const enStrings = <String, String>{
   'Statut du dossier': 'Profile status',
   'Responsable': 'Owner',
   'Gestionnaire': 'Manager',
+  'Notifications désactivées : vous ne serez pas prévenu des nouvelles missions quand l’application est fermée. Activez-les dans les réglages du téléphone (Applications › Towzly › Notifications).': 'Notifications are off: you won’t be told about new jobs when the app is closed. Turn them on in your phone settings (Apps › Towzly › Notifications).',
 };

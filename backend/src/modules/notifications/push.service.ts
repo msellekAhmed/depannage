@@ -53,7 +53,7 @@ export class PushService {
         const res = await fetch(`https://fcm.googleapis.com/v1/projects/${this.sa!.project_id}/messages:send`, {
           method: 'POST',
           headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ message: { token, notification: { title, body }, data, android: { priority: 'high' }, apns: { payload: { aps: { sound: 'default' } } } } }),
+          body: JSON.stringify({ message: { token, notification: { title, body }, data, android: { priority: 'high', notification: { channel_id: 'towzly_alerts', default_sound: true } }, apns: { payload: { aps: { sound: 'default' } } } } }),
         }).catch((e) => {
           this.logger.warn(`FCM: ${e}`);
           return null;

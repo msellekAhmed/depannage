@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "511499735712",
+    "project_id": "towzly",
+    "storage_bucket": "towzly.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:511499735712:android:3fddbc73e6bd5f61cf2fc5",
+        "android_client_info": {
+          "package_name": "com.towzly.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBwKbVL80PTM9joQafi_zMm6gz0mO8MBRI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

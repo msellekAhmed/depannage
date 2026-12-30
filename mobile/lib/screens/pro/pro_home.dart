@@ -11,6 +11,7 @@ import '../../core/labels.dart';
 import '../../core/theme.dart';
 import '../../core/realtime.dart';
 import '../../widgets/common.dart';
+import '../../core/push.dart';
 import 'company_screen.dart';
 import 'dossier_screen.dart';
 import 'mission_screen.dart';
@@ -59,6 +60,7 @@ class _ProHomeState extends State<ProHome> {
   }
 
   Future<void> _refresh() async {
+    Push.I.refreshAllowed();
     try {
       final r = await Future.wait([Api.I.get('/providers/me'), Api.I.get('/providers/missions', query: {'scope': 'offers'}), Api.I.get('/providers/missions', query: {'scope': 'active'})]);
       if (!mounted) return;
@@ -202,6 +204,12 @@ class _ProHomeState extends State<ProHome> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        ValueListenableBuilder<bool?>(
+          valueListenable: Push.I.allowed,
+          builder: (_, allowed, __) => allowed == false
+              ? InfoBanner(tr('Notifications désactivées : vous ne serez pas prévenu des nouvelles missions quand l’application est fermée. Activez-les dans les réglages du téléphone (Applications › Towzly › Notifications).'), icon: Icons.notifications_off_outlined)
+              : const SizedBox.shrink(),
+        ),
         if (Api.I.user?.has('COMPANY_ADMIN') == true)
           _ShortcutCard(
             key: const Key('open-company'),

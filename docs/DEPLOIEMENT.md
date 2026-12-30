@@ -215,7 +215,7 @@ flutter build ipa --release --dart-define=API_URL=https://api.towzly.com
 
 - comptes développeur : Google Play (25 $ une seule fois) et Apple Developer (99 $ par an) ;
 - fond de carte mobile : par défaut les tuiles d'OpenStreetMap (gratuites, sans clé, mention « © les contributeurs OpenStreetMap » affichée, cache activé). Leurs règles interdisent un usage intensif : quand le trafic grandit, prenez une offre MapTiler ou Stadia et renseignez `MAP_TILES_URL` (et `MAP_ATTRIBUTION`) dans `deploy/.env`, `build-android.sh` les reprend ;
-- notifications push : projet Firebase (`google-services.json`, `GoogleService-Info.plist`) et `FCM_SERVICE_ACCOUNT_B64` côté serveur.
+- notifications push (Firebase Cloud Messaging, gratuit) : le projet Firebase « towzly » est en place, son fichier `mobile/android/app/google-services.json` est dans le dépôt (pas un secret). Côté serveur, la clé du compte de service (console Firebase → ⚙️ Paramètres du projet → *Comptes de service* → *Générer une nouvelle clé privée*) va, encodée en base64, dans `FCM_SERVICE_ACCOUNT_B64` de `deploy/.env`, puis `./deploy.sh`. Sans elle, les notifications sont seulement journalisées. Les notifications arrivent sur le canal Android « Dépannages » (priorité haute) ; elles peuvent être coupées pour tous depuis le back-office (réglage `notifications.pushEnabled`). Pour iOS : ajouter l'app iOS dans Firebase (`GoogleService-Info.plist`) et la clé APNs.
 
 ## Pays, devises et prix
 
