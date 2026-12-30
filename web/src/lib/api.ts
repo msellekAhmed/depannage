@@ -1,3 +1,5 @@
+import { t, tServer } from './i18n';
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 export class ApiError extends Error {
@@ -79,7 +81,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (res.status === 401 && retry && s && (await refresh())) return api<T>(path, opts, false);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    const message = Array.isArray(err.message) ? err.message.join(' · ') : err.message ?? `Erreur ${res.status}`;
+    const message = Array.isArray(err.message) ? err.message.map(tServer).join(' · ') : err.message != null ? tServer(err.message) : t('Erreur {status}', { status: res.status });
     throw new ApiError(res.status, err.code ?? 'HTTP_ERROR', message, err.details);
   }
   if (opts.raw) return (await res.blob()) as T;

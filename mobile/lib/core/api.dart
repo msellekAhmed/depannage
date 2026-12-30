@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'config.dart';
+import 'i18n.dart';
 
 class ApiException implements Exception {
   final int status;
@@ -118,9 +119,9 @@ class Api extends ChangeNotifier {
       final data = e.response?.data;
       if (data is Map) {
         final msg = data['message'];
-        throw ApiException(status, data['code'] ?? 'HTTP_ERROR', msg is List ? msg.join(' · ') : (msg ?? 'Erreur $status'), data['details']);
+        throw ApiException(status, data['code'] ?? 'HTTP_ERROR', msg is List ? msg.map(trServer).join(' · ') : (msg != null ? trServer(msg) : tr('Erreur {status}', {'status': status})), data['details']);
       }
-      throw ApiException(status, 'NETWORK', status == 0 ? 'Connexion impossible. Vérifiez votre réseau.' : 'Erreur $status');
+      throw ApiException(status, 'NETWORK', status == 0 ? tr('Connexion impossible. Vérifiez votre réseau.') : tr('Erreur {status}', {'status': status}));
     }
   }
 

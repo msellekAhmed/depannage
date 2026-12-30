@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/format.dart';
 import '../core/labels.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 class StatusChip extends StatelessWidget {
   final String status;
@@ -97,10 +98,10 @@ class PriceBreakdown extends StatelessWidget {
           child: Row(children: [Expanded(child: Text(l, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 17 : null))), Text(v, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 17 : null))]),
         );
     return Column(children: [
-      for (final i in items) row(i['label'], eur((i['totalHtCents'] as int) + ((i['totalHtCents'] as int) * ((i['vatRateBps'] ?? 2000) as int) / 10000).round(), currency)),
+      for (final i in items) row(trServer(i['label']), eur((i['totalHtCents'] as int) + ((i['totalHtCents'] as int) * ((i['vatRateBps'] ?? 2000) as int) / 10000).round(), currency)),
       const Divider(),
-      row('dont TVA', eur(quote['vatCents'], currency)),
-      row('Total TTC', eur(quote['totalTtcCents'], currency), bold: true),
+      row(tr('dont TVA'), eur(quote['vatCents'], currency)),
+      row(tr('Total TTC'), eur(quote['totalTtcCents'], currency), bold: true),
     ]);
   }
 }
@@ -135,7 +136,7 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   Widget build(BuildContext context) {
     if (error != null && data == null) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$error'), TextButton(onPressed: reload, child: const Text('Réessayer'))]));
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$error'), TextButton(onPressed: reload, child: Text(tr('Réessayer')))]));
     }
     if (data == null) return const Center(child: CircularProgressIndicator());
     return RefreshIndicator(onRefresh: reload, child: widget.builder(context, data as T, reload));
@@ -159,12 +160,12 @@ class EstimateTicket extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: Brand.mint, border: Border.all(color: Brand.mintLine), borderRadius: BorderRadius.circular(24)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(regulated ? 'TARIF RÉGLEMENTÉ' : 'ESTIMATION INDICATIVE', style: const TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
+        Text(regulated ? tr('TARIF RÉGLEMENTÉ') : tr('ESTIMATION INDICATIVE'), style: const TextStyle(color: Brand.coralDark, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
         const SizedBox(height: 6),
         Text(regulated ? eur(estimate['minCents'], estimate['currency']) : '${eur(estimate['minCents'], estimate['currency'])} – ${eur(estimate['maxCents'], estimate['currency'])}', style: const TextStyle(color: Brand.petrol, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-        if (!regulated) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prix habituel ≈ ${eur(estimate['recommendedCents'], estimate['currency'])}', style: const TextStyle(color: Color(0xFF57534E)))),
+        if (!regulated) Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('Prix habituel ≈ {v}', {'v': eur(estimate['recommendedCents'], estimate['currency'])}), style: const TextStyle(color: Color(0xFF57534E)))),
         const SizedBox(height: 8),
-        Wrap(children: [pill('💶 Espèces, sur place'), pill('0 € de frais'), pill('Annulation gratuite')]),
+        Wrap(children: [pill(tr('💶 Espèces, sur place')), pill(tr('0 € de frais')), pill(tr('Annulation gratuite'))]),
       ]),
     );
   }
@@ -175,11 +176,11 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('Supprimer mon compte ?'),
-      content: const Text('Vos données personnelles seront anonymisées ; l’historique des interventions est conservé de façon anonyme. Cette action est définitive.'),
+      title: Text(tr('Supprimer mon compte ?')),
+      content: Text(tr('Vos données personnelles seront anonymisées ; l’historique des interventions est conservé de façon anonyme. Cette action est définitive.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-        TextButton(key: const Key('confirm-delete-account'), onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Annuler'))),
+        TextButton(key: const Key('confirm-delete-account'), onPressed: () => Navigator.pop(c, true), child: Text(tr('Supprimer'))),
       ],
     ),
   );

@@ -13,6 +13,7 @@ import { dateTime, eur, minutes } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { CATEGORY_ICONS, eventLabel, LOCATION_TYPES, STATUS } from '@/lib/labels';
 import { useRealtime } from '@/lib/realtime';
+import { t, useLang, tServer } from '@/lib/i18n';
 
 interface QuoteItem { label: string; totalHtCents: number; quantity: number; unitPriceCents: number; kind: string; isAdditional: boolean }
 interface Quote { id: string; version: number; kind: string; status: string; priceType: string; reason?: string; subtotalHtCents: number; vatCents: number; totalTtcCents: number; items: QuoteItem[]; proposedAt: string }
@@ -41,7 +42,7 @@ interface Ev { id: string; type: string; createdAt: string; toStatus?: string; p
 
 const PROGRESS = ['SEARCHING', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS', 'COMPLETED'];
 const STAGE: Record<string, number> = { PENDING: 0, SEARCHING: 0, OFFERED: 0, ACCEPTED: 1, EN_ROUTE: 2, ARRIVED: 3, DIAGNOSIS: 4, AWAITING_APPROVAL: 4, APPROVED: 4, IN_PROGRESS: 5, COMPLETED: 6 };
-const MESSAGES: Record<string, string> = {
+const MESSAGES: Record<string, string> = { // traduits à l'affichage (t)
   PENDING: 'Votre demande est enregistrée.',
   SEARCHING: 'Recherche de votre dépanneur…',
   OFFERED: 'Un dépanneur examine votre demande…',
@@ -59,6 +60,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 export default function RequestPage() {
+  useLang();
   return (
     <Guard>
       <Inner />
@@ -67,6 +69,7 @@ export default function RequestPage() {
 }
 
 function Inner() {
+  useLang();
   const { id } = useParams<{ id: string }>();
   const d = useApi<Detail>(`/requests/${id}`);
   const events = useApi<Ev[]>(`/requests/${id}/events`);
@@ -127,16 +130,16 @@ function Inner() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-sm text-slate-500">Demande {r.reference} · {dateTime(r.createdAt)}</div>
-            <h1 className="text-2xl font-bold">{CATEGORY_ICONS[r.category]} {r.service.name}</h1>
+            <div className="text-sm text-slate-500">{t('Demande {reference} · {v}', { reference: r.reference, v: dateTime(r.createdAt) })}</div>
+            <h1 className="text-2xl font-bold">{CATEGORY_ICONS[r.category]} {tServer(r.service.name)}</h1>
           </div>
           <StatusBadge status={r.status} />
         </div>
 
-        {r.dangerReported && isLive && <Alert tone="amber">⚠️ Restez en sécurité, à l’écart de la circulation.</Alert>}
+        {r.dangerReported && isLive && <Alert tone="amber">{t('⚠️ Restez en sécurité, à l’écart de la circulation.')}</Alert>}
 
         <Card className="space-y-4">
-          <div className="text-lg font-semibold">{r.selection?.awaitingChoice ? 'Choisissez un autre dépanneur pour continuer.' : r.selection?.provider && ['SEARCHING', 'OFFERED'].includes(r.status) ? 'Votre dépanneur examine votre demande…' : MESSAGES[r.status]}</div>
+          <div className="text-lg font-semibold">{r.selection?.awaitingChoice ? t('Choisissez un autre dépanneur pour continuer.') : r.selection?.provider && ['SEARCHING', 'OFFERED'].includes(r.status) ? t('Votre dépanneur examine votre demande…') : t(MESSAGES[r.status] ?? '')}</div>
           {!terminal && (
             <div className="flex gap-1">
               {PROGRESS.map((s, i) => (
@@ -153,12 +156,12 @@ function Inner() {
           {!r.selection && ['SEARCHING', 'OFFERED', 'PENDING'].includes(r.status) && (
             <div className="flex items-center gap-3 text-sm text-slate-600">
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-              {search.data ? `${search.data.contacted} professionnel(s) sollicité(s) · rayon ${search.data.radiusKm ?? '—'} km` : 'Recherche en cours'}
+              {search.data ? t('{contacted} professionnel(s) sollicité(s) · rayon {v} km', { contacted: search.data.contacted, v: search.data.radiusKm ?? '—' }) : t('Recherche en cours')}
             </div>
           )}
-          {r.status === 'CANCELLED' && <div className="text-sm text-slate-600">{r.cancellationReason === 'NO_PROVIDER_AVAILABLE' ? 'Aucun professionnel n’était disponible. Vous n’avez rien à régler.' : `Motif : ${r.cancellationReason ?? '—'} · Annulation gratuite`}</div>}
+          {r.status === 'CANCELLED' && <div className="text-sm text-slate-600">{r.cancellationReason === 'NO_PROVIDER_AVAILABLE' ? t('Aucun professionnel n’était disponible. Vous n’avez rien à régler.') : t('Motif : {v} · Annulation gratuite', { v: r.cancellationReason ?? '—' })}</div>}
           {r.status === 'FAILED' && <div className="text-sm text-slate-600">{r.failureReason}</div>}
-          {isLive && track?.etaSeconds != null && r.status === 'EN_ROUTE' && <div className="text-3xl font-black text-brand-700">Arrivée dans ~{minutes(track.etaSeconds)}</div>}
+          {isLive && track?.etaSeconds != null && r.status === 'EN_ROUTE' && <div className="text-3xl font-black text-brand-700">{t('Arrivée dans ~{v}', { v: minutes(track.etaSeconds) })}</div>}
         </Card>
 
         {r.selection?.awaitingChoice && <ChooseAgain currency={r.currency} id={r.id} center={[r.lat, r.lng]} declined={r.selection.declinedCount} onDone={reload} />}
@@ -168,8 +171,8 @@ function Inner() {
           zoom={15}
           className="h-80"
           markers={[
-            { id: 'me', lat: r.lat, lng: r.lng, icon: 'car', label: 'Votre véhicule' },
-            ...(track && isLive ? [{ id: 'pro', lat: track.lat, lng: track.lng, icon: 'truck' as const, label: 'Votre dépanneur' }] : []),
+            { id: 'me', lat: r.lat, lng: r.lng, icon: 'car', label: t('Votre véhicule') },
+            ...(track && isLive ? [{ id: 'pro', lat: track.lat, lng: track.lng, icon: 'truck' as const, label: t('Votre dépanneur') }] : []),
             ...(r.destLat && r.destLng ? [{ id: 'dest', lat: r.destLat, lng: r.destLng, icon: 'dest' as const, label: r.destAddress }] : []),
           ]}
           trail={track && isLive ? [...fullTrail, [track.lat, track.lng]] : undefined}
@@ -179,21 +182,21 @@ function Inner() {
         />
         {isLive && (
           <p className="-mt-3 text-sm text-slate-500" data-testid="tracking-status">
-            {track ? <>🛻 Position de votre dépanneur en direct · mise à jour {since(track.at)}</> : 'La position de votre dépanneur s’affichera dès qu’il partagera sa localisation.'}
+            {track ? <>{t('🛻 Position de votre dépanneur en direct · mise à jour {v}', { v: since(track.at) })}</> : t('La position de votre dépanneur s’affichera dès qu’il partagera sa localisation.')}
           </p>
         )}
 
         {proposed && (
           <Card className="space-y-4 border-amber-300 ring-2 ring-amber-200">
-            <div className="flex items-center gap-2"><Badge tone="amber">Nouveau devis</Badge><span className="font-semibold">Votre accord est nécessaire</span></div>
-            {proposed.reason && <p className="text-sm text-slate-700">Motif du dépanneur : « {proposed.reason} »</p>}
+            <div className="flex items-center gap-2"><Badge tone="amber">{t('Nouveau devis')}</Badge><span className="font-semibold">{t('Votre accord est nécessaire')}</span></div>
+            {proposed.reason && <p className="text-sm text-slate-700">{t('Motif du dépanneur : « {reason} »', { reason: proposed.reason })}</p>}
             <PriceBreakdown quote={proposed} currency={r.currency} />
-            {accepted && <p className="text-sm text-slate-500">Prix convenu jusqu’ici : {eur(accepted.totalTtcCents, r.currency)} TTC · à régler en espèces sur place</p>}
+            {accepted && <p className="text-sm text-slate-500">{t('Prix convenu jusqu’ici : {v} TTC · à régler en espèces sur place', { v: eur(accepted.totalTtcCents, r.currency) })}</p>}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => act(() => api(`/quotes/${proposed.id}/approve`, { method: 'POST' }))}>Accepter le devis</Button>
-              <Button variant="secondary" onClick={() => act(() => api(`/quotes/${proposed.id}/reject`, { method: 'POST' }))}>Refuser</Button>
+              <Button onClick={() => act(() => api(`/quotes/${proposed.id}/approve`, { method: 'POST' }))}>{t('Accepter le devis')}</Button>
+              <Button variant="secondary" onClick={() => act(() => api(`/quotes/${proposed.id}/reject`, { method: 'POST' }))}>{t('Refuser')}</Button>
             </div>
-            <p className="text-xs text-slate-500">En cas de refus, le dépanneur ne réalisera pas les travaux supplémentaires et le prix convenu reste inchangé. Vous pouvez aussi annuler gratuitement ou contacter l’assistance.</p>
+            <p className="text-xs text-slate-500">{t('En cas de refus, le dépanneur ne réalisera pas les travaux supplémentaires et le prix convenu reste inchangé. Vous pouvez aussi annuler gratuitement ou contacter l’assistance.')}</p>
           </Card>
         )}
 
@@ -201,18 +204,18 @@ function Inner() {
 
         {r.status === 'COMPLETED' && !r.intervention?.customerConfirmedAt && (
           <Card className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm">L’intervention s’est bien déroulée ?</span>
-            <Button variant="secondary" onClick={() => act(() => api(`/interventions/${r.id}/confirm`, { method: 'POST' }))}>Je confirme la fin de l’intervention</Button>
+            <span className="text-sm">{t('L’intervention s’est bien déroulée ?')}</span>
+            <Button variant="secondary" onClick={() => act(() => api(`/interventions/${r.id}/confirm`, { method: 'POST' }))}>{t('Je confirme la fin de l’intervention')}</Button>
           </Card>
         )}
 
         {r.status === 'COMPLETED' && !r.review && <ReviewForm id={r.id} onDone={reload} />}
-        {r.review && <Card><div className="text-sm text-slate-500">Votre avis</div><Stars value={r.review.overall} />{r.review.comment && <p className="mt-1 text-sm">{r.review.comment}</p>}</Card>}
+        {r.review && <Card><div className="text-sm text-slate-500">{t('Votre avis')}</div><Stars value={r.review.overall} />{r.review.comment && <p className="mt-1 text-sm">{r.review.comment}</p>}</Card>}
 
         <Alert>{actionError}</Alert>
 
         <Card>
-          <h2 className="mb-3 font-semibold">Historique</h2>
+          <h2 className="mb-3 font-semibold">{t('Historique')}</h2>
           <ol className="space-y-2 border-l-2 border-slate-200 pl-4">
             {events.data?.map((e) => (
               <li key={e.id} className="text-sm">
@@ -226,17 +229,17 @@ function Inner() {
       <aside className="space-y-4">
         {r.provider && (
           <Card className="space-y-2">
-            <div className="text-xs uppercase tracking-wide text-slate-500">Votre dépanneur</div>
+            <div className="text-xs uppercase tracking-wide text-slate-500">{t('Votre dépanneur')}</div>
             <div className="text-lg font-bold">{r.provider.firstName} {r.provider.lastName}</div>
             {r.provider.company && <div className="text-sm text-slate-600">{r.provider.company}</div>}
-            <div className="text-sm">★ {r.provider.ratingCount ? r.provider.ratingAvg.toFixed(1) : 'Nouveau'} <span className="text-slate-500">({r.provider.ratingCount} avis)</span></div>
+            <div className="text-sm">★ {r.provider.ratingCount ? r.provider.ratingAvg.toFixed(1) : t('Nouveau')} <span className="text-slate-500">{t('({v} avis)', { v: r.provider.ratingCount })}</span></div>
             {r.intervention?.providerVehicle && <div className="text-sm text-slate-600">{r.intervention.providerVehicle.brand} {r.intervention.providerVehicle.model} · <strong>{r.intervention.providerVehicle.plate}</strong></div>}
             {isLive && (
               <div className="pt-2">
                 {contact ? (
-                  <a href={`tel:${contact.phone}`} className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white">📞 Appeler {contact.name} ({contact.phone})</a>
+                  <a href={`tel:${contact.phone}`} className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white">{t('📞 Appeler {name} ({phone})', { name: contact.name, phone: contact.phone })}</a>
                 ) : (
-                  <Button variant="secondary" className="w-full" onClick={() => act(async () => setContact(await api(`/requests/${r.id}/contact`)))}>📞 Appeler le dépanneur</Button>
+                  <Button variant="secondary" className="w-full" onClick={() => act(async () => setContact(await api(`/requests/${r.id}/contact`)))}>{t('📞 Appeler le dépanneur')}</Button>
                 )}
               </div>
             )}
@@ -244,21 +247,21 @@ function Inner() {
         )}
         {r.provider && (
           <Card>
-            <h2 className="mb-2 font-semibold">Messages</h2>
+            <h2 className="mb-2 font-semibold">{t('Messages')}</h2>
             <Chat requestId={r.id} enabled={isLive || r.status === 'COMPLETED'} presets={['WAITING_ENTRANCE', 'IN_PARKING', 'BREAKDOWN_DETAILS', 'CANNOT_FIND_VEHICLE']} />
           </Card>
         )}
         <Card className="space-y-2 text-sm">
-          <div className="font-semibold">Détails</div>
+          <div className="font-semibold">{t('Détails')}</div>
           <div>📍 {r.address} <span className="text-slate-500">({LOCATION_TYPES[r.locationType]})</span></div>
           {r.destAddress && <div>🏁 {r.destAddress}</div>}
           <div>🚗 {r.vehicle.brand} {r.vehicle.model} {r.vehicle.plate}</div>
           {r.description && <div className="text-slate-600">{r.description}</div>}
         </Card>
         {r.cancellationPreview.allowed && (
-          <Button variant="ghost" className="w-full text-red-600" onClick={() => setCancelOpen(true)}>Annuler la demande</Button>
+          <Button variant="ghost" className="w-full text-red-600" onClick={() => setCancelOpen(true)}>{t('Annuler la demande')}</Button>
         )}
-        <a href={`/compte?tab=support&request=${r.id}`} className="block text-center text-sm text-slate-500 hover:underline">Un problème ? Contacter l’assistance</a>
+        <a href={`/compte?tab=support&request=${r.id}`} className="block text-center text-sm text-slate-500 hover:underline">{t('Un problème ? Contacter l’assistance')}</a>
       </aside>
 
       <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} id={r.id} onDone={reload} />
@@ -268,6 +271,7 @@ function Inner() {
 
 /** Le dépanneur choisi par le client a un délai pour répondre. */
 function WaitingFor({ provider, expiresAt }: { provider: { name: string; company: string | null; ratingAvg: number; ratingCount: number }; expiresAt: string | null }) {
+  useLang();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -278,7 +282,7 @@ function WaitingFor({ provider, expiresAt }: { provider: { name: string; company
     <div className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-800">
       <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
       <span className="flex-1">
-        Demande envoyée à <strong>{provider.name}</strong>{provider.company ? ` (${provider.company})` : ''}{provider.ratingCount ? ` · ★ ${provider.ratingAvg.toFixed(1)}` : ''} — en attente de sa réponse…
+        {t('Demande envoyée à')}{' '}<strong>{provider.name}</strong>{provider.company ? ` (${provider.company})` : ''}{provider.ratingCount ? ` · ★ ${provider.ratingAvg.toFixed(1)}` : ''}{' '}{t('— en attente de sa réponse…')}
       </span>
       {left != null && <span className="rounded-full bg-white px-3 py-1 font-display font-bold tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
     </div>
@@ -287,6 +291,7 @@ function WaitingFor({ provider, expiresAt }: { provider: { name: string; company
 
 /** Le dépanneur choisi a refusé ou n'a pas répondu : le client en choisit un autre, ou laisse la plateforme choisir. */
 function ChooseAgain({ id, center, declined, onDone, currency }: { id: string; center: [number, number]; declined: number; onDone: () => void; currency?: string }) {
+  useLang();
   const [providers, setProviders] = useState<MapProvider[] | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -318,16 +323,16 @@ function ChooseAgain({ id, center, declined, onDone, currency }: { id: string; c
   return (
     <Card className="space-y-4 border-accent-200">
       <div>
-        <h2 className="text-lg font-semibold">Choisissez un autre dépanneur</h2>
-        <p className="text-sm text-slate-600">{declined > 0 ? 'Le dépanneur choisi n’a pas pu prendre votre demande (refus ou absence de réponse).' : 'Le dépanneur choisi n’est plus disponible.'} Votre demande reste active : choisissez-en un autre, ou laissez-nous trouver le plus proche.</p>
+        <h2 className="text-lg font-semibold">{t('Choisissez un autre dépanneur')}</h2>
+        <p className="text-sm text-slate-600">{t('{v} Votre demande reste active : choisissez-en un autre, ou laissez-nous trouver le plus proche.', { v: declined > 0 ? t('Le dépanneur choisi n’a pas pu prendre votre demande (refus ou absence de réponse).') : t('Le dépanneur choisi n’est plus disponible.') })}</p>
       </div>
       {providers ? <ProviderPicker center={center} currency={currency} providers={providers} selectedId={pick} onSelect={setPick} /> : <Spinner />}
       <Alert>{error}</Alert>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={load}>↻ Actualiser</Button>
-        <Button variant="secondary" busy={busy} onClick={() => run(`/requests/${id}/auto-dispatch`)}>Laisser la plateforme choisir</Button>
+        <Button variant="ghost" size="sm" onClick={load}>{t('↻ Actualiser')}</Button>
+        <Button variant="secondary" busy={busy} onClick={() => run(`/requests/${id}/auto-dispatch`)}>{t('Laisser la plateforme choisir')}</Button>
         <Button variant="accent" busy={busy} disabled={!chosen?.selectable} onClick={() => run(`/requests/${id}/select-provider`, { providerId: pick })}>
-          {chosen ? `Envoyer à ${chosen.name}` : 'Choisir un dépanneur'}
+          {chosen ? t('Envoyer à {name}', { name: chosen.name }) : t('Choisir un dépanneur')}
         </Button>
       </div>
     </Card>
@@ -336,6 +341,7 @@ function ChooseAgain({ id, center, declined, onDone, currency }: { id: string; c
 
 /** Prix : estimation → prix annoncé par le dépanneur → montant réglé en espèces. Aucun frais de service. */
 function PriceCard({ r }: { r: Detail }) {
+  useLang();
   const { agreedPriceCents: agreed, finalPriceCents: final } = r.payment;
   const searching = ['PENDING', 'SEARCHING', 'OFFERED'].includes(r.status);
   if (['CANCELLED', 'FAILED'].includes(r.status) && final == null) return null;
@@ -344,24 +350,24 @@ function PriceCard({ r }: { r: Detail }) {
       <div className="grid sm:grid-cols-[1fr,auto]">
         <div className="space-y-1 p-5">
           <div className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">
-            {final != null ? 'Montant à régler au dépanneur' : agreed != null ? 'Prix annoncé par votre dépanneur' : 'Estimation'}
+            {final != null ? t('Montant à régler au dépanneur') : agreed != null ? t('Prix annoncé par votre dépanneur') : t('Estimation')}
           </div>
           <div className="font-display text-3xl font-bold tabular-nums text-brand-900">
             {final != null ? eur(final, r.currency) : agreed != null ? eur(agreed, r.currency) : r.estimateMinCents != null ? (r.estimateMinCents === r.estimateMaxCents ? eur(r.estimateMinCents, r.currency) : `${eur(r.estimateMinCents, r.currency)} – ${eur(r.estimateMaxCents, r.currency)}`) : '—'}
           </div>
           <p className="text-sm text-slate-600">
             {final != null
-              ? 'Réglez ce montant directement au dépanneur, en espèces. Aucun paiement ne transite par l’application.'
+              ? t('Réglez ce montant directement au dépanneur, en espèces. Aucun paiement ne transite par l’application.')
               : agreed != null
-                ? 'Prix ferme TTC, à régler en espèces à la fin de l’intervention. Tout supplément sur place nécessitera votre accord.'
+                ? t('Prix ferme TTC, à régler en espèces à la fin de l’intervention. Tout supplément sur place nécessitera votre accord.')
                 : searching
-                  ? 'Le dépanneur qui accepte vous annoncera son prix ferme avant de partir.'
-                  : 'Fourchette indicative.'}
+                  ? t('Le dépanneur qui accepte vous annoncera son prix ferme avant de partir.')
+                  : t('Fourchette indicative.')}
           </p>
-          {final != null && agreed != null && final < agreed && <p className="text-xs text-emerald-700">Le dépanneur a appliqué un montant inférieur au prix convenu ({eur(agreed, r.currency)}).</p>}
+          {final != null && agreed != null && final < agreed && <p className="text-xs text-emerald-700">{t('Le dépanneur a appliqué un montant inférieur au prix convenu ({v}).', { v: eur(agreed, r.currency) })}</p>}
         </div>
         <div className="flex flex-row gap-2 border-t border-sand-200 bg-sand-50 p-5 text-xs font-semibold text-brand-800 sm:flex-col sm:border-l sm:border-t-0">
-          <span>💶 Espèces</span><span>0 € de frais</span><span>Annulation gratuite</span>
+          <span>{t('💶 Espèces')}</span><span>{t('0 € de frais')}</span><span>{t('Annulation gratuite')}</span>
         </div>
       </div>
     </Card>
@@ -369,6 +375,7 @@ function PriceCard({ r }: { r: Detail }) {
 }
 
 function CancelModal({ open, onClose, id, onDone }: { open: boolean; onClose: () => void; id: string; onDone: () => void }) {
+  useLang();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -386,14 +393,14 @@ function CancelModal({ open, onClose, id, onDone }: { open: boolean; onClose: ()
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Annuler la demande">
+    <Modal open={open} onClose={onClose} title={t('Annuler la demande')}>
       <div className="space-y-4">
-        <Alert tone="green">L’annulation est gratuite. Prévenez si possible votre dépanneur via la messagerie.</Alert>
-        <Field label="Motif"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : véhicule redémarré, assistance trouvée…" /></Field>
+        <Alert tone="green">{t('L’annulation est gratuite. Prévenez si possible votre dépanneur via la messagerie.')}</Alert>
+        <Field label={t('Motif')}><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Ex. : véhicule redémarré, assistance trouvée…')} /></Field>
         <Alert>{error}</Alert>
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>Retour</Button>
-          <Button variant="danger" busy={busy} disabled={reason.trim().length < 2} onClick={submit}>Confirmer l’annulation</Button>
+          <Button variant="secondary" onClick={onClose}>{t('Retour')}</Button>
+          <Button variant="danger" busy={busy} disabled={reason.trim().length < 2} onClick={submit}>{t('Confirmer l’annulation')}</Button>
         </div>
       </div>
     </Modal>
@@ -401,6 +408,7 @@ function CancelModal({ open, onClose, id, onDone }: { open: boolean; onClose: ()
 }
 
 function ReviewForm({ id, onDone }: { id: string; onDone: () => void }) {
+  useLang();
   const [s, setS] = useState({ punctuality: 0, professionalism: 0, quality: 0, communication: 0 });
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -414,14 +422,14 @@ function ReviewForm({ id, onDone }: { id: string; onDone: () => void }) {
   };
   return (
     <Card className="space-y-3">
-      <h2 className="text-lg font-semibold">Notez votre dépanneur</h2>
-      <Stars label="Ponctualité" value={s.punctuality} onChange={(v) => setS({ ...s, punctuality: v })} />
-      <Stars label="Professionnalisme" value={s.professionalism} onChange={(v) => setS({ ...s, professionalism: v })} />
-      <Stars label="Qualité de l’intervention" value={s.quality} onChange={(v) => setS({ ...s, quality: v })} />
-      <Stars label="Communication" value={s.communication} onChange={(v) => setS({ ...s, communication: v })} />
-      <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Un commentaire (facultatif)" maxLength={1000} />
+      <h2 className="text-lg font-semibold">{t('Notez votre dépanneur')}</h2>
+      <Stars label={t('Ponctualité')} value={s.punctuality} onChange={(v) => setS({ ...s, punctuality: v })} />
+      <Stars label={t('Professionnalisme')} value={s.professionalism} onChange={(v) => setS({ ...s, professionalism: v })} />
+      <Stars label={t('Qualité de l’intervention')} value={s.quality} onChange={(v) => setS({ ...s, quality: v })} />
+      <Stars label={t('Communication')} value={s.communication} onChange={(v) => setS({ ...s, communication: v })} />
+      <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('Un commentaire (facultatif)')} maxLength={1000} />
       <Alert>{error}</Alert>
-      <Button onClick={submit} disabled={Object.values(s).some((v) => v === 0)}>Publier mon avis</Button>
+      <Button onClick={submit} disabled={Object.values(s).some((v) => v === 0)}>{t('Publier mon avis')}</Button>
     </Card>
   );
 }
@@ -438,7 +446,7 @@ function mergeTrail(initial: Array<[number, number]>, live: Array<[number, numbe
 
 function since(at: string) {
   const s = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 1000));
-  if (s < 20) return 'à l’instant';
-  if (s < 90) return `il y a ${s} s`;
-  return `il y a ${Math.round(s / 60)} min`;
+  if (s < 20) return t('à l’instant');
+  if (s < 90) return t('il y a {s} s', { s });
+  return t('il y a {v} min', { v: Math.round(s / 60) });
 }

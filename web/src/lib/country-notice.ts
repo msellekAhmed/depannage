@@ -1,3 +1,5 @@
+import { langForCountry } from './i18n';
+
 /**
  * Avertissement affiché à l'inscription dans un pays où le service n'est pas encore ouvert (hors France et Maroc,
  * réglable dans le back-office). Il s'affiche dans la langue de l'utilisateur (langue de son navigateur ou de
@@ -22,8 +24,11 @@ export const COUNTRY_LANG: Record<string, string> = {
 
 /** Langue de l'avertissement : première langue de l'utilisateur traduite, sinon celle du pays, sinon l'anglais. */
 export function noticeLang(userLangs: readonly string[], countryCode: string): string {
+  // Le français n'est retenu que pour un pays francophone (ailleurs l'interface est en anglais).
+  const frenchOk = langForCountry(countryCode) === 'fr';
   for (const l of userLangs) {
     const base = l.toLowerCase().split(/[-_]/)[0];
+    if (base === 'fr' && !frenchOk) continue;
     if (NOTICE[base]) return base;
   }
   return COUNTRY_LANG[countryCode.toUpperCase()] ?? 'en';

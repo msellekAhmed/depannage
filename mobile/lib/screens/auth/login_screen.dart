@@ -5,6 +5,7 @@ import '../../widgets/common.dart';
 import 'forgot_password_screen.dart';
 import 'otp_screen.dart';
 import 'register_screen.dart';
+import '../../core/i18n.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -36,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connexion impossible, réessayez dans un instant.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Connexion impossible, réessayez dans un instant.'))));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -44,12 +45,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Connexion')),
+        appBar: AppBar(title: Text(tr('Connexion'))),
         body: AutofillGroup(
           child: ListView(padding: const EdgeInsets.all(20), children: [
-            TextField(controller: id, decoration: const InputDecoration(labelText: 'Téléphone ou e-mail'), autofillHints: const [AutofillHints.username]),
+            TextField(controller: id, decoration: InputDecoration(labelText: tr('Téléphone ou e-mail')), autofillHints: const [AutofillHints.username]),
             const SizedBox(height: 12),
-            TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe'), obscureText: true, autofillHints: const [AutofillHints.password]),
+            TextField(controller: pwd, decoration: InputDecoration(labelText: tr('Mot de passe')), obscureText: true, autofillHints: const [AutofillHints.password]),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
@@ -58,13 +59,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   final used = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialIdentifier: id.text.trim())));
                   if (used != null && mounted) setState(() { id.text = used; pwd.clear(); });
                 },
-                child: const Text('Mot de passe oublié ?'),
+                child: Text(tr('Mot de passe oublié ?')),
               ),
             ),
-            if (needMfa) ...[const SizedBox(height: 4), TextField(key: const Key('mfa-code'), controller: mfa, autofocus: true, decoration: const InputDecoration(labelText: 'Code d’authentification (6 chiffres)', helperText: 'Code affiché par votre application d’authentification'), keyboardType: TextInputType.number, maxLength: 6, onSubmitted: (_) => login())],
+            if (needMfa) ...[const SizedBox(height: 4), TextField(key: const Key('mfa-code'), controller: mfa, autofocus: true, decoration: InputDecoration(labelText: tr('Code d’authentification (6 chiffres)'), helperText: tr('Code affiché par votre application d’authentification')), keyboardType: TextInputType.number, maxLength: 6, onSubmitted: (_) => login())],
             const SizedBox(height: 20),
-            BusyButton('Se connecter', busy: busy, onPressed: login),
-            TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())), child: const Text('Créer un compte')),
+            BusyButton(tr('Se connecter'), busy: busy, onPressed: login),
+            TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())), child: Text(tr('Créer un compte'))),
           ]),
         ),
       );

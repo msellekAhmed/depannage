@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/api.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../core/i18n.dart';
 
 /// Saisie du code de vérification, envoyé par e-mail (par défaut) ou par SMS selon le serveur.
 /// Le code est rattaché au téléphone du compte. En développement, l'API renvoie le code (devCode).
@@ -36,8 +37,8 @@ class _OtpScreenState extends State<OtpScreen> {
   bool get byEmail => (channel ?? 'email') == 'email';
 
   String get sentText {
-    if (sentTo != null) return 'Un code à 6 chiffres a été envoyé ${byEmail ? 'par e-mail à' : 'par SMS au'} $sentTo.';
-    return byEmail ? 'Un code à 6 chiffres a été envoyé à l’adresse e-mail de votre compte.' : 'Un code à 6 chiffres a été envoyé par SMS au ${widget.phone}.';
+    if (sentTo != null) return tr('Un code à 6 chiffres a été envoyé {v} {sentTo}.', {'v': byEmail ? tr('par e-mail à') : tr('par SMS au'), 'sentTo': sentTo});
+    return byEmail ? tr('Un code à 6 chiffres a été envoyé à l’adresse e-mail de votre compte.') : tr('Un code à 6 chiffres a été envoyé par SMS au {phone}.', {'phone': widget.phone});
   }
 
   Future<void> verify() async {
@@ -52,17 +53,17 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Vérification')),
+        appBar: AppBar(title: Text(tr('Vérification'))),
         body: ListView(padding: const EdgeInsets.all(20), children: [
           Text(sentText, key: const Key('otp-sent')),
-          if (byEmail) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Pensez à regarder dans vos courriers indésirables.', style: TextStyle(color: Colors.black54, fontSize: 13))),
+          if (byEmail) Padding(padding: EdgeInsets.only(top: 4), child: Text(tr('Pensez à regarder dans vos courriers indésirables.'), style: TextStyle(color: Colors.black54, fontSize: 13))),
           const SizedBox(height: 16),
           TextField(key: const Key('otp-code'), controller: code, keyboardType: TextInputType.number, maxLength: 6, autofillHints: const [AutofillHints.oneTimeCode], textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, letterSpacing: 12), onChanged: (_) => setState(() {})),
-          if (hint != null) InfoBanner('Mode développement — code : $hint', color: Brand.teal),
-          BusyButton('Valider', busy: busy, onPressed: code.text.length == 6 ? verify : null),
+          if (hint != null) InfoBanner(tr('Mode développement — code : {hint}', {'hint': hint}), color: Brand.teal),
+          BusyButton(tr('Valider'), busy: busy, onPressed: code.text.length == 6 ? verify : null),
           TextButton(
             onPressed: () async {
-              final r = await runAction(context, () => Api.I.post(widget.resendPath, {'phone': widget.phone, ...widget.resendBody}), success: 'Nouveau code envoyé');
+              final r = await runAction(context, () => Api.I.post(widget.resendPath, {'phone': widget.phone, ...widget.resendBody}), success: tr('Nouveau code envoyé'));
               if (r is Map && mounted) {
                 setState(() {
                   hint = r['devCode'];
@@ -71,7 +72,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 });
               }
             },
-            child: const Text('Renvoyer un code'),
+            child: Text(tr('Renvoyer un code')),
           ),
         ]),
       );

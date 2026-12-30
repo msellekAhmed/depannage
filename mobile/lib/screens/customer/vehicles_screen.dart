@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../../core/api.dart';
 import '../../core/labels.dart';
 import '../../widgets/common.dart';
+import '../../core/i18n.dart';
 
 class VehiclesScreen extends StatelessWidget {
   const VehiclesScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Mes véhicules')),
+        appBar: AppBar(title: Text(tr('Mes véhicules'))),
         body: Loader<List<dynamic>>(
           load: () async => List<dynamic>.from(await Api.I.get('/customers/vehicles')),
           builder: (context, list, reload) => ListView(padding: const EdgeInsets.all(12), children: [
@@ -27,7 +28,7 @@ class VehiclesScreen extends StatelessWidget {
             FilledButton.icon(onPressed: () async {
               final v = await Navigator.push(context, MaterialPageRoute(builder: (_) => const VehicleForm()));
               if (v != null) reload();
-            }, icon: const Icon(Icons.add), label: const Text('Ajouter un véhicule')),
+            }, icon: const Icon(Icons.add), label: Text(tr('Ajouter un véhicule'))),
           ]),
         ),
       );
@@ -46,21 +47,21 @@ class _VehicleFormState extends State<VehicleForm> {
   bool busy = false;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Nouveau véhicule')),
+        appBar: AppBar(title: Text(tr('Nouveau véhicule'))),
         body: ListView(padding: const EdgeInsets.all(20), children: [
-          DropdownButtonFormField(value: type, decoration: const InputDecoration(labelText: 'Type'), items: [for (final e in vehicleTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => type = v!)),
+          DropdownButtonFormField(value: type, decoration: InputDecoration(labelText: tr('Type')), items: [for (final e in vehicleTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => type = v!)),
           const SizedBox(height: 12),
-          DropdownButtonFormField(value: motor, decoration: const InputDecoration(labelText: 'Motorisation'), items: [for (final e in motorisations.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => motor = v!)),
+          DropdownButtonFormField(value: motor, decoration: InputDecoration(labelText: tr('Motorisation')), items: [for (final e in motorisations.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => motor = v!)),
           const SizedBox(height: 12),
-          TextField(controller: brand, decoration: const InputDecoration(labelText: 'Marque')),
+          TextField(controller: brand, decoration: InputDecoration(labelText: tr('Marque'))),
           const SizedBox(height: 12),
-          TextField(controller: model, decoration: const InputDecoration(labelText: 'Modèle')),
+          TextField(controller: model, decoration: InputDecoration(labelText: tr('Modèle'))),
           const SizedBox(height: 12),
-          TextField(controller: plate, decoration: const InputDecoration(labelText: 'Immatriculation (recommandée)'), textCapitalization: TextCapitalization.characters),
+          TextField(controller: plate, decoration: InputDecoration(labelText: tr('Immatriculation (recommandée)')), textCapitalization: TextCapitalization.characters),
           const SizedBox(height: 12),
-          SegmentedButton(segments: const [ButtonSegment(value: 'MANUAL', label: Text('Manuelle')), ButtonSegment(value: 'AUTOMATIC', label: Text('Automatique'))], selected: {gearbox}, onSelectionChanged: (s) => setState(() => gearbox = s.first)),
+          SegmentedButton(segments: [ButtonSegment(value: 'MANUAL', label: Text(tr('Manuelle'))), ButtonSegment(value: 'AUTOMATIC', label: Text(tr('Automatique')))], selected: {gearbox}, onSelectionChanged: (s) => setState(() => gearbox = s.first)),
           const SizedBox(height: 20),
-          BusyButton('Enregistrer', busy: busy, onPressed: () async {
+          BusyButton(tr('Enregistrer'), busy: busy, onPressed: () async {
             setState(() => busy = true);
             final v = await runAction(context, () => Api.I.post('/customers/vehicles', {
                   'type': type, 'motorisation': motor, 'gearbox': gearbox, 'brand': brand.text.trim(), 'model': model.text.trim(), if (plate.text.trim().isNotEmpty) 'plate': plate.text.trim().toUpperCase(),

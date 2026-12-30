@@ -86,6 +86,13 @@ En développement, les codes de vérification (envoyés par e-mail par défaut, 
    toute la France métropolitaine (zone de démonstration ajoutée par `npm run seed` / Docker), le test fonctionne donc où que vous soyez.
 3. Le dépanneur accepte (ou refuse) dans son espace ; le client suit la réponse en direct.
 
+**Langue de l'interface** : le site et l'application sont en français pour les pays francophones (France, Belgique, Suisse,
+Luxembourg, Maroc, Algérie, Tunisie, Canada, Afrique francophone, DOM-TOM…) et en anglais partout ailleurs. La langue change
+aussitôt que l'utilisateur choisit son pays, y compris pendant l'inscription, sans perdre la saisie. Le back-office (/admin)
+et les pages légales restent en français. Les textes français servent de clés : traductions dans `web/src/lib/i18n-en.ts`
+et `mobile/lib/core/i18n_en.dart`. `npm run check:i18n` (web) et `flutter test test/i18n_test.dart` (mobile) signalent
+tout texte sans traduction.
+
 ---
 
 ## 2. Application mobile (iOS / Android)

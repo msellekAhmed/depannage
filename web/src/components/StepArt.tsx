@@ -1,3 +1,5 @@
+'use client';
+import { t, useLang } from '@/lib/i18n';
 /**
  * Petites illustrations des étapes « Comment ça marche » (SVG aux couleurs de l'application :
  * pétrole #0b2b2a, sarcelle #1f6f6a, corail #ff5a36, sable).
@@ -9,6 +11,7 @@ const SAND = '#f5efe5';
 const MINT = '#eef6f5';
 
 function Truck({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  useLang();
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="0" y="8" width="34" height="14" rx="3" fill={P} />
@@ -25,6 +28,7 @@ function Truck({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 }
 
 function Pin({ x, y, color = C }: { x: number; y: number; color?: string }) {
+  useLang();
   return (
     <g transform={`translate(${x} ${y})`}>
       <path d="M0 0c-6.5-8-10-12.5-10-17a10 10 0 0 1 20 0c0 4.5-3.5 9-10 17z" fill={color} />
@@ -35,8 +39,9 @@ function Pin({ x, y, color = C }: { x: number; y: number; color?: string }) {
 
 /** 1 — Signalez la panne depuis votre téléphone (position GPS). */
 export function ArtReport() {
+  useLang();
   return (
-    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label="Téléphone affichant votre position sur une carte">
+    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label={t('Téléphone affichant votre position sur une carte')}>
       <rect x="0" y="0" width="200" height="130" rx="18" fill={MINT} />
       <circle cx="150" cy="40" r="28" fill="#d3e8e6" />
       <rect x="62" y="12" width="64" height="110" rx="12" fill={P} />
@@ -63,6 +68,7 @@ export function ArtReport() {
 
 /** 2 — Comparez les dépanneurs disponibles et leurs prix sur la carte. */
 export function ArtCompare() {
+  useLang();
   const tag = (x: number, y: number, label: string, active?: boolean) => (
     <g transform={`translate(${x} ${y})`}>
       <rect x="-22" y="-13" width="44" height="20" rx="10" fill={active ? C : '#fff'} stroke={active ? C : '#eadfcf'} strokeWidth="1.5" />
@@ -70,7 +76,7 @@ export function ArtCompare() {
     </g>
   );
   return (
-    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label="Carte avec plusieurs dépanneurs et leurs prix">
+    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label={t('Carte avec plusieurs dépanneurs et leurs prix')}>
       <rect x="0" y="0" width="200" height="130" rx="18" fill={SAND} />
       <path d="M0 92 Q60 70 110 88 T200 76" stroke="#fff" strokeWidth="10" fill="none" />
       <path d="M70 0 Q80 60 60 130" stroke="#fff" strokeWidth="8" fill="none" />
@@ -89,8 +95,9 @@ export function ArtCompare() {
 
 /** 3 — Suivez son arrivée en temps réel. */
 export function ArtTrack() {
+  useLang();
   return (
-    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label="Dépanneuse en route vers vous avec le temps d'arrivée">
+    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label={t('Dépanneuse en route vers vous avec le temps d\'arrivée')}>
       <rect x="0" y="0" width="200" height="130" rx="18" fill={MINT} />
       <path d="M30 104 C60 104 60 60 100 62 S150 30 168 34" stroke={T} strokeWidth="4" strokeDasharray="2 9" strokeLinecap="round" fill="none" />
       <Truck x={16} y={82} s={0.9} />
@@ -99,8 +106,8 @@ export function ArtTrack() {
         <rect x="0" y="0" width="68" height="30" rx="10" fill="#fff" stroke="#d3e8e6" strokeWidth="1.5" />
         <circle cx="15" cy="15" r="6" fill={T} opacity="0.2" />
         <circle cx="15" cy="15" r="3" fill={T} />
-        <text x="26" y="13" fontSize="7.5" fill="#78716c" fontFamily="ui-sans-serif, system-ui">arrivée</text>
-        <text x="26" y="24" fontSize="11" fontWeight="800" fill={P} fontFamily="ui-sans-serif, system-ui">~12 min</text>
+        <text x="26" y="13" fontSize="7.5" fill="#78716c" fontFamily="ui-sans-serif, system-ui">{t('arrivée')}</text>
+        <text x="26" y="24" fontSize="11" fontWeight="800" fill={P} fontFamily="ui-sans-serif, system-ui">{t('~12 min')}</text>
       </g>
     </svg>
   );
@@ -108,8 +115,9 @@ export function ArtTrack() {
 
 /** 4 — Réglez sur place, directement au dépanneur. */
 export function ArtPay() {
+  useLang();
   return (
-    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label="Paiement en espèces au dépanneur">
+    <svg viewBox="0 0 200 130" className="h-full w-full" role="img" aria-label={t('Paiement en espèces au dépanneur')}>
       <rect x="0" y="0" width="200" height="130" rx="18" fill={SAND} />
       <circle cx="100" cy="66" r="44" fill="#fff" />
       <g transform="translate(56 40) rotate(-8)">

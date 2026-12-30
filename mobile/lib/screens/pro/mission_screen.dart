@@ -14,6 +14,7 @@ import '../../core/realtime.dart';
 import '../../widgets/chat.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_view.dart';
+import '../../core/i18n.dart';
 
 const _active = ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'DIAGNOSIS', 'AWAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS'];
 
@@ -115,51 +116,51 @@ class _MissionScreenState extends State<MissionScreen> {
     final v = r['vehicle'];
 
     return Scaffold(
-      appBar: AppBar(title: Text('Mission ${r['reference']}')),
+      appBar: AppBar(title: Text(tr('Mission {v}', {'v': r['reference']}))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [Expanded(child: Text('${categoryIcons[r['category']]} ${r['service']['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))), StatusChip(status)]),
+          Row(children: [Expanded(child: Text('${categoryIcons[r['category']]} ${trServer(r['service']['name'])}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))), StatusChip(status)]),
           const SizedBox(height: 12),
-          if (r['dangerReported'] == true) const InfoBanner('Le client a signalé une situation dangereuse. Respectez les consignes de sécurité.', color: Colors.red),
-          Section(title: 'Étape suivante', children: [
-            if (status == 'ACCEPTED') BusyButton('🚚 Je pars vers le client', busy: busy, onPressed: () => _act('departure')),
-            if (status == 'EN_ROUTE') BusyButton('📍 Je suis arrivé', busy: busy, onPressed: () => _act('arrival')),
-            if (status == 'ARRIVED') BusyButton('🔍 Commencer le diagnostic', busy: busy, onPressed: () => _act('diagnosis')),
-            if (status == 'DIAGNOSIS' || status == 'APPROVED') BusyButton('🔧 Démarrer l’intervention (${eur(current['totalTtcCents'], r['currency'])})', busy: busy, onPressed: () => _act('start')),
-            if (status == 'AWAITING_APPROVAL') InfoBanner('Devis v${proposed?['version']} (${eur(proposed?['totalTtcCents'], r['currency'])}) en attente d’accord du client. Aucun travail supplémentaire avant acceptation.'),
-            if (status == 'IN_PROGRESS') BusyButton('✅ Terminer l’intervention', busy: busy, color: Brand.coral, onPressed: () => _complete(r['service']['requiresDestination'] == true, r['destAddress'], current['totalTtcCents'] as int?)),
-            if (['ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS'].contains(status)) ...[const SizedBox(height: 8), BusyButton('📝 Proposer un nouveau devis', outlined: true, onPressed: _quote)],
-            if (!active) const Text('Mission clôturée.'),
-            if (status == 'EN_ROUTE' && eta != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Arrivée estimée transmise au client : ${minutes(eta)}')),
+          if (r['dangerReported'] == true) InfoBanner(tr('Le client a signalé une situation dangereuse. Respectez les consignes de sécurité.'), color: Colors.red),
+          Section(title: tr('Étape suivante'), children: [
+            if (status == 'ACCEPTED') BusyButton(tr('🚚 Je pars vers le client'), busy: busy, onPressed: () => _act('departure')),
+            if (status == 'EN_ROUTE') BusyButton(tr('📍 Je suis arrivé'), busy: busy, onPressed: () => _act('arrival')),
+            if (status == 'ARRIVED') BusyButton(tr('🔍 Commencer le diagnostic'), busy: busy, onPressed: () => _act('diagnosis')),
+            if (status == 'DIAGNOSIS' || status == 'APPROVED') BusyButton(tr('🔧 Démarrer l’intervention ({v})', {'v': eur(current['totalTtcCents'], r['currency'])}), busy: busy, onPressed: () => _act('start')),
+            if (status == 'AWAITING_APPROVAL') InfoBanner(tr('Devis v{v} ({v2}) en attente d’accord du client. Aucun travail supplémentaire avant acceptation.', {'v': proposed?['version'], 'v2': eur(proposed?['totalTtcCents'], r['currency'])})),
+            if (status == 'IN_PROGRESS') BusyButton(tr('✅ Terminer l’intervention'), busy: busy, color: Brand.coral, onPressed: () => _complete(r['service']['requiresDestination'] == true, r['destAddress'], current['totalTtcCents'] as int?)),
+            if (['ARRIVED', 'DIAGNOSIS', 'IN_PROGRESS'].contains(status)) ...[const SizedBox(height: 8), BusyButton(tr('📝 Proposer un nouveau devis'), outlined: true, onPressed: _quote)],
+            if (!active) Text(tr('Mission clôturée.')),
+            if (status == 'EN_ROUTE' && eta != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('Arrivée estimée transmise au client : {v}', {'v': minutes(eta)}))),
           ]),
           MapView(center: client, zoom: 14, pins: [MapPin(client, '🚗', Colors.red), if (me != null) MapPin(me!, '🛻', Brand.teal), if (r['destLat'] != null) MapPin(LatLng(r['destLat'], r['destLng']), '🏁', Colors.green)]),
           if (active)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                Expanded(child: OutlinedButton.icon(onPressed: _navigate, icon: const Icon(Icons.navigation), label: const Text('Itinéraire'))),
+                Expanded(child: OutlinedButton.icon(onPressed: _navigate, icon: const Icon(Icons.navigation), label: Text(tr('Itinéraire')))),
                 const SizedBox(width: 8),
-                Expanded(child: OutlinedButton.icon(onPressed: _call, icon: const Icon(Icons.phone), label: const Text('Appeler'))),
+                Expanded(child: OutlinedButton.icon(onPressed: _call, icon: const Icon(Icons.phone), label: Text(tr('Appeler')))),
                 const SizedBox(width: 8),
-                IconButton.outlined(onPressed: _incident, icon: const Icon(Icons.report_problem, color: Colors.red), tooltip: 'Signaler un problème'),
+                IconButton.outlined(onPressed: _incident, icon: const Icon(Icons.report_problem, color: Colors.red), tooltip: tr('Signaler un problème')),
               ]),
             ),
-          Section(title: 'Intervention', children: [
+          Section(title: tr('Intervention'), children: [
             Text('📍 ${r['address']}${r['addressComplement'] != null ? ' — ${r['addressComplement']}' : ''}'),
-            Text('${locationTypes[r['locationType']]}${r['vehicleAccessible'] == false ? ' · accès difficile' : ''}'),
+            Text('${locationTypes[r['locationType']]}${r['vehicleAccessible'] == false ? tr(' · accès difficile') : ''}'),
             if (r['accessNotes'] != null) Text('🔑 ${r['accessNotes']}'),
             if (r['destAddress'] != null) Text('🏁 ${r['destAddress']}'),
             Text('🚗 ${v['brand']} ${v['model']} ${v['plate'] ?? ''} · ${motorisations[v['motorisation']]}'),
             if (r['description'] != null) Text(r['description'], style: const TextStyle(fontStyle: FontStyle.italic)),
           ]),
           if (current.isNotEmpty)
-            Section(title: 'Prix convenu avec le client (v${current['version']})', children: [
+            Section(title: tr('Prix convenu avec le client (v{v})', {'v': current['version']}), children: [
               Text(eur(r['payment']?['finalPriceCents'] ?? current['totalTtcCents'], r['currency']), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Brand.petrol)),
-              Text(r['payment']?['finalPriceCents'] != null ? 'Encaissé en espèces' : 'TTC à encaisser en espèces sur place · 0 % commission', style: const TextStyle(color: Colors.black54)),
+              Text(r['payment']?['finalPriceCents'] != null ? tr('Encaissé en espèces') : tr('TTC à encaisser en espèces sur place · 0 % commission'), style: const TextStyle(color: Colors.black54)),
               if ((current['items'] as List).length > 1) ...[const SizedBox(height: 8), PriceBreakdown(current, currency: r['currency'])],
             ]),
-          Section(title: 'Messages', children: [ChatPanel(requestId: id, enabled: active || status == 'COMPLETED', presets: const ['ON_MY_WAY', 'ARRIVING_SOON', 'CANNOT_FIND_VEHICLE'])]),
+          Section(title: tr('Messages'), children: [ChatPanel(requestId: id, enabled: active || status == 'COMPLETED', presets: const ['ON_MY_WAY', 'ARRIVING_SOON', 'CANNOT_FIND_VEHICLE'])]),
         ]),
       ),
     );
@@ -174,12 +175,12 @@ class _MissionScreenState extends State<MissionScreen> {
       builder: (c) => StatefulBuilder(builder: (c, set) => Padding(
             padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(c).viewInsets.bottom + 20),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Signaler un problème', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(tr('Signaler un problème'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               for (final e in incidents.entries) RadioListTile(value: e.key, groupValue: type, onChanged: (x) => set(() => type = x!), title: Text(e.value), dense: true),
-              if (type == 'DANGEROUS_SITUATION') const InfoBanner('L’intervention sera suspendue jusqu’à validation du support.', color: Colors.red),
-              TextField(controller: note, decoration: const InputDecoration(labelText: 'Précisions')),
+              if (type == 'DANGEROUS_SITUATION') InfoBanner(tr('L’intervention sera suspendue jusqu’à validation du support.'), color: Colors.red),
+              TextField(controller: note, decoration: InputDecoration(labelText: tr('Précisions'))),
               const SizedBox(height: 12),
-              FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(c, true), child: const Text('Envoyer')),
+              FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(c, true), child: Text(tr('Envoyer'))),
             ]),
           )),
     );
@@ -196,19 +197,19 @@ class _MissionScreenState extends State<MissionScreen> {
             padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(c).viewInsets.bottom + 20),
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('Nouveau devis', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const InfoBanner('Montants TTC, ajoutés au prix convenu. Le client doit accepter avant toute réalisation.', color: Brand.teal),
-                TextField(controller: reason, decoration: const InputDecoration(labelText: 'Justification (obligatoire)')),
+                Text(tr('Nouveau devis'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                InfoBanner(tr('Montants TTC, ajoutés au prix convenu. Le client doit accepter avant toute réalisation.'), color: Brand.teal),
+                TextField(controller: reason, decoration: InputDecoration(labelText: tr('Justification (obligatoire)'))),
                 for (final l in lines)
                   Row(children: [
-                    DropdownButton<String>(value: l['kind'], items: const [DropdownMenuItem(value: 'PARTS', child: Text('Pièce')), DropdownMenuItem(value: 'SERVICE', child: Text('Main-d’œuvre')), DropdownMenuItem(value: 'EXTRA', child: Text('Supplément'))], onChanged: (v) => set(() => l['kind'] = v)),
+                    DropdownButton<String>(value: l['kind'], items: [DropdownMenuItem(value: 'PARTS', child: Text(tr('Pièce'))), DropdownMenuItem(value: 'SERVICE', child: Text(tr('Main-d’œuvre'))), DropdownMenuItem(value: 'EXTRA', child: Text(tr('Supplément')))], onChanged: (v) => set(() => l['kind'] = v)),
                     const SizedBox(width: 6),
-                    Expanded(child: TextField(controller: l['label'], decoration: const InputDecoration(hintText: 'Libellé'))),
+                    Expanded(child: TextField(controller: l['label'], decoration: InputDecoration(hintText: tr('Libellé')))),
                     const SizedBox(width: 6),
-                    SizedBox(width: 90, child: TextField(controller: l['price'], decoration: const InputDecoration(hintText: '€ TTC'), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+                    SizedBox(width: 90, child: TextField(controller: l['price'], decoration: InputDecoration(hintText: tr('€ TTC')), keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                   ]),
-                TextButton(onPressed: () => set(() => lines.add({'kind': 'SERVICE', 'label': TextEditingController(), 'price': TextEditingController(), 'qty': 1})), child: const Text('+ Ajouter une ligne')),
-                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Envoyer au client')),
+                TextButton(onPressed: () => set(() => lines.add({'kind': 'SERVICE', 'label': TextEditingController(), 'price': TextEditingController(), 'qty': 1})), child: Text(tr('+ Ajouter une ligne'))),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Envoyer au client'))),
               ]),
             ),
           )),
@@ -230,13 +231,13 @@ class _MissionScreenState extends State<MissionScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Montant encaissé'),
+        title: Text(tr('Montant encaissé')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (agreedCents != null) Text('Prix convenu : ${eur(agreedCents, currency)}. Vous pouvez encaisser moins, jamais plus.'),
+          if (agreedCents != null) Text(tr('Prix convenu : {v}. Vous pouvez encaisser moins, jamais plus.', {'v': eur(agreedCents, currency)})),
           const SizedBox(height: 8),
-          TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Montant en espèces (€ TTC)')),
+          TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Montant en espèces (€ TTC)'))),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Valider'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Annuler'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Valider')))],
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -244,7 +245,7 @@ class _MissionScreenState extends State<MissionScreen> {
     if (finalCents < 0) return;
     final photoIds = <String>[];
     if (towing) {
-      final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Preuve de livraison'), content: Text('Prenez une photo du véhicule déposé${dest != null ? ' à $dest' : ''}.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Prendre la photo'))]));
+      final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text(tr('Preuve de livraison')), content: Text(tr('Prenez une photo du véhicule déposé{v}.', {'v': dest != null ? tr(' à {dest}', {'dest': dest}) : ''})), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Annuler'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Prendre la photo')))]));
       if (ok != true) return;
       final f = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1920, imageQuality: 80);
       if (f == null || !mounted) return;

@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import 'order_wizard.dart';
 import 'request_screen.dart';
 import 'vehicles_screen.dart';
+import '../../core/i18n.dart';
 
 class CustomerHome extends StatefulWidget {
   final VoidCallback? onSwitchMode;
@@ -45,25 +46,25 @@ class _CustomerHomeState extends State<CustomerHome> {
   Widget build(BuildContext context) {
     final u = Api.I.user!;
     return Scaffold(
-      appBar: AppBar(title: Text('Bonjour ${u.firstName}'), actions: [
-        if (widget.onSwitchMode != null) IconButton(tooltip: 'Mode professionnel', icon: const Icon(Icons.local_shipping), onPressed: widget.onSwitchMode),
+      appBar: AppBar(title: Text(tr('Bonjour {firstName}', {'firstName': u.firstName})), actions: [
+        if (widget.onSwitchMode != null) IconButton(tooltip: tr('Mode professionnel'), icon: const Icon(Icons.local_shipping), onPressed: widget.onSwitchMode),
         PopupMenuButton<String>(onSelected: (v) async {
           if (v == 'vehicles') Navigator.push(context, MaterialPageRoute(builder: (_) => const VehiclesScreen()));
           if (v == 'delete') await confirmDeleteAccount(context);
           if (v == 'logout') await Api.I.logout();
-        }, itemBuilder: (_) => const [
-          PopupMenuItem(value: 'vehicles', child: Text('Mes véhicules')),
-          PopupMenuItem(value: 'delete', child: Text('Supprimer mon compte')),
-          PopupMenuItem(value: 'logout', child: Text('Déconnexion')),
+        }, itemBuilder: (_) => [
+          PopupMenuItem(value: 'vehicles', child: Text(tr('Mes véhicules'))),
+          PopupMenuItem(value: 'delete', child: Text(tr('Supprimer mon compte'))),
+          PopupMenuItem(value: 'logout', child: Text(tr('Déconnexion'))),
           PopupMenuItem(enabled: false, child: Text('Version ${AppConfig.appVersion}', style: TextStyle(fontSize: 12))),
         ]),
       ]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => order(), icon: const Icon(Icons.car_repair), label: const Text('Demander un dépannage')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => order(), icon: const Icon(Icons.car_repair), label: Text(tr('Demander un dépannage'))),
       body: Loader<List<dynamic>>(
         key: reloadKey,
         load: () async => List<dynamic>.from(await Api.I.get('/requests', query: {'scope': 'all'})),
         builder: (context, list, reload) => list.isEmpty
-            ? ListView(children: const [SizedBox(height: 120), Center(child: Text('Aucune demande pour le moment.'))])
+            ? ListView(children: [SizedBox(height: 120), Center(child: Text(tr('Aucune demande pour le moment.')))])
             : ListView.builder(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
                 itemCount: list.length,
@@ -73,7 +74,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                   return Card(
                     child: ListTile(
                       leading: Text(categoryIcons[r['category']] ?? '🚗', style: const TextStyle(fontSize: 28)),
-                      title: Text(r['service']['name']),
+                      title: Text(trServer(r['service']['name'])),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${r['reference']} · ${dateTime(r['createdAt'])}'),
                         const SizedBox(height: 4),

@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
+import { t, useLang } from '@/lib/i18n';
 
 /** Chargement de données avec état, erreur et rechargement. */
 export function useApi<T>(path: string | null, deps: unknown[] = []) {
@@ -49,10 +50,10 @@ export function useGeolocation() {
   const [pos, setPos] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const locate = useCallback(() => {
-    if (!navigator.geolocation) return setError('Géolocalisation non disponible');
+    if (!navigator.geolocation) return setError(t('Géolocalisation non disponible'));
     navigator.geolocation.getCurrentPosition(
       (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
-      () => setError('Autorisation GPS refusée : placez le repère manuellement sur la carte.'),
+      () => setError(t('Autorisation GPS refusée : placez le repère manuellement sur la carte.')),
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   }, []);

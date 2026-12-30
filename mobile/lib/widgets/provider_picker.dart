@@ -4,15 +4,16 @@ import 'package:latlong2/latlong.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import 'map_view.dart';
+import '../core/i18n.dart';
 
-const _statusUi = {
+const _statusUiFr = {
   'AVAILABLE': ('Disponible', Color(0xFF10B981)),
   'BUSY': ('En mission', Color(0xFFF59E0B)),
   'UNSUITABLE': ('Non disponible pour ce service', Color(0xFF94A3B8)),
   'OFFLINE': ('Hors ligne', Color(0xFFA8A29E)),
 };
-const _unsuitableWhy = {'VEHICLE': 'en ligne, mais son véhicule n’est pas équipé pour ce service', 'DOCUMENTS': 'en ligne, mais pas encore habilité pour ce service'};
-const _basis = {'REGULATED': 'tarif réglementé', 'REFERENCE': 'prix de référence', 'HISTORY': 'selon ses tarifs habituels'};
+const _unsuitableWhyFr = {'VEHICLE': 'en ligne, mais son véhicule n’est pas équipé pour ce service', 'DOCUMENTS': 'en ligne, mais pas encore habilité pour ce service'};
+const _basisFr = {'REGULATED': 'tarif réglementé', 'REFERENCE': 'prix de référence', 'HISTORY': 'selon ses tarifs habituels'};
 
 /// Carte + liste des dépanneurs dont la zone couvre le lieu : disponibilité, distance, prix approximatif.
 /// Le client choisit lui-même son dépanneur.
@@ -27,7 +28,7 @@ class ProviderPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (providers.isEmpty) {
-      return const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Aucun dépanneur ne couvre encore ce secteur pour cette prestation. Essayez une autre prestation ou contactez l’assistance.', textAlign: TextAlign.center)));
+      return Card(child: Padding(padding: EdgeInsets.all(20), child: Text(tr('Aucun dépanneur ne couvre encore ce secteur pour cette prestation. Essayez une autre prestation ou contactez l’assistance.'), textAlign: TextAlign.center)));
     }
     final shown = providers.take(25).toList();
     final selected = shown.where((p) => p['id'] == selectedId).firstOrNull;
@@ -45,7 +46,7 @@ class ProviderPicker extends StatelessWidget {
             MapPin(
               posOf(p),
               '🛻',
-              p['alreadyContacted'] == true ? const Color(0xFFA8A29E) : (_statusUi[p['status']]?.$2 ?? Colors.grey),
+              p['alreadyContacted'] == true ? const Color(0xFFA8A29E) : (_statusUiFr[p['status']]?.$2 ?? Colors.grey),
               size: p['id'] == selectedId ? 50 : 38,
               ring: p['id'] == selectedId ? Brand.coral : Colors.white,
               onTap: p['selectable'] == true ? () => onSelect(p['id']) : null,
@@ -57,8 +58,8 @@ class ProviderPicker extends StatelessWidget {
       ),
       const SizedBox(height: 8),
       Wrap(spacing: 12, children: [
-        for (final s in _statusUi.values)
-          Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10, height: 10, decoration: BoxDecoration(color: s.$2, shape: BoxShape.circle)), const SizedBox(width: 4), Text(s.$1, style: const TextStyle(fontSize: 12))]),
+        for (final s in _statusUiFr.values)
+          Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10, height: 10, decoration: BoxDecoration(color: s.$2, shape: BoxShape.circle)), const SizedBox(width: 4), Text(tr(s.$1), style: const TextStyle(fontSize: 12))]),
       ]),
       const SizedBox(height: 8),
       for (final p in shown) _ProviderTile(p: p, currency: currency, selected: p['id'] == selectedId, onTap: p['selectable'] == true ? () => onSelect(p['id']) : null),
@@ -74,12 +75,13 @@ class _ProviderTile extends StatelessWidget {
   const _ProviderTile({required this.p, required this.selected, this.onTap, this.currency});
   @override
   Widget build(BuildContext context) {
-    final ui = _statusUi[p['status']] ?? ('—', Colors.grey);
+    final ui0 = _statusUiFr[p['status']] ?? ('—', Colors.grey);
+    final ui = (tr(ui0.$1), ui0.$2);
     final contacted = p['alreadyContacted'] == true;
-    final rating = (p['ratingCount'] as num? ?? 0) > 0 ? '★ ${(p['ratingAvg'] as num).toStringAsFixed(1)} (${p['ratingCount']} avis)' : 'Nouveau';
-    final base = p['status'] == 'AVAILABLE' && p['etaSeconds'] != null ? '${km(p['distanceMeters'])} · arrivée ~${minutes(p['etaSeconds'])}' : p['status'] == 'UNSUITABLE' ? (_unsuitableWhy[p['unsuitableReason']] ?? _unsuitableWhy['VEHICLE']!) : 'zone : ${p['area']['name']}';
+    final rating = (p['ratingCount'] as num? ?? 0) > 0 ? tr('★ {v} ({v2} avis)', {'v': (p['ratingAvg'] as num).toStringAsFixed(1), 'v2': p['ratingCount']}) : tr('Nouveau');
+    final base = p['status'] == 'AVAILABLE' && p['etaSeconds'] != null ? tr('{v} · arrivée ~{v2}', {'v': km(p['distanceMeters']), 'v2': minutes(p['etaSeconds'])}) : p['status'] == 'UNSUITABLE' ? tr(_unsuitableWhyFr[p['unsuitableReason']] ?? _unsuitableWhyFr['VEHICLE']!) : tr('zone : {v}', {'v': p['area']['name']});
     // Couvert grâce à sa position en direct (et non une zone d'intervention)
-    final where = p['coverage'] == 'LIVE' ? '📡 à proximité · $base' : base;
+    final where = p['coverage'] == 'LIVE' ? tr('📡 à proximité · {base}', {'base': base}) : base;
     return Opacity(
       opacity: onTap == null ? .55 : 1,
       child: Card(
@@ -101,7 +103,7 @@ class _ProviderTile extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: (contacted ? Colors.grey : ui.$2).withValues(alpha: .15), borderRadius: BorderRadius.circular(6)),
-                      child: Text((contacted ? 'Déjà sollicité' : ui.$1).toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: contacted ? Colors.grey.shade700 : ui.$2)),
+                      child: Text((contacted ? tr('Déjà sollicité') : ui.$1).toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: contacted ? Colors.grey.shade700 : ui.$2)),
                     ),
                   ]),
                   const SizedBox(height: 2),
@@ -111,7 +113,7 @@ class _ProviderTile extends StatelessWidget {
               if (p['approxPriceCents'] != null)
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(priceRange(p, currency), key: const Key('provider-price'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Brand.teal)),
-                  Text(_basis[p['priceBasis']] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  Text(tr(_basisFr[p['priceBasis']] ?? ''), style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ]),
             ]),
           ),

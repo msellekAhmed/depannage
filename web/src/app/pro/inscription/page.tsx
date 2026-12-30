@@ -9,8 +9,10 @@ import { Alert, Button, Card, Field, Input, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country';
+import { t, useLang } from '@/lib/i18n';
 
 export default function ProRegister() {
+  useLang();
   const { setSession } = useAuth();
   const router = useRouter();
   const [kind, setKind] = useState<'INDEPENDENT' | 'COMPANY'>('INDEPENDENT');
@@ -47,48 +49,48 @@ export default function ProRegister() {
     <div className="mx-auto max-w-2xl px-4 py-10">
       <Card className="space-y-5">
         <div>
-          <h1 className="text-2xl font-bold">Devenir dépanneur partenaire</h1>
-          <p className="text-sm text-slate-600">Recevez des missions près de chez vous. Votre dossier (identité, numéro d’entreprise, véhicules) est vérifié avant activation.</p>
+          <h1 className="text-2xl font-bold">{t('Devenir dépanneur partenaire')}</h1>
+          <p className="text-sm text-slate-600">{t('Recevez des missions près de chez vous. Votre dossier (identité, numéro d’entreprise, véhicules) est vérifié avant activation.')}</p>
         </div>
         {otp ? (
           <OtpForm phone={otp.phone} sent={otp} verifyPath="/auth/verify-phone" resendPath="/auth/send-otp" onVerified={(b) => { setSession(b); router.push(b.user.roles.includes('PROVIDER') ? '/pro/onboarding' : '/pro/entreprise'); }} />
         ) : (
           <form onSubmit={submit} className="space-y-4">
-            <Tabs tabs={[['INDEPENDENT', 'Dépanneur indépendant'], ['COMPANY', 'Entreprise de dépannage']]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
+            <Tabs tabs={[['INDEPENDENT', t('Dépanneur indépendant')], ['COMPANY', t('Entreprise de dépannage')]]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Pays d’activité"><CountrySelect wide /></Field>
-              <Field label="Ville"><Input value={acc.city} onChange={a('city')} autoComplete="address-level2" maxLength={120} required /></Field>
+              <Field label={t('Pays d’activité')}><CountrySelect wide /></Field>
+              <Field label={t('Ville')}><Input value={acc.city} onChange={a('city')} autoComplete="address-level2" maxLength={120} required /></Field>
             </div>
             <CountryNotice />
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Prénom"><Input value={acc.firstName} onChange={a('firstName')} required /></Field>
-              <Field label="Nom"><Input value={acc.lastName} onChange={a('lastName')} required /></Field>
-              <Field label={`Téléphone mobile${country ? ` (${country.phonePrefix})` : ''}`}><Input type="tel" value={acc.phone} onChange={a('phone')} placeholder={hint.phone} required /></Field>
+              <Field label={t('Prénom')}><Input value={acc.firstName} onChange={a('firstName')} required /></Field>
+              <Field label={t('Nom')}><Input value={acc.lastName} onChange={a('lastName')} required /></Field>
+              <Field label={t('Téléphone mobile{v}', { v: country ? ` (${country.phonePrefix})` : '' })}><Input type="tel" value={acc.phone} onChange={a('phone')} placeholder={hint.phone} required /></Field>
               <Field label="E-mail"><Input type="email" value={acc.email} onChange={a('email')} required /></Field>
-              <div className="sm:col-span-2"><Field label="Mot de passe" hint="10 caractères, majuscule, minuscule, chiffre"><Input type="password" value={acc.password} onChange={a('password')} required /></Field></div>
+              <div className="sm:col-span-2"><Field label={t('Mot de passe')} hint={t('10 caractères, majuscule, minuscule, chiffre')}><Input type="password" value={acc.password} onChange={a('password')} required /></Field></div>
             </div>
             {kind === 'INDEPENDENT' ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={bizLabel} hint={fr ? '14 chiffres' : undefined}><Input value={ind.siret} onChange={(e) => setInd({ ...ind, siret: fr ? e.target.value.replace(/\s/g, '') : e.target.value })} maxLength={fr ? 14 : 30} required /></Field>
-                <Field label="Statut juridique"><Input value={ind.legalStatus} onChange={(e) => setInd({ ...ind, legalStatus: e.target.value })} /></Field>
-                <div className="sm:col-span-2"><Field label="Adresse professionnelle"><Input value={ind.address} onChange={(e) => setInd({ ...ind, address: e.target.value })} /></Field></div>
+                <Field label={bizLabel} hint={fr ? t('14 chiffres') : undefined}><Input value={ind.siret} onChange={(e) => setInd({ ...ind, siret: fr ? e.target.value.replace(/\s/g, '') : e.target.value })} maxLength={fr ? 14 : 30} required /></Field>
+                <Field label={t('Statut juridique')}><Input value={ind.legalStatus} onChange={(e) => setInd({ ...ind, legalStatus: e.target.value })} /></Field>
+                <div className="sm:col-span-2"><Field label={t('Adresse professionnelle')}><Input value={ind.address} onChange={(e) => setInd({ ...ind, address: e.target.value })} /></Field></div>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Raison sociale"><Input value={co.legalName} onChange={(e) => setCo({ ...co, legalName: e.target.value })} required /></Field>
-                <Field label="Nom commercial"><Input value={co.tradeName} onChange={(e) => setCo({ ...co, tradeName: e.target.value })} /></Field>
-                <Field label={bizLabel} hint={fr ? '14 chiffres' : undefined}><Input value={co.siret} onChange={(e) => setCo({ ...co, siret: fr ? e.target.value.replace(/\s/g, '') : e.target.value })} maxLength={fr ? 14 : 30} required /></Field>
-                <Field label="N° TVA intracommunautaire"><Input value={co.vatNumber} onChange={(e) => setCo({ ...co, vatNumber: e.target.value })} /></Field>
-                <div className="sm:col-span-2"><Field label="Adresse du siège"><Input value={co.headOfficeAddress} onChange={(e) => setCo({ ...co, headOfficeAddress: e.target.value })} required /></Field></div>
-                <Field label="Représentant légal"><Input value={co.legalRepresentative} onChange={(e) => setCo({ ...co, legalRepresentative: e.target.value })} placeholder="Vous par défaut" /></Field>
-                <Field label="E-mail de facturation"><Input type="email" value={co.billingEmail} onChange={(e) => setCo({ ...co, billingEmail: e.target.value })} placeholder="Votre e-mail par défaut" /></Field>
-                <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={ownerIsTechnician} onChange={(e) => setOwnerIsTechnician(e.target.checked)} /> J’interviens moi-même sur le terrain</label>
+                <Field label={t('Raison sociale')}><Input value={co.legalName} onChange={(e) => setCo({ ...co, legalName: e.target.value })} required /></Field>
+                <Field label={t('Nom commercial')}><Input value={co.tradeName} onChange={(e) => setCo({ ...co, tradeName: e.target.value })} /></Field>
+                <Field label={bizLabel} hint={fr ? t('14 chiffres') : undefined}><Input value={co.siret} onChange={(e) => setCo({ ...co, siret: fr ? e.target.value.replace(/\s/g, '') : e.target.value })} maxLength={fr ? 14 : 30} required /></Field>
+                <Field label={t('N° TVA intracommunautaire')}><Input value={co.vatNumber} onChange={(e) => setCo({ ...co, vatNumber: e.target.value })} /></Field>
+                <div className="sm:col-span-2"><Field label={t('Adresse du siège')}><Input value={co.headOfficeAddress} onChange={(e) => setCo({ ...co, headOfficeAddress: e.target.value })} required /></Field></div>
+                <Field label={t('Représentant légal')}><Input value={co.legalRepresentative} onChange={(e) => setCo({ ...co, legalRepresentative: e.target.value })} placeholder={t('Vous par défaut')} /></Field>
+                <Field label={t('E-mail de facturation')}><Input type="email" value={co.billingEmail} onChange={(e) => setCo({ ...co, billingEmail: e.target.value })} placeholder={t('Votre e-mail par défaut')} /></Field>
+                <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={ownerIsTechnician} onChange={(e) => setOwnerIsTechnician(e.target.checked)} />{' '}{t('J’interviens moi-même sur le terrain')}</label>
               </div>
             )}
-            <label className="flex gap-2 text-sm"><input type="checkbox" checked={acc.acceptTerms} onChange={a('acceptTerms')} required /> J’accepte les <Link href="/legal/cgu" className="underline">conditions générales</Link> et le mandat de facturation</label>
-            <label className="flex gap-2 text-sm"><input type="checkbox" checked={acc.acceptPrivacy} onChange={a('acceptPrivacy')} required /> J’ai lu la <Link href="/legal/confidentialite" className="underline">politique de confidentialité</Link></label>
+            <label className="flex gap-2 text-sm"><input type="checkbox" checked={acc.acceptTerms} onChange={a('acceptTerms')} required />{' '}{t('J’accepte les')}{' '}<Link href="/legal/cgu" className="underline">{t('conditions générales')}</Link>{' '}{t('et le mandat de facturation')}</label>
+            <label className="flex gap-2 text-sm"><input type="checkbox" checked={acc.acceptPrivacy} onChange={a('acceptPrivacy')} required />{' '}{t('J’ai lu la')}{' '}<Link href="/legal/confidentialite" className="underline">{t('politique de confidentialité')}</Link></label>
             <Alert>{error}</Alert>
-            <Button className="w-full" size="lg" busy={busy}>Créer mon compte professionnel</Button>
+            <Button className="w-full" size="lg" busy={busy}>{t('Créer mon compte professionnel')}</Button>
           </form>
         )}
       </Card>

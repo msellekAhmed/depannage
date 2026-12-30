@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api.dart';
 import '../core/theme.dart';
 import '../core/realtime.dart';
+import '../core/i18n.dart';
 
 /// Messagerie client ⇄ dépanneur avec messages prédéfinis.
 class ChatPanel extends StatefulWidget {
@@ -62,7 +63,7 @@ class _ChatPanelState extends State<ChatPanel> {
   Widget build(BuildContext context) {
     final me = Api.I.user?.id;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (msgs.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Aucun message', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+      if (msgs.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text(tr('Aucun message'), textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
       for (final m in msgs)
         Align(
           alignment: m['senderId'] == me ? Alignment.centerRight : m['kind'] == 'SYSTEM' ? Alignment.center : Alignment.centerLeft,
@@ -71,20 +72,20 @@ class _ChatPanelState extends State<ChatPanel> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             constraints: const BoxConstraints(maxWidth: 280),
             decoration: BoxDecoration(color: m['senderId'] == me ? Brand.teal : Colors.grey.shade200, borderRadius: BorderRadius.circular(16)),
-            child: Text(m['body'] ?? '', style: TextStyle(color: m['senderId'] == me ? Colors.white : Colors.black87)),
+            child: Text(trServer(m['body'] ?? ''), style: TextStyle(color: m['senderId'] == me ? Colors.white : Colors.black87)),
           ),
         ),
       if (widget.enabled) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 4, children: [
-          for (final p in presets.where((p) => widget.presets.contains(p['code']))) ActionChip(label: Text(p['text'], style: const TextStyle(fontSize: 12)), onPressed: () => _send({'presetCode': p['code']})),
+          for (final p in presets.where((p) => widget.presets.contains(p['code']))) ActionChip(label: Text(trServer(p['text']), style: const TextStyle(fontSize: 12)), onPressed: () => _send({'presetCode': p['code']})),
         ]),
         Row(children: [
-          Expanded(child: TextField(controller: ctl, decoration: const InputDecoration(hintText: 'Votre message…'), maxLength: 1000, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null)),
+          Expanded(child: TextField(controller: ctl, decoration: InputDecoration(hintText: tr('Votre message…')), maxLength: 1000, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null)),
           IconButton(icon: const Icon(Icons.send), onPressed: () => ctl.text.trim().isEmpty ? null : _send({'body': ctl.text})),
         ]),
       ] else
-        const Text('La messagerie est disponible pendant l’intervention.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        Text(tr('La messagerie est disponible pendant l’intervention.'), style: TextStyle(color: Colors.grey, fontSize: 12)),
     ]);
   }
 }

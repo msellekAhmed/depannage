@@ -3,8 +3,10 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api } from '@/lib/api';
+import { t, useLang } from '@/lib/i18n';
 
 export default function ForgotPassword() {
+  useLang();
   const router = useRouter();
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'phone' | 'reset'>('phone');
@@ -30,7 +32,7 @@ export default function ForgotPassword() {
     setError(null);
     try {
       await api('/auth/reset-password', { body: { phone, code, newPassword: pwd } });
-      setMsg('Mot de passe modifié. Toutes vos sessions ont été déconnectées.');
+      setMsg(t('Mot de passe modifié. Toutes vos sessions ont été déconnectées.'));
       setTimeout(() => router.push('/connexion'), 1500);
     } catch (err) { setError((err as Error).message); }
   };
@@ -38,22 +40,22 @@ export default function ForgotPassword() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <Card className="space-y-4">
-        <h1 className="text-2xl font-bold">Mot de passe oublié</h1>
+        <h1 className="text-2xl font-bold">{t('Mot de passe oublié')}</h1>
         {step === 'phone' ? (
           <form onSubmit={send} className="space-y-4">
-            <Field label="Adresse e-mail ou téléphone du compte"><Input value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="username" required /></Field>
+            <Field label={t('Adresse e-mail ou téléphone du compte')}><Input value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="username" required /></Field>
             <Alert>{error}</Alert>
-            <Button className="w-full">Recevoir un code</Button>
+            <Button className="w-full">{t('Recevoir un code')}</Button>
           </form>
         ) : (
           <form onSubmit={reset} className="space-y-4">
-            <p className="text-sm text-slate-600">{channel === 'sms' ? 'Si un compte existe, un code vous a été envoyé par SMS.' : 'Si un compte existe, un code vous a été envoyé à son adresse e-mail. Pensez à regarder dans vos courriers indésirables.'}</p>
-            {devCode && <Alert tone="blue">Mode développement — code : <strong>{devCode}</strong></Alert>}
-            <Field label={channel === 'sms' ? 'Code reçu par SMS' : 'Code reçu par e-mail'}><Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
-            <Field label="Nouveau mot de passe" hint="10 caractères, majuscule, minuscule, chiffre"><Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} required /></Field>
+            <p className="text-sm text-slate-600">{channel === 'sms' ? t('Si un compte existe, un code vous a été envoyé par SMS.') : t('Si un compte existe, un code vous a été envoyé à son adresse e-mail. Pensez à regarder dans vos courriers indésirables.')}</p>
+            {devCode && <Alert tone="blue">{t('Mode développement — code :')}{' '}<strong>{devCode}</strong></Alert>}
+            <Field label={channel === 'sms' ? t('Code reçu par SMS') : t('Code reçu par e-mail')}><Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
+            <Field label={t('Nouveau mot de passe')} hint={t('10 caractères, majuscule, minuscule, chiffre')}><Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} required /></Field>
             <Alert>{error}</Alert>
             <Alert tone="green">{msg}</Alert>
-            <Button className="w-full">Modifier le mot de passe</Button>
+            <Button className="w-full">{t('Modifier le mot de passe')}</Button>
           </form>
         )}
       </Card>

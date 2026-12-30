@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import Link from 'next/link';
 import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect } from 'react';
 import { MONEY_STATUS, STATUS } from '@/lib/labels';
+import { t, useLang } from '@/lib/i18n';
 
 const BUTTON_VARIANTS = {
   primary: 'bg-brand-500 text-white hover:bg-brand-600',
@@ -13,6 +14,7 @@ const BUTTON_VARIANTS = {
 };
 
 export function Button({ variant = 'primary', size = 'md', busy, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON_VARIANTS; size?: 'sm' | 'md' | 'lg'; busy?: boolean }) {
+  useLang();
   return (
     <button
       {...p}
@@ -30,11 +32,15 @@ export function Button({ variant = 'primary', size = 'md', busy, className, chil
   );
 }
 
-export const Card = ({ className, children, ...p }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) => (
+export const Card = ({ className, children, ...p }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) => {
+  useLang();
+  return (
   <div {...p} className={clsx('rounded-[22px] border border-sand-200 bg-white p-5 shadow-card', className)}>{children}</div>
 );
+};
 
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: ReactNode }) {
+  useLang();
   return (
     <label className="block space-y-1.5">
       <span className="text-sm font-semibold text-brand-900">{label}</span>
@@ -46,9 +52,17 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 const inputCls = 'w-full rounded-xl border-2 border-sand-200 bg-sand-50/60 px-3 py-2.5 text-sm text-brand-950 placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none';
-export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={clsx(inputCls, p.className)} />;
-export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={clsx(inputCls, p.className)} />;
-export const Select = ({ options, placeholder, ...p }: SelectHTMLAttributes<HTMLSelectElement> & { options: Record<string, string> | Array<[string, string]>; placeholder?: string }) => (
+export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => {
+  useLang();
+  return <input {...p} className={clsx(inputCls, p.className)} />;
+};
+export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => {
+  useLang();
+  return <textarea rows={3} {...p} className={clsx(inputCls, p.className)} />;
+};
+export const Select = ({ options, placeholder, ...p }: SelectHTMLAttributes<HTMLSelectElement> & { options: Record<string, string> | Array<[string, string]>; placeholder?: string }) => {
+  useLang();
+  return (
   <select {...p} className={clsx(inputCls, p.className)}>
     {placeholder && <option value="">{placeholder}</option>}
     {(Array.isArray(options) ? options : Object.entries(options)).map(([v, l]) => (
@@ -56,15 +70,24 @@ export const Select = ({ options, placeholder, ...p }: SelectHTMLAttributes<HTML
     ))}
   </select>
 );
+};
 
 const tones = { gray: 'bg-sand-100 text-slate-700', blue: 'bg-brand-100 text-brand-800', amber: 'bg-accent-100 text-accent-700', green: 'bg-emerald-100 text-emerald-800', red: 'bg-red-100 text-red-700' };
-export const Badge = ({ tone = 'gray', children }: { tone?: keyof typeof tones; children: ReactNode }) => (
+export const Badge = ({ tone = 'gray', children }: { tone?: keyof typeof tones; children: ReactNode }) => {
+  useLang();
+  return (
   <span className={clsx('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide', tones[tone])}>{children}</span>
 );
-export const StatusBadge = ({ status }: { status: string }) => <Badge tone={STATUS[status]?.tone ?? 'gray'}>{STATUS[status]?.label ?? status}</Badge>;
+};
+export const StatusBadge = ({ status }: { status: string }) => {
+  useLang();
+  return <Badge tone={STATUS[status]?.tone ?? 'gray'}>{STATUS[status]?.label ?? status}</Badge>;
+};
 
 export const Alert = ({ tone = 'red', children }: { tone?: 'red' | 'amber' | 'green' | 'blue'; children: ReactNode }) =>
-  children ? (
+  {
+  useLang();
+  return children ? (
     <div
       role="alert"
       className={clsx('rounded-2xl border-l-4 px-4 py-3 text-sm', {
@@ -77,10 +100,15 @@ export const Alert = ({ tone = 'red', children }: { tone?: 'red' | 'amber' | 'gr
       {children}
     </div>
   ) : null;
+};
 
-export const Spinner = () => <div className="flex justify-center p-10"><span className="h-8 w-8 animate-spin rounded-full border-4 border-accent-500 border-t-transparent" aria-label="Chargement" /></div>;
+export const Spinner = () => {
+  useLang();
+  return <div className="flex justify-center p-10"><span className="h-8 w-8 animate-spin rounded-full border-4 border-accent-500 border-t-transparent" aria-label={t('Chargement')} /></div>;
+};
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  useLang();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     if (open) window.addEventListener('keydown', k);
@@ -92,7 +120,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
       <div role="dialog" aria-modal aria-label={title} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[26px] border-t-8 border-accent-500 bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-xl font-bold">{title}</h2>
-          <button onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-sand-100" aria-label="Fermer">✕</button>
+          <button onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-sand-100" aria-label={t('Fermer')}>✕</button>
         </div>
         {children}
       </div>
@@ -102,6 +130,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 
 /** Onglets soulignés (barre corail sous l'onglet actif). */
 export function Tabs({ tabs, value, onChange }: { tabs: Array<[string, string]>; value: string; onChange: (v: string) => void }) {
+  useLang();
   return (
     <div className="flex gap-6 overflow-x-auto border-b-2 border-sand-200" role="tablist">
       {tabs.map(([v, l]) => (
@@ -116,9 +145,14 @@ export function Tabs({ tabs, value, onChange }: { tabs: Array<[string, string]>;
   );
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => <div className="rounded-[22px] border-2 border-dashed border-sand-300 bg-sand-50 p-8 text-center text-sm text-slate-500">{children}</div>;
+export const Empty = ({ children }: { children: ReactNode }) => {
+  useLang();
+  return <div className="rounded-[22px] border-2 border-dashed border-sand-300 bg-sand-50 p-8 text-center text-sm text-slate-500">{children}</div>;
+};
 
-export const PageHeader = ({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) => (
+export const PageHeader = ({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) => {
+  useLang();
+  return (
   <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
       <h1 className="font-display text-3xl font-bold tracking-tight text-brand-950">
@@ -130,8 +164,11 @@ export const PageHeader = ({ title, subtitle, actions }: { title: string; subtit
     {actions}
   </div>
 );
+};
 
-export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) => (
+export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) => {
+  useLang();
+  return (
   <Card className="relative overflow-hidden p-4 pl-5">
     <span className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-accent-500" aria-hidden />
     <div className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</div>
@@ -139,14 +176,19 @@ export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; 
     {hint && <div className="text-xs text-slate-500">{hint}</div>}
   </Card>
 );
+};
 
-export const LinkButton = ({ href, children, variant = 'primary' }: { href: string; children: ReactNode; variant?: 'primary' | 'secondary' | 'accent' }) => (
+export const LinkButton = ({ href, children, variant = 'primary' }: { href: string; children: ReactNode; variant?: 'primary' | 'secondary' | 'accent' }) => {
+  useLang();
+  return (
   <Link href={href} className={clsx('inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition', BUTTON_VARIANTS[variant])}>
     {children}
   </Link>
 );
+};
 
-export function Table({ head, rows, empty = 'Aucune donnée' }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
+export function Table({ head, rows, empty = t('Aucune donnée') }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
+  useLang();
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
     <div className="overflow-x-auto rounded-[22px] border border-sand-200 bg-white shadow-card">
@@ -159,6 +201,7 @@ export function Table({ head, rows, empty = 'Aucune donnée' }: { head: ReactNod
 }
 
 export const MoneyBadge = ({ status }: { status: string }) => {
+  useLang();
   const m = MONEY_STATUS[status];
   return <Badge tone={m?.tone ?? 'gray'}>{m?.label ?? status}</Badge>;
 };

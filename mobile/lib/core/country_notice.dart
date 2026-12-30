@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 
 import 'country.dart';
+import 'i18n.dart';
 
 /// Avertissement affiché à l'inscription dans un pays où le service n'est pas encore ouvert (hors France et Maroc,
 /// réglable dans le back-office), dans la langue du téléphone, sinon celle du pays, sinon en anglais.
@@ -25,9 +26,12 @@ const countryLang = <String, String>{
 };
 
 /// Langue de l'avertissement : première langue du téléphone traduite, sinon celle du pays, sinon l'anglais.
+/// Le français n'est retenu que pour un pays francophone (ailleurs l'interface est en anglais).
 String noticeLang(List<String> deviceLangs, String country) {
+  final frenchOk = langForCountry(country) == 'fr';
   for (final l in deviceLangs) {
     final base = l.toLowerCase().split(RegExp('[-_]')).first;
+    if (base == 'fr' && !frenchOk) continue;
     if (countryNotice.containsKey(base)) return base;
   }
   return countryLang[country.toUpperCase()] ?? 'en';

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:towzly/core/api.dart';
+import 'package:towzly/core/i18n.dart';
 import 'package:towzly/core/country.dart';
 import 'package:towzly/core/realtime.dart';
 import 'package:towzly/core/theme.dart';
@@ -40,7 +41,13 @@ dynamic route(RequestOptions o) {
   if (p == '/catalog/categories') return fx('categories');
   if (p == '/geo/countries') return fx('countries');
   if (p == '/providers/me') return fx('provider_me');
-  if (p == '/providers/missions') return fx(scope == 'offers' ? 'offers' : scope == 'active' ? 'active' : 'history');
+  if (p == '/providers/missions') {
+    return fx(scope == 'offers'
+        ? 'offers'
+        : scope == 'active'
+            ? 'active'
+            : 'history');
+  }
   if (p == '/providers/earnings') return fx('earnings');
   return <String, dynamic>{};
 }
@@ -71,11 +78,14 @@ Future<void> noOverflow(Future<void> Function() body) async {
     FlutterError.onError = previous;
   }
   if (errors.isEmpty) return;
-  fail(errors.map((d) {
-    final text = d.toString();
-    final cause = RegExp(r'The relevant error-causing widget was:\s*\n\s*(.+\n.+)').firstMatch(text)?.group(1)?.trim() ?? '';
-    return '${d.exceptionAsString().split('\n').first} → $cause';
-  }).toSet().join('\n'));
+  fail(errors
+      .map((d) {
+        final text = d.toString();
+        final cause = RegExp(r'The relevant error-causing widget was:\s*\n\s*(.+\n.+)').firstMatch(text)?.group(1)?.trim() ?? '';
+        return '${d.exceptionAsString().split('\n').first} → $cause';
+      })
+      .toSet()
+      .join('\n'));
 }
 
 void main() {
@@ -117,40 +127,45 @@ void main() {
     'dépanneur : missions': ('session_pro', () => const ProHome()),
   };
 
-  for (final (label, size, scale) in formats) {
-    group(label, () {
-      screens.forEach((name, s) {
-        testWidgets(name, (t) async {
+  // Chaque écran en français, puis en anglais (pays non francophone : textes souvent plus longs)
+  for (final lang in ['fr', 'en']) {
+    for (final (label, size, scale) in formats) {
+      group('$label [$lang]', () {
+        setUp(() => Lang.code = lang);
+        tearDown(() => Lang.code = 'fr');
+        screens.forEach((name, s) {
+          testWidgets(name, (t) async {
+            await setFormat(t, size, scale);
+            addTearDown(t.view.reset);
+            addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+            if (s.$1 != null) asUser(s.$1!);
+            await noOverflow(() => show(t, s.$2()));
+            // Démonte l'écran (minuteries, flux temps réel) avant la fin du test
+            await t.pumpWidget(const SizedBox());
+            Realtime.I.disconnect();
+            await t.pump(const Duration(seconds: 5));
+          });
+        });
+
+        testWidgets('dépanneur : historique et revenus', (t) async {
           await setFormat(t, size, scale);
           addTearDown(t.view.reset);
           addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-          if (s.$1 != null) asUser(s.$1!);
-          await noOverflow(() => show(t, s.$2()));
-          // Démonte l'écran (minuteries, flux temps réel) avant la fin du test
+          asUser('session_pro');
+          await show(t, const ProHome());
+          for (final tab in [tr('Historique'), tr('Revenus')]) {
+            await noOverflow(() async {
+              await t.tap(find.text(tab).last);
+              for (var i = 0; i < 4; i++) {
+                await t.pump(const Duration(milliseconds: 300));
+              }
+            });
+          }
           await t.pumpWidget(const SizedBox());
           Realtime.I.disconnect();
           await t.pump(const Duration(seconds: 5));
         });
       });
-
-      testWidgets('dépanneur : historique et revenus', (t) async {
-        await setFormat(t, size, scale);
-        addTearDown(t.view.reset);
-        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-        asUser('session_pro');
-        await show(t, const ProHome());
-        for (final tab in ['Historique', 'Revenus']) {
-          await noOverflow(() async {
-            await t.tap(find.text(tab).last);
-            for (var i = 0; i < 4; i++) {
-              await t.pump(const Duration(milliseconds: 300));
-            }
-          });
-        }
-        await t.pumpWidget(const SizedBox());
-        Realtime.I.disconnect();
-        await t.pump(const Duration(seconds: 5));
-      });
-    });
+    }
   }
 }

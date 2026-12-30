@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useCountry } from '@/lib/country';
 import { Input } from './ui';
+import { t, useLang, tServer } from '@/lib/i18n';
 
 export interface Place { label: string; main?: string; secondary?: string; lat: number; lng: number; city?: string; postalCode?: string; countryCode?: string; kind?: string; radiusKm?: number }
 
@@ -20,6 +21,7 @@ export function AddressSearch({ onPick, placeholder, near, precise }: {
   /** Lieu précis attendu (ex. destination de remorquage) : régions et départements exclus */
   precise?: boolean;
 }) {
+  useLang();
   const { code, country } = useCountry();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Place[]>([]);
@@ -62,7 +64,7 @@ export function AddressSearch({ onPick, placeholder, near, precise }: {
     onPick(r);
   };
 
-  const label = placeholder ?? `Adresse, ville ou code postal${country ? ` (${country.name})` : ''}`;
+  const label = placeholder ?? t('Adresse, ville ou code postal{v}', { v: country ? ` (${tServer(country.name)})` : '' });
   const showEmpty = open && !loading && q.trim().length >= 2 && q.trim() !== picked.current && results.length === 0;
   return (
     <div className="relative" ref={box}>
@@ -106,9 +108,7 @@ export function AddressSearch({ onPick, placeholder, near, precise }: {
         </ul>
       )}
       {showEmpty && (
-        <div className="absolute z-[1000] mt-1 w-full rounded-xl border border-sand-200 bg-white px-3 py-2 text-sm text-slate-500 shadow-xl">
-          Aucun résultat{country ? ` en ${country.name}` : ''}. Vérifiez le pays choisi ou placez le repère sur la carte.
-        </div>
+        <div className="absolute z-[1000] mt-1 w-full rounded-xl border border-sand-200 bg-white px-3 py-2 text-sm text-slate-500 shadow-xl">{t('Aucun résultat{v}. Vérifiez le pays choisi ou placez le repère sur la carte.', { v: country ? ` en ${tServer(country.name)}` : '' })}</div>
       )}
     </div>
   );

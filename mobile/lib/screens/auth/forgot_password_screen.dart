@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/api.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../core/i18n.dart';
 
 /// Règle du serveur : 10 caractères minimum, avec une majuscule, une minuscule et un chiffre.
 bool strongPassword(String p) => p.length >= 10 && RegExp('[A-Z]').hasMatch(p) && RegExp('[a-z]').hasMatch(p) && RegExp(r'\d').hasMatch(p);
@@ -38,7 +39,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> reset() async {
     setState(() => busy = true);
     final r = await runAction(context, () => Api.I.post('/auth/reset-password', {'phone': id.text.trim(), 'code': code.text.trim(), 'newPassword': pwd.text}),
-        success: 'Mot de passe modifié : connectez-vous avec le nouveau mot de passe.');
+        success: tr('Mot de passe modifié : connectez-vous avec le nouveau mot de passe.'));
     if (!mounted) return;
     setState(() => busy = false);
     if (r != null) Navigator.pop(context, id.text.trim());
@@ -48,38 +49,38 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final byEmail = (channel ?? 'email') == 'email';
     return Scaffold(
-      appBar: AppBar(title: const Text('Mot de passe oublié')),
+      appBar: AppBar(title: Text(tr('Mot de passe oublié'))),
       body: AutofillGroup(
         child: ListView(padding: const EdgeInsets.all(20), children: [
           if (!sent) ...[
-            const Text('Indiquez l’adresse e-mail ou le téléphone de votre compte : nous vous envoyons un code pour choisir un nouveau mot de passe.'),
+            Text(tr('Indiquez l’adresse e-mail ou le téléphone de votre compte : nous vous envoyons un code pour choisir un nouveau mot de passe.')),
             const SizedBox(height: 16),
             TextField(
               key: const Key('forgot-id'), controller: id, autofocus: widget.initialIdentifier.isEmpty,
-              decoration: const InputDecoration(labelText: 'E-mail ou téléphone du compte'), keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: tr('E-mail ou téléphone du compte')), keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.username], onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 20),
-            BusyButton('Recevoir un code', busy: busy, onPressed: id.text.trim().length >= 3 ? send : null),
+            BusyButton(tr('Recevoir un code'), busy: busy, onPressed: id.text.trim().length >= 3 ? send : null),
           ] else ...[
             Text(byEmail
-                ? 'Si un compte existe, un code à 6 chiffres a été envoyé à son adresse e-mail. Pensez à regarder dans vos courriers indésirables.'
-                : 'Si un compte existe, un code à 6 chiffres a été envoyé par SMS.', key: const Key('forgot-sent')),
+                ? tr('Si un compte existe, un code à 6 chiffres a été envoyé à son adresse e-mail. Pensez à regarder dans vos courriers indésirables.')
+                : tr('Si un compte existe, un code à 6 chiffres a été envoyé par SMS.'), key: const Key('forgot-sent')),
             const SizedBox(height: 16),
             TextField(
               key: const Key('forgot-code'), controller: code, keyboardType: TextInputType.number, maxLength: 6, autofillHints: const [AutofillHints.oneTimeCode],
-              decoration: InputDecoration(labelText: byEmail ? 'Code reçu par e-mail' : 'Code reçu par SMS'), onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: byEmail ? tr('Code reçu par e-mail') : tr('Code reçu par SMS')), onChanged: (_) => setState(() {}),
             ),
-            if (devCode != null) InfoBanner('Mode développement — code : $devCode', color: Brand.teal),
+            if (devCode != null) InfoBanner(tr('Mode développement — code : {devCode}', {'devCode': devCode}), color: Brand.teal),
             const SizedBox(height: 8),
             TextField(
               key: const Key('forgot-password'), controller: pwd, obscureText: true, autofillHints: const [AutofillHints.newPassword],
-              decoration: const InputDecoration(labelText: 'Nouveau mot de passe', helperText: '10 caractères minimum, avec majuscule, minuscule et chiffre'),
+              decoration: InputDecoration(labelText: tr('Nouveau mot de passe'), helperText: tr('10 caractères minimum, avec majuscule, minuscule et chiffre')),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 20),
-            BusyButton('Modifier le mot de passe', busy: busy, onPressed: code.text.trim().length == 6 && strongPassword(pwd.text) ? reset : null),
-            TextButton(onPressed: busy ? null : send, child: const Text('Renvoyer un code')),
+            BusyButton(tr('Modifier le mot de passe'), busy: busy, onPressed: code.text.trim().length == 6 && strongPassword(pwd.text) ? reset : null),
+            TextButton(onPressed: busy ? null : send, child: Text(tr('Renvoyer un code'))),
           ],
         ]),
       ),

@@ -47,6 +47,11 @@ void main() {
     expect(noticeLang(['sv-SE'], 'DE'), 'de');
     expect(noticeLang(['sv-SE'], 'SE'), 'en');
     expect(noticeLang(['ar-MA'], 'DZ'), 'ar');
+    // Téléphone en français mais pays non francophone : l'interface est en anglais, l'avertissement aussi
+    expect(noticeLang(['fr-FR'], 'SE'), 'en');
+    expect(noticeLang(['fr-FR', 'es-ES'], 'ES'), 'es');
+    expect(noticeLang(['fr-FR'], 'NL'), 'nl');
+    expect(noticeLang(['fr-CH'], 'CH'), 'fr');
     expect(countryNotice.keys, containsAll(['fr', 'en', 'nl', 'de', 'es', 'it', 'pt', 'pl', 'ar']));
   });
 
@@ -82,23 +87,24 @@ void main() {
     expect(rtl.textDirection, TextDirection.rtl);
   });
 
-  testWidgets('inscription aux Pays-Bas : pays, ville obligatoire, avertissement, envoi', (t) async {
+  testWidgets('inscription aux Pays-Bas : écran en anglais, pays, ville obligatoire, avertissement, envoi', (t) async {
     await CountryStore.I.set('NL');
     await pump(t, const RegisterScreen());
-    expect(find.text('🇳🇱 Pays-Bas ▾'), findsOneWidget);
+    expect(find.text('🇳🇱 Netherlands ▾'), findsOneWidget);
+    expect(find.text('Create an account'), findsOneWidget, reason: 'pays non francophone : interface en anglais');
     expect(find.byKey(const Key('country-notice')), findsOneWidget);
     final fields = find.byType(TextField);
     await t.enterText(fields.at(0), 'Daan');
     await t.enterText(fields.at(1), 'de Vries');
     await t.enterText(find.byKey(const Key('register-email')), 'daan@exemple.nl');
-    await t.enterText(find.widgetWithText(TextField, 'Mot de passe'), 'Sup3rSecretPass');
-    await t.enterText(find.widgetWithText(TextField, 'Téléphone mobile (+31)'), '0612345678');
+    await t.enterText(find.widgetWithText(TextField, 'Password'), 'Sup3rSecretPass');
+    await t.enterText(find.widgetWithText(TextField, 'Mobile phone (+31)'), '0612345678');
     for (final box in [find.byType(CheckboxListTile).at(0), find.byType(CheckboxListTile).at(1)]) {
       await t.ensureVisible(box);
       await t.tap(box);
       await t.pump();
     }
-    final button = find.widgetWithText(FilledButton, 'Créer mon compte');
+    final button = find.widgetWithText(FilledButton, 'Create my account');
     expect(t.widget<FilledButton>(button).onPressed, isNull, reason: 'ville obligatoire');
     await t.enterText(find.byKey(const Key('register-city')), 'Amsterdam');
     await t.pump();
@@ -110,5 +116,25 @@ void main() {
     }
     expect(registered, containsPair('city', 'Amsterdam'));
     expect(registered, containsPair('X-Country', 'NL'));
+  });
+
+  testWidgets('choix du pays pendant l’inscription : la langue change aussitôt, la saisie est conservée', (t) async {
+    await CountryStore.I.set('FR');
+    await pump(t, const RegisterScreen());
+    expect(find.text('Créer un compte'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'Daan');
+    // Espagne : anglais
+    await CountryStore.I.set('ES');
+    await t.pump();
+    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.text('First name'), findsOneWidget);
+    expect(find.text('Créer un compte'), findsNothing);
+    expect(find.text('Daan'), findsOneWidget, reason: 'saisie conservée');
+    // Maroc : retour au français
+    await CountryStore.I.set('MA');
+    await t.pump();
+    expect(find.text('Créer un compte'), findsOneWidget);
+    expect(find.text('Prénom'), findsOneWidget);
+    expect(find.text('Daan'), findsOneWidget);
   });
 }

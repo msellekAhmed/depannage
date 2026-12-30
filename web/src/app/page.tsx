@@ -1,6 +1,8 @@
+'use client';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArtCompare, ArtPay, ArtReport, ArtTrack } from '@/components/StepArt';
+import { t, useLang } from '@/lib/i18n';
 
 /** Interventions : photo (dans /public/images) ou, à défaut, pictogramme. */
 const SERVICES: Array<{ icon: string; title: string; text: string; photo?: string; alt?: string }> = [
@@ -26,6 +28,7 @@ const PROS: Array<[string, string, string, string, boolean]> = [
 ];
 
 export default function Home() {
+  useLang();
   return (
     <div>
       {/* Accroche : texte à gauche, photo à droite */}
@@ -34,28 +37,28 @@ export default function Home() {
         <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pb-20 pt-14 md:grid-cols-[1.25fr,1fr] md:pt-20">
           <div className="space-y-7">
             <h1 className="font-display text-4xl font-extrabold leading-[1.05] md:text-[3.4rem]">
-              Votre voiture est en panne ou accidentée&nbsp;?<br />
-              <span className="text-accent-500">Towzly</span> arrive.
+              {t('Votre voiture est en panne ou accidentée\u00a0?')}<br />
+              <span className="text-accent-500">Towzly</span> {t('arrive.')}
             </h1>
             <p className="max-w-xl text-lg text-slate-600">
-              <strong className="text-brand-800">Un dépannage automobile à portée de main.</strong> Trouvez un professionnel près de vous, comparez les tarifs et suivez son arrivée, gratuitement.
+              <strong className="text-brand-800">{t('Un dépannage automobile à portée de main.')}</strong>{' '}{t('Trouvez un professionnel près de vous, comparez les tarifs et suivez son arrivée, gratuitement.')}
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/depannage" className="rounded-full bg-accent-500 px-7 py-4 text-base font-bold text-white shadow-[0_5px_0_0_#c13417] transition hover:-translate-y-0.5 hover:bg-accent-600">Demander un dépannage</Link>
-              <Link href="/pro/inscription" className="rounded-full border-2 border-brand-200 bg-white px-7 py-4 text-base font-semibold text-brand-800 transition hover:border-brand-400">Je suis dépanneur</Link>
+              <Link href="/depannage" className="rounded-full bg-accent-500 px-7 py-4 text-base font-bold text-white shadow-[0_5px_0_0_#c13417] transition hover:-translate-y-0.5 hover:bg-accent-600">{t('Demander un dépannage')}</Link>
+              <Link href="/pro/inscription" className="rounded-full border-2 border-brand-200 bg-white px-7 py-4 text-base font-semibold text-brand-800 transition hover:border-brand-400">{t('Je suis dépanneur')}</Link>
             </div>
           </div>
 
           <div className="relative self-center">
             <div className="absolute -right-4 -top-4 h-28 w-28 rotate-12 rounded-3xl bg-accent-200" aria-hidden />
             <div className="relative overflow-hidden rounded-[28px] border-4 border-white shadow-xl">
-              <Image src="/images/accueil.webp" alt="Dépanneur Towzly devant sa dépanneuse, une voiture chargée sur le plateau" width={1400} height={933} priority sizes="(min-width: 768px) 520px, 100vw" className="h-auto w-full" />
+              <Image src="/images/accueil.webp" alt={t('Dépanneur Towzly devant sa dépanneuse, une voiture chargée sur le plateau')} width={1400} height={933} priority sizes="(min-width: 768px) 520px, 100vw" className="h-auto w-full" />
             </div>
             <div className="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl border border-sand-200 bg-white p-3 pr-5 shadow-card sm:-left-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 font-display font-bold text-white">{PROS[0][0]}</span>
               <span>
-                <span className="block text-sm font-semibold">{PROS[0][1]} · <span className="text-brand-600">● Disponible</span></span>
-                <span className="text-xs text-slate-500">arrivée ~{PROS[0][2]} · <strong className="text-brand-900">{PROS[0][3]}</strong></span>
+                <span className="block text-sm font-semibold">{PROS[0][1]} · <span className="text-brand-600">{t('● Disponible')}</span></span>
+                <span className="text-xs text-slate-500">{t('arrivée ~')}{PROS[0][2]} · <strong className="text-brand-900">{PROS[0][3]}</strong></span>
               </span>
             </div>
           </div>
@@ -65,17 +68,17 @@ export default function Home() {
 
       {/* Parcours en 4 temps, présenté comme une route numérotée */}
       <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="font-display text-3xl font-bold">Comment ça marche</h2>
+        <h2 className="font-display text-3xl font-bold">{t('Comment ça marche')}</h2>
         <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map(([t, d, Art], i) => (
-            <li key={t} className="overflow-hidden rounded-[22px] border border-sand-200 bg-white">
+          {STEPS.map(([title, d, Art], i) => (
+            <li key={title} className="overflow-hidden rounded-[22px] border border-sand-200 bg-white">
               <div className="relative h-36 p-3"><Art /></div>
               <div className="px-5 pb-5 pt-1">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-500 font-display text-sm font-bold text-white">{i + 1}</span>
-                  <span className="font-display text-lg font-bold leading-tight">{t}</span>
+                  <span className="font-display text-lg font-bold leading-tight">{t(title)}</span>
                 </div>
-                <p className="mt-2 text-sm text-slate-600">{d}</p>
+                <p className="mt-2 text-sm text-slate-600">{t(d)}</p>
               </div>
             </li>
           ))}
@@ -85,20 +88,20 @@ export default function Home() {
       <section className="bg-sand-100">
         <div className="mx-auto max-w-6xl px-4 py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="font-display text-3xl font-bold">Nos interventions</h2>
-            <Link href="/depannage" className="text-sm font-semibold text-accent-600 hover:underline">Commander →</Link>
+            <h2 className="font-display text-3xl font-bold">{t('Nos interventions')}</h2>
+            <Link href="/depannage" className="text-sm font-semibold text-accent-600 hover:underline">{t('Commander →')}</Link>
           </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {SERVICES.map(({ icon, title, text, photo, alt }) => (
               <Link key={title} href="/depannage" className="group overflow-hidden rounded-[22px] border border-sand-200 bg-white transition hover:-translate-y-0.5 hover:border-brand-900/30 hover:shadow-card">
                 <div className="relative aspect-[16/10] overflow-hidden bg-brand-50">
                   {photo
-                    ? <Image src={`/images/${photo}.webp`} alt={alt ?? title} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-500 group-hover:scale-105" />
+                    ? <Image src={`/images/${photo}.webp`} alt={t(alt ?? title)} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-500 group-hover:scale-105" />
                     : <span className="flex h-full items-center justify-center text-6xl" aria-hidden>{icon}</span>}
                 </div>
                 <div className="p-5">
-                  <span className="block font-display text-lg font-bold">{title}</span>
-                  <span className="text-sm text-slate-600">{text}</span>
+                  <span className="block font-display text-lg font-bold">{t(title)}</span>
+                  <span className="text-sm text-slate-600">{t(text)}</span>
                 </div>
               </Link>
             ))}
@@ -108,13 +111,13 @@ export default function Home() {
 
       <section className="mx-auto grid max-w-6xl gap-6 px-4 py-16 md:grid-cols-3">
         {[
-          ['Pros vérifiés', 'Identité, SIRET, assurances et véhicules contrôlés par notre équipe avant toute mission.'],
-          ['Prix libre et transparent', 'Une estimation basée sur des prix de référence, puis le prix ferme du dépanneur avant son départ. Tout supplément nécessite votre accord.'],
-          ['Gratuit pour vous', 'Aucun frais de service ni commission : vous réglez directement le dépanneur, en espèces.'],
-        ].map(([t, d]) => (
-          <div key={t} className="rounded-[22px] border border-brand-100 bg-brand-50 p-6 text-brand-900">
+          [t('Pros vérifiés'), t('Identité, SIRET, assurances et véhicules contrôlés par notre équipe avant toute mission.')],
+          [t('Prix libre et transparent'), t('Une estimation basée sur des prix de référence, puis le prix ferme du dépanneur avant son départ. Tout supplément nécessite votre accord.')],
+          [t('Gratuit pour vous'), t('Aucun frais de service ni commission : vous réglez directement le dépanneur, en espèces.')],
+        ].map(([title, d]) => (
+          <div key={title} className="rounded-[22px] border border-brand-100 bg-brand-50 p-6 text-brand-900">
             <div className="mb-3 h-1.5 w-10 rounded-full bg-accent-500" />
-            <div className="font-display text-xl font-bold">{t}</div>
+            <div className="font-display text-xl font-bold">{title}</div>
             <p className="mt-2 text-sm text-slate-600">{d}</p>
           </div>
         ))}

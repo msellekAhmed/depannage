@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
+
 class StatusInfo {
   final String label;
   final Color color;
@@ -8,7 +10,7 @@ class StatusInfo {
 
 const _blue = Color(0xFF1F6F6A), _amber = Color(0xFFE8431F), _green = Color(0xFF059669), _red = Color(0xFFDC2626), _gray = Color(0xFF64748B);
 
-const statusInfo = <String, StatusInfo>{
+const statusInfoFr = <String, StatusInfo>{
   'PENDING': StatusInfo('Enregistrée', _gray),
   'SEARCHING': StatusInfo('Recherche d’un dépanneur', _blue),
   'OFFERED': StatusInfo('Recherche d’un dépanneur', _blue),
@@ -26,25 +28,36 @@ const statusInfo = <String, StatusInfo>{
 };
 
 const categoryIcons = {'BATTERY': '🔋', 'FLAT_TIRE': '🛞', 'ENGINE': '⚙️', 'NO_START': '🔑', 'ACCIDENT': '💥', 'OUT_OF_FUEL': '⛽', 'WRONG_FUEL': '🧪', 'KEYS_LOCKED': '🔒', 'OTHER': '❓'};
-const vehicleTypes = {'CITY_CAR': 'Citadine', 'SEDAN': 'Berline', 'SUV': 'SUV', 'UTILITY': 'Utilitaire', 'MOTORCYCLE': 'Moto', 'ELECTRIC': 'Véhicule électrique', 'OTHER': 'Autre'};
-const motorisations = {'PETROL': 'Essence', 'DIESEL': 'Diesel', 'ELECTRIC': 'Électrique', 'HYBRID': 'Hybride', 'LPG': 'GPL', 'OTHER': 'Autre'};
-const locationTypes = {
+const vehicleTypesFr = {'CITY_CAR': 'Citadine', 'SEDAN': 'Berline', 'SUV': 'SUV', 'UTILITY': 'Utilitaire', 'MOTORCYCLE': 'Moto', 'ELECTRIC': 'Véhicule électrique', 'OTHER': 'Autre'};
+const motorisationsFr = {'PETROL': 'Essence', 'DIESEL': 'Diesel', 'ELECTRIC': 'Électrique', 'HYBRID': 'Hybride', 'LPG': 'GPL', 'OTHER': 'Autre'};
+const locationTypesFr = {
   'PUBLIC_ROAD': 'Voie publique', 'OUTDOOR_PARKING': 'Parking extérieur', 'UNDERGROUND_PARKING': 'Parking souterrain', 'HOME': 'Domicile', 'HIGHWAY': 'Route ou voie rapide', 'OTHER': 'Autre emplacement',
 };
-const incidents = {
+const incidentsFr = {
   'CUSTOMER_ABSENT': 'Client absent', 'VEHICLE_NOT_FOUND': 'Véhicule introuvable', 'ACCESS_IMPOSSIBLE': 'Accès impossible', 'DIFFERENT_BREAKDOWN': 'Panne différente',
   'INTERVENTION_IMPOSSIBLE': 'Intervention impossible', 'DANGEROUS_SITUATION': 'Situation dangereuse',
 };
-const verification = {
+const verificationFr = {
   'BROUILLON': 'Brouillon', 'SOUMIS': 'Soumis', 'EN_VERIFICATION': 'En vérification', 'COMPLEMENT_REQUIRED': 'Complément requis', 'APPROUVE': 'Approuvé', 'REFUSE': 'Refusé', 'SUSPENDU': 'Suspendu', 'EXPIRE': 'Expiré',
 };
-const blockers = {
+const blockersFr = {
   'NO_ACTIVE_VEHICLE': 'Aucun véhicule d’intervention actif', 'NO_SERVICES': 'Aucune prestation déclarée', 'NOT_AUTHORIZED_BY_COMPANY': 'Non autorisé par votre entreprise',
   'COMPANY_NOT_APPROVED': 'Entreprise non validée', 'MEMBERSHIP_INACTIVE': 'Rattachement inactif',
 };
-String blockerLabel(String b) => blockers[b] ?? (b.startsWith('MISSING_DOC_') ? 'Document manquant : ${b.substring(12)}' : b.startsWith('PROFILE_') ? 'Dossier ${verification[b.substring(8)] ?? b}' : b);
+/// Libellés traduits dans la langue de l'interface (lus à chaque affichage).
+Map<String, StatusInfo> get statusInfo => statusInfoFr.map((k, v) => MapEntry(k, StatusInfo(tr(v.label), v.color)));
+Map<String, String> _tr(Map<String, String> m) => m.map((k, v) => MapEntry(k, tr(v)));
+Map<String, String> get vehicleTypes => _tr(vehicleTypesFr);
+Map<String, String> get motorisations => _tr(motorisationsFr);
+Map<String, String> get locationTypes => _tr(locationTypesFr);
+Map<String, String> get incidents => _tr(incidentsFr);
+Map<String, String> get verification => _tr(verificationFr);
+Map<String, String> get blockers => _tr(blockersFr);
+Map<String, String> get docTypes => _tr(docTypesFr);
 
-const docTypes = {
+String blockerLabel(String b) => blockers[b] ?? (b.startsWith('MISSING_DOC_') ? tr('Document manquant : {v}', {'v': b.substring(12)}) : b.startsWith('PROFILE_') ? tr('Dossier {v}', {'v': verification[b.substring(8)] ?? b}) : b);
+
+const docTypesFr = {
   'KBIS': 'Extrait Kbis / avis SIRENE',
   'ID_CARD': 'Pièce d’identité',
   'DRIVING_LICENSE': 'Permis de conduire',

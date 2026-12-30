@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/api.dart';
 import 'core/config.dart';
 import 'core/country.dart';
+import 'core/i18n.dart';
 import 'core/theme.dart';
 import 'core/realtime.dart';
 import 'screens/auth/login_screen.dart';
@@ -17,6 +18,7 @@ import 'screens/pro/pro_home.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
+  await initializeDateFormatting('en_GB');
   await Api.I.init();
   await CountryStore.I.init();
   runApp(const DepannageApp());
@@ -26,14 +28,18 @@ class DepannageApp extends StatelessWidget {
   const DepannageApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Towzly',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('fr', 'FR'),
-      supportedLocales: const [Locale('fr', 'FR')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: Brand.theme(),
-      home: const RootScreen(),
+    // Langue selon le pays choisi : français pour les pays francophones, anglais ailleurs
+    return ListenableBuilder(
+      listenable: CountryStore.I,
+      builder: (context, _) => MaterialApp(
+        title: 'Towzly',
+        debugShowCheckedModeBanner: false,
+        locale: Lang.en ? const Locale('en', 'GB') : const Locale('fr', 'FR'),
+        supportedLocales: const [Locale('fr', 'FR'), Locale('en', 'GB')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: Brand.theme(),
+        home: const RootScreen(),
+      ),
     );
   }
 }
@@ -96,12 +102,12 @@ class StaffScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = '${AppConfig.webUrl}/admin';
     return Scaffold(
-      appBar: AppBar(title: const Text('Compte d’administration')),
+      appBar: AppBar(title: Text(tr('Compte d’administration'))),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(24), children: [
-          Text('Bonjour ${user.firstName},', style: Theme.of(context).textTheme.titleLarge),
+          Text(tr('Bonjour {firstName},', {'firstName': user.firstName}), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          const Text('Ce compte est un compte d’administration. Le back-office n’est disponible que sur le site web, depuis un ordinateur ou le navigateur de votre téléphone.'),
+          Text(tr('Ce compte est un compte d’administration. Le back-office n’est disponible que sur le site web, depuis un ordinateur ou le navigateur de votre téléphone.')),
           const SizedBox(height: 8),
           SelectableText(url, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 20),
@@ -109,12 +115,12 @@ class StaffScreen extends StatelessWidget {
             key: const Key('open-admin'),
             onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
             icon: const Icon(Icons.open_in_new),
-            label: const Text('Ouvrir le back-office'),
+            label: Text(tr('Ouvrir le back-office')),
           ),
           const SizedBox(height: 10),
-          OutlinedButton(onPressed: () => Api.I.logout(), child: const Text('Se déconnecter')),
+          OutlinedButton(onPressed: () => Api.I.logout(), child: Text(tr('Se déconnecter'))),
           const SizedBox(height: 20),
-          const Text('Pour tester l’application, créez un compte client ou dépanneur avec un autre numéro de téléphone.', style: TextStyle(color: Colors.black54)),
+          Text(tr('Pour tester l’application, créez un compte client ou dépanneur avec un autre numéro de téléphone.'), style: TextStyle(color: Colors.black54)),
           const SizedBox(height: 20),
           const Text('Version ${AppConfig.appVersion}', style: TextStyle(color: Colors.black38, fontSize: 11)),
         ]),
@@ -126,7 +132,7 @@ class StaffScreen extends StatelessWidget {
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
-  static const steps = [
+  static const stepsFr = [
     (Icons.location_on_rounded, '1', 'Signalez\nla panne'),
     (Icons.map_rounded, '2', 'Choisissez\nun dépanneur'),
     (Icons.local_shipping_rounded, '3', 'Suivez\nson arrivée'),
@@ -149,9 +155,9 @@ class WelcomeScreen extends StatelessWidget {
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Center(child: Image.asset('assets/brand/towzly-logo.png', width: 140, semanticLabel: 'Towzly')),
                       const SizedBox(height: 28),
-                      const Text.rich(
+                      Text.rich(
                         TextSpan(children: [
-                          TextSpan(text: 'En panne ?\n'),
+                          TextSpan(text: tr('En panne ?\n')),
                           TextSpan(text: 'Towzly', style: TextStyle(color: Brand.coral)),
                           TextSpan(text: ' arrive.'),
                         ]),
@@ -159,24 +165,24 @@ class WelcomeScreen extends StatelessWidget {
                         style: TextStyle(color: Brand.petrol, fontSize: 30, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -1),
                       ),
                       const SizedBox(height: 10),
-                      const Text('Un dépanneur près de vous, suivi en direct.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
+                      Text(tr('Un dépanneur près de vous, suivi en direct.'), textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF57534E), fontSize: 15)),
                       const SizedBox(height: 28),
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        for (final (icon, n, label) in steps) Expanded(child: _Step(icon: icon, number: n, label: label)),
+                        for (final (icon, n, label) in stepsFr) Expanded(child: _Step(icon: icon, number: n, label: tr(label))),
                       ]),
                       const SizedBox(height: 32),
                       FilledButton(
                         key: const Key('welcome-order'),
                         style: FilledButton.styleFrom(backgroundColor: Brand.coral, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(56)),
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(guest: true))),
-                        child: const Text('Demander un dépannage', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        child: Text(tr('Demander un dépannage'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(
                         key: const Key('welcome-login'),
                         style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(50)),
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                        child: const Text('J’ai déjà un compte', textAlign: TextAlign.center),
+                        child: Text(tr('J’ai déjà un compte'), textAlign: TextAlign.center),
                       ),
                       const SizedBox(height: 18),
                       const Text('Version ${AppConfig.appVersion}', textAlign: TextAlign.center, style: TextStyle(color: Colors.black38, fontSize: 11)),

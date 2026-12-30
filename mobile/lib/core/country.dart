@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 
 /// Centre de carte par défaut et exemple de numéro mobile, par pays.
 const countryHints = <String, (LatLng, String)>{
@@ -38,6 +39,7 @@ class CountryStore extends ChangeNotifier {
     final device = PlatformDispatcher.instance.locale.countryCode?.toUpperCase();
     code = saved ?? (device != null && countryHints.containsKey(device) ? device : 'FR');
     Api.I.country = code;
+    Lang.set(langForCountry(code));
     load();
   }
 
@@ -52,7 +54,11 @@ class CountryStore extends ChangeNotifier {
     if (c == code) return;
     code = c;
     Api.I.country = c;
-    await _storage.write(key: 'country', value: c);
+    // Pays non francophone : toute l'interface passe en anglais, immédiatement (même pendant l'inscription)
+    Lang.set(langForCountry(c));
     notifyListeners();
+    try {
+      await _storage.write(key: 'country', value: c);
+    } catch (_) {}
   }
 }

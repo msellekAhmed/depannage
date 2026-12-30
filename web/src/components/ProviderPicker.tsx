@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { DynamicMap } from './DynamicMap';
 import { Badge, Empty } from './ui';
 import { eur, km, minutes } from '@/lib/format';
+import { t, useLang } from '@/lib/i18n';
 
 export interface MapProvider {
   id: string;
@@ -57,11 +58,12 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  useLang();
   const selected = providers.find((p) => p.id === selectedId) ?? null;
   const shown = providers.slice(0, 25);
   const fit: Array<[number, number]> = [center, ...shown.filter((p) => p.status === 'AVAILABLE').slice(0, 8).map((p) => [p.position.lat, p.position.lng] as [number, number])];
   if (!providers.length) {
-    return <Empty>Aucun dépanneur ne couvre encore ce secteur pour cette prestation. Essayez une autre prestation ou contactez l’assistance.</Empty>;
+    return <Empty>{t('Aucun dépanneur ne couvre encore ce secteur pour cette prestation. Essayez une autre prestation ou contactez l’assistance.')}</Empty>;
   }
   return (
     <div className="space-y-4">
@@ -72,24 +74,24 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
           className="h-80"
           fit={fit.length > 1 ? fit : undefined}
           markers={[
-            { id: 'me', lat: center[0], lng: center[1], icon: 'car', label: 'Votre véhicule' },
+            { id: 'me', lat: center[0], lng: center[1], icon: 'car', label: t('Votre véhicule') },
             ...shown.map((p) => ({
               id: p.id, lat: p.position.lat, lng: p.position.lng,
               custom: { color: p.alreadyContacted ? '#a8a29e' : STATUS_UI[p.status].color, emoji: '🛻', size: p.id === selectedId ? 46 : 34, ring: p.id === selectedId ? '#ff5a36' : 'white' },
-              label: `${p.name} — ${p.alreadyContacted ? 'déjà sollicité' : STATUS_UI[p.status].label}${p.approxPriceCents != null ? ` · ${priceRange(p, currency)}` : ''}`,
+              label: `${p.name} — ${p.alreadyContacted ? t('déjà sollicité') : t(STATUS_UI[p.status].label)}${p.approxPriceCents != null ? ` · ${priceRange(p, currency)}` : ''}`,
               onClick: p.selectable ? () => onSelect(p.id) : undefined,
             })),
           ]}
           circles={selected ? [{ lat: selected.area.centerLat, lng: selected.area.centerLng, radiusKm: selected.area.radiusKm, color: '#ff5a36' }] : []}
         />
         <div className="pointer-events-none absolute bottom-3 left-3 z-[500] flex flex-wrap gap-2 rounded-xl bg-white/90 px-3 py-2 text-[11px] font-semibold text-slate-600 shadow">
-          {Object.values(STATUS_UI).map((s) => <span key={s.label} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.label}</span>)}
+          {Object.values(STATUS_UI).map((s) => <span key={s.label} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{t(s.label)}</span>)}
         </div>
       </div>
 
-      <ul className="grid gap-2" aria-label="Dépanneurs">
+      <ul className="grid gap-2" aria-label={t('Dépanneurs')}>
         {shown.map((p) => {
-          const ui = STATUS_UI[p.status];
+          const ui = { ...STATUS_UI[p.status], label: t(STATUS_UI[p.status].label) };
           const active = p.id === selectedId;
           return (
             <li key={p.id}>
@@ -109,17 +111,17 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{p.name}</span>
                     {p.company && <span className="text-xs text-slate-500">{p.company}</span>}
-                    <Badge tone={p.alreadyContacted ? 'gray' : ui.tone}>{p.alreadyContacted ? 'Déjà sollicité' : ui.label}</Badge>
-                    {p.coverage === 'LIVE' && <span className="text-xs text-brand-700" title="Ce dépanneur est à proximité, d’après sa position en direct">📡 à proximité</span>}
+                    <Badge tone={p.alreadyContacted ? 'gray' : ui.tone}>{p.alreadyContacted ? t('Déjà sollicité') : ui.label}</Badge>
+                    {p.coverage === 'LIVE' && <span className="text-xs text-brand-700" title={t('Ce dépanneur est à proximité, d’après sa position en direct')}>{t('📡 à proximité')}</span>}
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-500">
-                    {p.ratingCount ? `★ ${p.ratingAvg.toFixed(1)} (${p.ratingCount} avis)` : 'Nouveau'} · {p.status === 'AVAILABLE' && p.etaSeconds != null ? `${km(p.distanceMeters)} · arrivée ~${minutes(p.etaSeconds)}` : p.status === 'UNSUITABLE' ? UNSUITABLE_WHY[p.unsuitableReason ?? 'VEHICLE'] : `zone : ${p.area.name}`}
+                    {p.ratingCount ? t('★ {v} ({v2} avis)', { v: p.ratingAvg.toFixed(1), v2: p.ratingCount }) : t('Nouveau')} · {p.status === 'AVAILABLE' && p.etaSeconds != null ? t('{v} · arrivée ~{v2}', { v: km(p.distanceMeters), v2: minutes(p.etaSeconds) }) : p.status === 'UNSUITABLE' ? UNSUITABLE_WHY[p.unsuitableReason ?? 'VEHICLE'] : t('zone : {v}', { v: p.area.name })}
                   </span>
                 </span>
                 {p.approxPriceCents != null && (
                   <span className="text-right">
                     <span className="block whitespace-nowrap font-display text-lg font-bold tabular-nums text-brand-800" data-testid="provider-price">{priceRange(p, currency)}</span>
-                    <span className="block text-[11px] text-slate-500">{p.priceBasis ? BASIS[p.priceBasis] : ''}</span>
+                    <span className="block text-[11px] text-slate-500">{p.priceBasis ? t(BASIS[p.priceBasis] ?? '') : ''}</span>
                   </span>
                 )}
               </button>

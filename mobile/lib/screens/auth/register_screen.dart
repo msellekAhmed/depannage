@@ -6,6 +6,7 @@ import '../../widgets/address_search.dart';
 import '../../core/api.dart';
 import '../../widgets/common.dart';
 import 'otp_screen.dart';
+import '../../core/i18n.dart';
 
 /// Inscription client, ou commande sans compte (guest = true) : nom, téléphone et e-mail, vérifié par un code envoyé par e-mail.
 class RegisterScreen extends StatefulWidget {
@@ -39,34 +40,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.guest ? 'Commander sans compte' : 'Créer un compte')),
+        appBar: AppBar(title: Text(widget.guest ? tr('Commander sans compte') : tr('Créer un compte'))),
         body: ListView(padding: const EdgeInsets.all(20), children: [
-          TextField(controller: first, decoration: const InputDecoration(labelText: 'Prénom')),
-          TextField(controller: last, decoration: const InputDecoration(labelText: 'Nom')),
+          TextField(controller: first, decoration: InputDecoration(labelText: tr('Prénom'))),
+          TextField(controller: last, decoration: InputDecoration(labelText: tr('Nom'))),
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Pays', style: TextStyle(fontSize: 12, color: Colors.black54)), SizedBox(height: 4), CountryPicker(key: Key('register-country'), showName: true)]),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('Pays'), style: TextStyle(fontSize: 12, color: Colors.black54)), SizedBox(height: 4), CountryPicker(key: Key('register-country'), showName: true)]),
             if (!widget.guest) ...[
               const SizedBox(width: 12),
-              Expanded(child: TextField(key: const Key('register-city'), controller: city, decoration: const InputDecoration(labelText: 'Ville'), autofillHints: const [AutofillHints.addressCity], textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}))),
+              Expanded(child: TextField(key: const Key('register-city'), controller: city, decoration: InputDecoration(labelText: tr('Ville')), autofillHints: const [AutofillHints.addressCity], textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}))),
             ],
           ]),
           const CountryNotice(),
-          ListenableBuilder(listenable: CountryStore.I, builder: (_, __) => TextField(controller: phone, decoration: InputDecoration(labelText: 'Téléphone mobile${CountryStore.I.current != null ? ' (${CountryStore.I.current!['phonePrefix']})' : ''}', hintText: CountryStore.I.phoneHint), keyboardType: TextInputType.phone)),
+          ListenableBuilder(listenable: CountryStore.I, builder: (_, __) => TextField(controller: phone, decoration: InputDecoration(labelText: tr('Téléphone mobile{v}', {'v': CountryStore.I.current != null ? ' (${CountryStore.I.current!['phonePrefix']})' : ''}), hintText: CountryStore.I.phoneHint), keyboardType: TextInputType.phone)),
           TextField(
             key: const Key('register-email'),
             controller: email,
-            decoration: InputDecoration(labelText: 'E-mail', helperText: widget.guest ? 'Un code de vérification vous sera envoyé' : null),
+            decoration: InputDecoration(labelText: 'E-mail', helperText: widget.guest ? tr('Un code de vérification vous sera envoyé') : null),
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
           ),
           if (!widget.guest) ...[
-            TextField(controller: pwd, decoration: const InputDecoration(labelText: 'Mot de passe', helperText: '10 caractères, majuscule, minuscule, chiffre'), obscureText: true),
+            TextField(controller: pwd, decoration: InputDecoration(labelText: tr('Mot de passe'), helperText: tr('10 caractères, majuscule, minuscule, chiffre')), obscureText: true),
           ],
-          CheckboxListTile(value: terms, onChanged: (v) => setState(() => terms = v!), title: const Text('J’accepte les conditions générales'), contentPadding: EdgeInsets.zero),
-          CheckboxListTile(value: privacy, onChanged: (v) => setState(() => privacy = v!), title: const Text('J’ai lu la politique de confidentialité'), contentPadding: EdgeInsets.zero),
+          CheckboxListTile(value: terms, onChanged: (v) => setState(() => terms = v!), title: Text(tr('J’accepte les conditions générales')), contentPadding: EdgeInsets.zero),
+          CheckboxListTile(value: privacy, onChanged: (v) => setState(() => privacy = v!), title: Text(tr('J’ai lu la politique de confidentialité')), contentPadding: EdgeInsets.zero),
           const SizedBox(height: 12),
-          BusyButton(widget.guest ? 'Recevoir le code' : 'Créer mon compte', busy: busy, onPressed: terms && privacy && (widget.guest || city.text.trim().isNotEmpty) ? submit : null),
+          BusyButton(widget.guest ? tr('Recevoir le code') : tr('Créer mon compte'), busy: busy, onPressed: terms && privacy && (widget.guest || city.text.trim().isNotEmpty) ? submit : null),
         ]),
       );
 }

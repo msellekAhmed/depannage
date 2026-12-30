@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../core/api.dart';
 import '../core/country.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 /// Région ou département (trop large pour situer un véhicule, utile pour une zone d'intervention).
 bool isAdminArea(Map<String, dynamic> place) => place['kind'] == 'region' || place['kind'] == 'department';
@@ -71,7 +72,7 @@ class _AddressSearchState extends State<AddressSearch> {
           controller: ctl,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            labelText: widget.label,
+            labelText: tr(widget.label),
             prefixIcon: const Icon(Icons.search),
             suffixIcon: loading ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))) : null,
           ),
@@ -100,7 +101,7 @@ class _AddressSearchState extends State<AddressSearch> {
         else if (searched && !loading)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Aucun résultat${CountryStore.I.current != null ? ' (${CountryStore.I.current!['name']})' : ''}. Vérifiez le pays ou touchez la carte.', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            child: Text(tr('Aucun résultat{v}. Vérifiez le pays ou touchez la carte.', {'v': CountryStore.I.current != null ? ' (${trServer(CountryStore.I.current!['name'])})' : ''}), style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ),
       ]);
 }
@@ -117,14 +118,14 @@ class CountryPicker extends StatelessWidget {
           final s = CountryStore.I;
           final list = s.countries.isNotEmpty ? s.countries : [{'code': s.code, 'name': s.code}];
           return PopupMenuButton<String>(
-            tooltip: 'Pays',
+            tooltip: tr('Pays'),
             initialValue: s.code,
             onSelected: s.set,
-            itemBuilder: (_) => [for (final c in list) PopupMenuItem(value: c['code'] as String, child: Text('${flag(c['code'])}  ${c['name']}'))],
+            itemBuilder: (_) => [for (final c in list) PopupMenuItem(value: c['code'] as String, child: Text('${flag(c['code'])}  ${trServer(c['name'])}'))],
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(border: Border.all(color: Brand.mintLine), borderRadius: BorderRadius.circular(14), color: Colors.white),
-              child: Text('${flag(s.code)} ${showName ? (s.current?['name'] ?? s.code) : s.code} ▾', style: const TextStyle(fontWeight: FontWeight.w600)),
+              child: Text('${flag(s.code)} ${showName ? trServer(s.current?['name'] ?? s.code) : s.code} ▾', style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           );
         },
