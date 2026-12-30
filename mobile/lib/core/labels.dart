@@ -66,4 +66,23 @@ const docTypesFr = {
   'VEHICLE_REGISTRATION': 'Certificat d’immatriculation',
   'HIGHWAY_APPROVAL': 'Agrément autoroute',
   'PROFESSIONAL_CERTIFICATE': 'Attestation de capacité professionnelle',
+  'OTHER': 'Autre',
 };
+
+/// Véhicules d'intervention des professionnels.
+const providerVehiclesFr = {'FLATBED_TRUCK': 'Camion plateau', 'TOW_TRUCK': 'Dépanneuse', 'SERVICE_VAN': 'Fourgon d’assistance', 'CAR': 'Voiture', 'MOTORCYCLE': 'Moto'};
+const equipmentFr = {
+  'JUMP_STARTER': 'Booster de démarrage', 'BATTERY_STOCK': 'Batteries de remplacement', 'TIRE_KIT': 'Kit pneumatique', 'JACK': 'Cric', 'FLATBED': 'Plateau', 'WHEEL_LIFT': 'Lève-roues', 'TOW_BAR': 'Barre de remorquage',
+  'FUEL_CAN': 'Jerrican carburant', 'FUEL_DRAIN_PUMP': 'Pompe de vidange', 'LOCKOUT_KIT': 'Kit d’ouverture', 'DIAGNOSTIC_TOOL': 'Valise de diagnostic', 'EV_MOBILE_CHARGER': 'Chargeur VE mobile',
+};
+/// Statut d'un justificatif.
+const docStatusFr = <String, StatusInfo>{'PENDING': StatusInfo('En attente', _amber), 'VALID': StatusInfo('Validé', _green), 'REJECTED': StatusInfo('Refusé', _red), 'EXPIRED': StatusInfo('Expiré', _red)};
+const memberRolesFr = {'OWNER': 'Responsable', 'MANAGER': 'Gestionnaire', 'TECHNICIAN': 'Dépanneur'};
+const availabilityFr = <String, StatusInfo>{'EN_LIGNE': StatusInfo('En ligne', _green), 'OCCUPE': StatusInfo('Occupé', _amber), 'HORS_LIGNE': StatusInfo('Hors ligne', _gray)};
+Map<String, String> get providerVehicles => _tr(providerVehiclesFr);
+Map<String, String> get equipment => _tr(equipmentFr);
+Map<String, String> get memberRoles => _tr(memberRolesFr);
+StatusInfo docStatus(String s) => docStatusFr[s] == null ? StatusInfo(s, _gray) : StatusInfo(tr(docStatusFr[s]!.label), docStatusFr[s]!.color);
+StatusInfo availabilityInfo(String s) => availabilityFr[s] == null ? StatusInfo(s, _gray) : StatusInfo(tr(availabilityFr[s]!.label), availabilityFr[s]!.color);
+/// Couleur d'un statut de dossier (approuvé en vert, refusé ou suspendu en rouge, sinon orange).
+Color verificationColor(String s) => s == 'APPROUVE' ? _green : ['REFUSE', 'SUSPENDU', 'EXPIRE'].contains(s) ? _red : _amber;

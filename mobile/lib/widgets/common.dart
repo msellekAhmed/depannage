@@ -8,10 +8,12 @@ import '../core/i18n.dart';
 
 class StatusChip extends StatelessWidget {
   final String status;
-  const StatusChip(this.status, {super.key});
+  /// Libellé et couleur imposés (statut de dossier, de justificatif, disponibilité…)
+  final StatusInfo? info;
+  const StatusChip(this.status, {super.key, this.info});
   @override
   Widget build(BuildContext context) {
-    final s = statusInfo[status] ?? StatusInfo(status, Colors.grey);
+    final s = info ?? statusInfo[status] ?? StatusInfo(status, Colors.grey);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: s.color.withValues(alpha: .12), borderRadius: BorderRadius.circular(6)),

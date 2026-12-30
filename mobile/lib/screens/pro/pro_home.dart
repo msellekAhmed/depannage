@@ -11,6 +11,8 @@ import '../../core/labels.dart';
 import '../../core/theme.dart';
 import '../../core/realtime.dart';
 import '../../widgets/common.dart';
+import 'company_screen.dart';
+import 'dossier_screen.dart';
 import 'mission_screen.dart';
 import '../../core/i18n.dart';
 
@@ -200,18 +202,41 @@ class _ProHomeState extends State<ProHome> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (!approved) InfoBanner(tr('Dossier {v} : complétez-le depuis l’espace web pour recevoir des missions.', {'v': verification[me['verificationStatus']]?.toLowerCase()})),
+        if (Api.I.user?.has('COMPANY_ADMIN') == true)
+          _ShortcutCard(
+            key: const Key('open-company'),
+            icon: Icons.business_outlined,
+            title: tr('Mon entreprise'),
+            subtitle: tr('Équipe et conducteurs, interventions, véhicules, zones, documents'),
+            onTap: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => const CompanyScreen()));
+              _refresh();
+            },
+          ),
+        _ShortcutCard(
+          key: const Key('open-dossier'),
+          icon: Icons.badge_outlined,
+          title: tr('Mon dossier professionnel'),
+          subtitle: approved
+              ? tr('Prestations, véhicules, justificatifs, zones')
+              : tr('Dossier {v} : complétez-le pour recevoir des missions.', {'v': verification[me['verificationStatus']]?.toLowerCase()}),
+          warn: !approved || ((me['missingDocuments'] as List?) ?? const []).isNotEmpty || ((me['serviceDocumentGaps'] as List?) ?? const []).isNotEmpty,
+          onTap: () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const ProDossierScreen()));
+            _refresh();
+          },
+        ),
         if (approved && (me['blockers'] as List).isNotEmpty) InfoBanner((me['blockers'] as List).map((b) => blockerLabel(b)).join(' · ')),
         if (((me['serviceDocumentGaps'] as List?) ?? const []).isNotEmpty)
           InfoBanner(
             me['documentsRequired'] == true
-                ? tr('Vous n’apparaissez pas comme disponible pour : {v}. Justificatif exigé par la réglementation : ajoutez-le depuis l’espace web.', {'v': (me['serviceDocumentGaps'] as List).map((g) => '${trServer(g['name'])} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')})
-                : tr('Rappel : certificat à ajouter pour {v}, depuis l’espace web. Vous restez visible et recevez ces demandes, mais il pourra devenir obligatoire.', {'v': (me['serviceDocumentGaps'] as List).map((g) => '${trServer(g['name'])} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')}),
+                ? tr('Vous n’apparaissez pas comme disponible pour : {v}. Justificatif exigé par la réglementation : ajoutez-le dans « Mon dossier professionnel ».', {'v': (me['serviceDocumentGaps'] as List).map((g) => '${trServer(g['name'])} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')})
+                : tr('Rappel : certificat à ajouter pour {v}, dans « Mon dossier professionnel ». Vous restez visible et recevez ces demandes, mais il pourra devenir obligatoire.', {'v': (me['serviceDocumentGaps'] as List).map((g) => '${trServer(g['name'])} (${(g['missing'] as List).map((d) => docTypes[d] ?? d).join(', ')})').join(' · ')}),
             icon: me['documentsRequired'] == true ? Icons.warning_amber_rounded : Icons.description_outlined,
           ),
         if (((me['missingDocuments'] as List?) ?? const []).isNotEmpty)
           InfoBanner(
-            tr('Rappel : pensez à ajouter vos justificatifs ({v}) depuis l’espace web. Ils rassurent les clients et accélèrent la validation.', {'v': (me['missingDocuments'] as List).map((d) => docTypes[d] ?? d).join(', ')}),
+            tr('Rappel : pensez à ajouter vos justificatifs ({v}) dans « Mon dossier professionnel ». Ils rassurent les clients et accélèrent la validation.', {'v': (me['missingDocuments'] as List).map((d) => docTypes[d] ?? d).join(', ')}),
             color: Brand.teal,
             icon: Icons.description_outlined,
           ),
@@ -245,6 +270,26 @@ class _ProHomeState extends State<ProHome> {
       ]),
     );
   }
+}
+
+/// Accès rapide (dossier, entreprise) en haut de l'espace dépanneur.
+class _ShortcutCard extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  final bool warn;
+  final VoidCallback onTap;
+  const _ShortcutCard({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.warn = false});
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        child: ListTile(
+          onTap: onTap,
+          leading: CircleAvatar(backgroundColor: warn ? Brand.coral.withValues(alpha: .12) : Brand.mint, foregroundColor: warn ? Brand.coralDark : Brand.teal, child: Icon(icon)),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(subtitle, style: TextStyle(color: warn ? Brand.coralDark : Colors.black54, fontSize: 12.5)),
+          trailing: const Icon(Icons.chevron_right),
+        ),
+      );
 }
 
 const _radii = [5, 10, 20, 30, 50, 80, 100, 150];

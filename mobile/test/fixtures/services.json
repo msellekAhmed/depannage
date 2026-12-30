@@ -1,0 +1,195 @@
+[
+ {
+  "id": "f5f0e675-5a2e-4ec6-9263-09fe75d932bb",
+  "code": "BATTERY_START",
+  "name": "Démarrage batterie",
+  "description": null,
+  "categories": [
+   "BATTERY",
+   "NO_START"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "JUMP_STARTER"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [
+   "ELECTRIC"
+  ],
+  "defaultPriceType": "FIXED",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 1,
+  "createdAt": "2026-12-29T14:01:25.829Z",
+  "updatedAt": "2026-12-30T10:55:55.773Z"
+ },
+ {
+  "id": "dae23c17-b953-4488-abb1-8722b0b6bd86",
+  "code": "BATTERY_REPLACE",
+  "name": "Remplacement batterie",
+  "description": null,
+  "categories": [
+   "BATTERY"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "BATTERY_STOCK"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [
+   "ELECTRIC"
+  ],
+  "defaultPriceType": "ESTIMATE",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 2,
+  "createdAt": "2026-12-29T14:01:25.842Z",
+  "updatedAt": "2026-12-30T10:55:55.789Z"
+ },
+ {
+  "id": "52a79519-0f0d-46d0-ab7e-fcdc2df2eec7",
+  "code": "TIRE_CHANGE",
+  "name": "Changement de roue",
+  "description": null,
+  "categories": [
+   "FLAT_TIRE"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "JACK"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [],
+  "defaultPriceType": "FIXED",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 3,
+  "createdAt": "2026-12-29T14:01:25.850Z",
+  "updatedAt": "2026-12-30T10:55:55.795Z"
+ },
+ {
+  "id": "2df87be8-104c-4c26-baf0-16218eb27d24",
+  "code": "TIRE_ASSISTANCE",
+  "name": "Assistance pneumatique",
+  "description": null,
+  "categories": [
+   "FLAT_TIRE"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "TIRE_KIT"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [],
+  "defaultPriceType": "FIXED",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 4,
+  "createdAt": "2026-12-29T14:01:25.857Z",
+  "updatedAt": "2026-12-30T10:55:55.800Z"
+ },
+ {
+  "id": "cabce3ab-a83b-411f-9896-a591abf72db0",
+  "code": "TOWING",
+  "name": "Remorquage",
+  "description": null,
+  "categories": [
+   "ENGINE",
+   "ACCIDENT",
+   "NO_START",
+   "WRONG_FUEL",
+   "OTHER"
+  ],
+  "requiresDestination": true,
+  "requiredEquipment": [
+   "FLATBED"
+  ],
+  "requiredDocuments": [
+   "PROFESSIONAL_CERTIFICATE"
+  ],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [],
+  "defaultPriceType": "FIXED",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 5,
+  "createdAt": "2026-12-29T14:01:25.864Z",
+  "updatedAt": "2026-12-30T10:55:55.806Z"
+ },
+ {
+  "id": "13c48af0-662a-41da-97fa-7bf2aca68670",
+  "code": "FUEL_DELIVERY",
+  "name": "Assistance carburant",
+  "description": null,
+  "categories": [
+   "OUT_OF_FUEL",
+   "WRONG_FUEL"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "FUEL_CAN"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [
+   "ELECTRIC"
+  ],
+  "defaultPriceType": "FIXED",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 6,
+  "createdAt": "2026-12-29T14:01:25.871Z",
+  "updatedAt": "2026-12-30T10:55:55.811Z"
+ },
+ {
+  "id": "2180269a-2a67-40a7-be7a-976314eb641c",
+  "code": "LOCKOUT",
+  "name": "Ouverture de véhicule",
+  "description": null,
+  "categories": [
+   "KEYS_LOCKED"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "LOCKOUT_KIT"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [],
+  "defaultPriceType": "FIXED",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 7,
+  "createdAt": "2026-12-29T14:01:25.876Z",
+  "updatedAt": "2026-12-30T10:55:55.816Z"
+ },
+ {
+  "id": "63ae1e9e-fbb4-442f-830c-f21bc49fad72",
+  "code": "DIAGNOSTIC",
+  "name": "Diagnostic sur place",
+  "description": null,
+  "categories": [
+   "ENGINE",
+   "NO_START",
+   "BATTERY",
+   "OTHER"
+  ],
+  "requiresDestination": false,
+  "requiredEquipment": [
+   "DIAGNOSTIC_TOOL"
+  ],
+  "requiredDocuments": [],
+  "compatibleVehicleTypes": [],
+  "incompatibleMotorisations": [],
+  "defaultPriceType": "ESTIMATE",
+  "vatRateBps": 2000,
+  "active": true,
+  "sortOrder": 8,
+  "createdAt": "2026-12-29T14:01:25.881Z",
+  "updatedAt": "2026-12-30T10:55:55.822Z"
+ }
+]

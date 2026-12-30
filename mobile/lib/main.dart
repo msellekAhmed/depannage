@@ -13,6 +13,7 @@ import 'core/realtime.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/customer/customer_home.dart';
+import 'screens/pro/company_screen.dart';
 import 'screens/pro/pro_home.dart';
 
 Future<void> main() async {
@@ -87,6 +88,8 @@ class _RootScreenState extends State<RootScreen> {
       Realtime.I.disconnect();
       return const WelcomeScreen();
     }
+    // Responsable d'entreprise qui n'intervient pas lui-même : son espace entreprise
+    if (u.has('COMPANY_ADMIN') && !u.has('PROVIDER')) return const CompanyScreen(root: true);
     if (!u.has('PROVIDER') && !u.has('CUSTOMER')) return StaffScreen(user: u);
     final isPro = u.has('PROVIDER');
     if (isPro && proMode) return ProHome(onSwitchMode: u.has('CUSTOMER') ? () => setState(() => proMode = false) : null);

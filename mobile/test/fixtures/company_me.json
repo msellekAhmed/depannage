@@ -1,0 +1,253 @@
+{
+ "id": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+ "legalName": "Rapido Dépannage SARL",
+ "tradeName": "Rapido Dépannage",
+ "siret": "98765432100019",
+ "countryCode": "FR",
+ "vatNumber": "FR12987654321",
+ "headOfficeAddress": "5 avenue du Garage, 93200 Saint-Denis",
+ "legalRepresentative": "Eric Entreprise",
+ "billingEmail": "compta@demo.local",
+ "billingAddress": "5 avenue du Garage, 93200 Saint-Denis",
+ "verificationStatus": "APPROUVE",
+ "rejectionReason": null,
+ "submittedAt": null,
+ "approvedAt": "2026-12-29T14:01:25.978Z",
+ "createdAt": "2026-12-29T14:01:26.329Z",
+ "updatedAt": "2026-12-30T12:53:11.132Z",
+ "members": [
+  {
+   "id": "722c908c-415f-46b1-94ec-b695bc9ec55b",
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "userId": "4abee08f-a61a-49f0-be7e-f608aad9d766",
+   "role": "OWNER",
+   "active": true,
+   "createdAt": "2026-12-29T14:01:26.329Z",
+   "user": {
+    "id": "4abee08f-a61a-49f0-be7e-f608aad9d766",
+    "firstName": "Eric",
+    "lastName": "Entreprise",
+    "phone": "+33600000005",
+    "email": "patron@demo.local"
+   }
+  },
+  {
+   "id": "643c9b95-e3a5-417f-87fe-555aecfdb867",
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "userId": "0fb563ae-6af8-4154-beb1-8c7868f41b81",
+   "role": "TECHNICIAN",
+   "active": true,
+   "createdAt": "2026-12-29T14:01:26.329Z",
+   "user": {
+    "id": "0fb563ae-6af8-4154-beb1-8c7868f41b81",
+    "firstName": "Tom",
+    "lastName": "Lefèvre",
+    "phone": "+33600000006",
+    "email": "tech@demo.local"
+   }
+  }
+ ],
+ "providers": [
+  {
+   "id": "872b5129-daeb-4e9b-a3bd-8bb4b829d3d4",
+   "userId": "0fb563ae-6af8-4154-beb1-8c7868f41b81",
+   "availability": "EN_LIGNE",
+   "authorizedByCompany": true,
+   "verificationStatus": "APPROUVE",
+   "activeVehicleId": "f8d8abe1-61af-4d9a-ad62-ae622eb82b75",
+   "ratingAvg": 0,
+   "ratingCount": 0,
+   "services": [
+    {
+     "serviceId": "cabce3ab-a83b-411f-9896-a591abf72db0"
+    },
+    {
+     "serviceId": "f5f0e675-5a2e-4ec6-9263-09fe75d932bb"
+    }
+   ]
+  }
+ ],
+ "vehicles": [
+  {
+   "id": "f8d8abe1-61af-4d9a-ad62-ae622eb82b75",
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "ownerProviderId": null,
+   "type": "FLATBED_TRUCK",
+   "plate": "DX100ZZ",
+   "brand": "Iveco",
+   "model": "Daily plateau",
+   "maxTowWeightKg": 3500,
+   "supportedVehicleTypes": [
+    "CITY_CAR",
+    "SEDAN",
+    "SUV",
+    "UTILITY",
+    "ELECTRIC",
+    "MOTORCYCLE"
+   ],
+   "equipment": [
+    "FLATBED",
+    "WHEEL_LIFT",
+    "JUMP_STARTER",
+    "JACK"
+   ],
+   "active": true,
+   "createdAt": "2026-12-29T14:01:26.336Z",
+   "updatedAt": "2026-12-29T14:01:26.336Z"
+  },
+  {
+   "id": "d4e078d2-b391-44c3-88e4-3eac3b714530",
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "ownerProviderId": null,
+   "type": "SERVICE_VAN",
+   "plate": "DX200ZZ",
+   "brand": "Renault",
+   "model": "Kangoo assistance",
+   "maxTowWeightKg": null,
+   "supportedVehicleTypes": [],
+   "equipment": [
+    "JUMP_STARTER",
+    "BATTERY_STOCK",
+    "TIRE_KIT",
+    "JACK",
+    "FUEL_CAN"
+   ],
+   "active": true,
+   "createdAt": "2026-12-29T14:01:26.339Z",
+   "updatedAt": "2026-12-29T14:01:26.339Z"
+  },
+  {
+   "id": "15e33cfd-7344-4217-8a88-f23a52cba501",
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "ownerProviderId": null,
+   "type": "SERVICE_VAN",
+   "plate": "GH-659-JK",
+   "brand": "Renault",
+   "model": "Master",
+   "maxTowWeightKg": null,
+   "supportedVehicleTypes": [
+    "CITY_CAR",
+    "SEDAN",
+    "SUV"
+   ],
+   "equipment": [
+    "FLATBED"
+   ],
+   "active": true,
+   "createdAt": "2026-12-30T12:52:44.870Z",
+   "updatedAt": "2026-12-30T12:52:44.870Z"
+  }
+ ],
+ "serviceAreas": [
+  {
+   "id": "835eb5f3-00db-4410-90e3-5d24aa66ca92",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "name": "Île-de-France nord",
+   "centerLat": 48.93,
+   "centerLng": 2.36,
+   "radiusKm": 40,
+   "allowsHighway": true,
+   "createdAt": "2026-12-29T14:01:26.382Z"
+  },
+  {
+   "id": "dddd5591-245b-4311-8dbe-db7914aed1ca",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "name": "France métropolitaine (zone de démonstration)",
+   "centerLat": 46.6,
+   "centerLng": 2.45,
+   "radiusKm": 1000,
+   "allowsHighway": true,
+   "createdAt": "2026-12-29T14:01:26.394Z"
+  },
+  {
+   "id": "1e700254-e143-45d4-bcdb-4d63ac3f12fc",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "name": "Lyon",
+   "centerLat": 45.7578137,
+   "centerLng": 4.8320114,
+   "radiusKm": 20,
+   "allowsHighway": false,
+   "createdAt": "2026-12-30T12:52:56.538Z"
+  }
+ ],
+ "documents": [
+  {
+   "id": "5d9dca58-4fd7-4d6d-87ed-83f7d9b169c9",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "providerVehicleId": null,
+   "type": "KBIS",
+   "fileId": "cfd5bf3a-08ac-4bf7-a137-5018a21d624f",
+   "status": "PENDING",
+   "issuedAt": null,
+   "expiresAt": null,
+   "reviewedById": null,
+   "reviewedAt": null,
+   "rejectionReason": null,
+   "createdAt": "2026-12-30T12:53:04.997Z"
+  },
+  {
+   "id": "01a0cfce-e5ca-4727-b124-bb9ba50b0eb5",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "providerVehicleId": null,
+   "type": "HIGHWAY_APPROVAL",
+   "fileId": "696b82bb-3d14-4f71-97ab-24a6c60c40d9",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.346Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.362Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.363Z"
+  },
+  {
+   "id": "1635800c-38be-4280-b308-234cb331e01d",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "providerVehicleId": null,
+   "type": "PROFESSIONAL_CERTIFICATE",
+   "fileId": "8ca34d29-6511-45fa-ab62-8d43246c792f",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.346Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.359Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.359Z"
+  },
+  {
+   "id": "79984d00-a9ac-4026-83c0-d82526de364c",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "providerVehicleId": null,
+   "type": "INSURANCE_RC_PRO",
+   "fileId": "afa70896-34b2-401a-bddb-51b6ec6f13a5",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.346Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.354Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.355Z"
+  },
+  {
+   "id": "5e84a493-9a8b-46c1-a553-45ca393226e8",
+   "providerId": null,
+   "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+   "providerVehicleId": null,
+   "type": "KBIS",
+   "fileId": "2824dbcb-190f-44a9-ac39-d88480d7269f",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.346Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.349Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.350Z"
+  }
+ ]
+}

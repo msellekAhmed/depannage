@@ -1,0 +1,13 @@
+{
+ "user": {
+  "id": "4abee08f-a61a-49f0-be7e-f608aad9d766",
+  "firstName": "Eric",
+  "lastName": "Entreprise",
+  "roles": [
+   "COMPANY_ADMIN"
+  ],
+  "isGuest": false,
+  "companyId": "568d4eef-f7ee-49ba-8140-48179f1e2b1d",
+  "companyRole": "OWNER"
+ }
+}

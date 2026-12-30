@@ -89,6 +89,9 @@ class Api extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Recharge la session (rôles mis à jour, ex. le responsable d'entreprise qui intervient aussi).
+  Future<bool> refreshSession() => _refreshToken == null ? Future.value(false) : _refresh();
+
   Future<bool> _refresh() {
     return _refreshing ??= () async {
       try {
@@ -139,6 +142,19 @@ class Api extends ChangeNotifier {
     } on ApiException catch (e) {
       if (e.status == 401 && _refreshToken != null && await _refresh()) {
         return Map<String, dynamic>.from(await request('POST', path, body: await form(), retry: false));
+      }
+      rethrow;
+    }
+  }
+
+  /// Envoi d'un fichier déjà lu (photo choisie dans la galerie ou prise avec l'appareil : téléphone comme navigateur).
+  Future<Map<String, dynamic>> uploadBytes(String path, List<int> data, String filename, {Map<String, dynamic> fields = const {}}) async {
+    FormData form() => FormData.fromMap({...fields, 'file': MultipartFile.fromBytes(data, filename: filename)});
+    try {
+      return Map<String, dynamic>.from(await request('POST', path, body: form(), retry: false));
+    } on ApiException catch (e) {
+      if (e.status == 401 && _refreshToken != null && await _refresh()) {
+        return Map<String, dynamic>.from(await request('POST', path, body: form(), retry: false));
       }
       rethrow;
     }

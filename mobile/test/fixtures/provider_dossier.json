@@ -1,0 +1,461 @@
+{
+ "id": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+ "userId": "26e6b065-823b-48ab-9047-7631421e151e",
+ "kind": "INDEPENDENT",
+ "companyId": null,
+ "authorizedByCompany": false,
+ "verificationStatus": "APPROUVE",
+ "rejectionReason": null,
+ "legalStatus": "EURL",
+ "siret": "12345678900011",
+ "countryCode": "FR",
+ "address": "10 rue de Paris, 75010 Paris",
+ "bio": null,
+ "availability": "EN_LIGNE",
+ "currentLat": 48.8556,
+ "currentLng": 2.3601,
+ "lastLocationAt": "2026-12-30T12:58:06.145Z",
+ "locationSource": "GPS",
+ "liveLocationEnabled": true,
+ "liveRadiusKm": 30,
+ "activeVehicleId": "bf0d984b-9c88-449b-8178-90601b7c78cb",
+ "schedule": null,
+ "maxConcurrentMissions": 1,
+ "ratingAvg": 4.9,
+ "ratingCount": 5,
+ "offersReceived": 14,
+ "offersAccepted": 13,
+ "missionsCompleted": 5,
+ "missionsFailed": 0,
+ "submittedAt": null,
+ "approvedAt": "2026-12-29T14:01:25.978Z",
+ "createdAt": "2026-12-29T14:01:26.245Z",
+ "updatedAt": "2026-12-30T12:58:14.002Z",
+ "user": {
+  "firstName": "Paul",
+  "lastName": "Durand",
+  "phone": "+33600000004",
+  "email": "pro@demo.local"
+ },
+ "company": null,
+ "services": [
+  {
+   "id": "b51e7062-b2c2-4536-96e4-d4cbf3dc16f9",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "serviceId": "dae23c17-b953-4488-abb1-8722b0b6bd86",
+   "active": true,
+   "service": {
+    "id": "dae23c17-b953-4488-abb1-8722b0b6bd86",
+    "code": "BATTERY_REPLACE",
+    "name": "Remplacement batterie",
+    "description": null,
+    "categories": [
+     "BATTERY"
+    ],
+    "requiresDestination": false,
+    "requiredEquipment": [
+     "BATTERY_STOCK"
+    ],
+    "requiredDocuments": [],
+    "compatibleVehicleTypes": [],
+    "incompatibleMotorisations": [
+     "ELECTRIC"
+    ],
+    "defaultPriceType": "ESTIMATE",
+    "vatRateBps": 2000,
+    "active": true,
+    "sortOrder": 2,
+    "createdAt": "2026-12-29T14:01:25.842Z",
+    "updatedAt": "2026-12-30T10:55:55.789Z"
+   }
+  },
+  {
+   "id": "31f732e8-b650-44e1-8f54-a645a822a0e2",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "serviceId": "52a79519-0f0d-46d0-ab7e-fcdc2df2eec7",
+   "active": true,
+   "service": {
+    "id": "52a79519-0f0d-46d0-ab7e-fcdc2df2eec7",
+    "code": "TIRE_CHANGE",
+    "name": "Changement de roue",
+    "description": null,
+    "categories": [
+     "FLAT_TIRE"
+    ],
+    "requiresDestination": false,
+    "requiredEquipment": [
+     "JACK"
+    ],
+    "requiredDocuments": [],
+    "compatibleVehicleTypes": [],
+    "incompatibleMotorisations": [],
+    "defaultPriceType": "FIXED",
+    "vatRateBps": 2000,
+    "active": true,
+    "sortOrder": 3,
+    "createdAt": "2026-12-29T14:01:25.850Z",
+    "updatedAt": "2026-12-30T10:55:55.795Z"
+   }
+  },
+  {
+   "id": "4a0916ef-ca52-4f95-b728-fa7c571e50de",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "serviceId": "2df87be8-104c-4c26-baf0-16218eb27d24",
+   "active": true,
+   "service": {
+    "id": "2df87be8-104c-4c26-baf0-16218eb27d24",
+    "code": "TIRE_ASSISTANCE",
+    "name": "Assistance pneumatique",
+    "description": null,
+    "categories": [
+     "FLAT_TIRE"
+    ],
+    "requiresDestination": false,
+    "requiredEquipment": [
+     "TIRE_KIT"
+    ],
+    "requiredDocuments": [],
+    "compatibleVehicleTypes": [],
+    "incompatibleMotorisations": [],
+    "defaultPriceType": "FIXED",
+    "vatRateBps": 2000,
+    "active": true,
+    "sortOrder": 4,
+    "createdAt": "2026-12-29T14:01:25.857Z",
+    "updatedAt": "2026-12-30T10:55:55.800Z"
+   }
+  },
+  {
+   "id": "23fef153-a53e-4f91-a9dd-9a608bdba556",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "serviceId": "13c48af0-662a-41da-97fa-7bf2aca68670",
+   "active": true,
+   "service": {
+    "id": "13c48af0-662a-41da-97fa-7bf2aca68670",
+    "code": "FUEL_DELIVERY",
+    "name": "Assistance carburant",
+    "description": null,
+    "categories": [
+     "OUT_OF_FUEL",
+     "WRONG_FUEL"
+    ],
+    "requiresDestination": false,
+    "requiredEquipment": [
+     "FUEL_CAN"
+    ],
+    "requiredDocuments": [],
+    "compatibleVehicleTypes": [],
+    "incompatibleMotorisations": [
+     "ELECTRIC"
+    ],
+    "defaultPriceType": "FIXED",
+    "vatRateBps": 2000,
+    "active": true,
+    "sortOrder": 6,
+    "createdAt": "2026-12-29T14:01:25.871Z",
+    "updatedAt": "2026-12-30T10:55:55.811Z"
+   }
+  },
+  {
+   "id": "dcce1c57-bd5f-4491-bb44-e44121b120c4",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "serviceId": "2180269a-2a67-40a7-be7a-976314eb641c",
+   "active": true,
+   "service": {
+    "id": "2180269a-2a67-40a7-be7a-976314eb641c",
+    "code": "LOCKOUT",
+    "name": "Ouverture de véhicule",
+    "description": null,
+    "categories": [
+     "KEYS_LOCKED"
+    ],
+    "requiresDestination": false,
+    "requiredEquipment": [
+     "LOCKOUT_KIT"
+    ],
+    "requiredDocuments": [],
+    "compatibleVehicleTypes": [],
+    "incompatibleMotorisations": [],
+    "defaultPriceType": "FIXED",
+    "vatRateBps": 2000,
+    "active": true,
+    "sortOrder": 7,
+    "createdAt": "2026-12-29T14:01:25.876Z",
+    "updatedAt": "2026-12-30T10:55:55.816Z"
+   }
+  },
+  {
+   "id": "5fc15816-7c9c-4d98-90e6-5c0ff3fb7b6a",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "serviceId": "63ae1e9e-fbb4-442f-830c-f21bc49fad72",
+   "active": true,
+   "service": {
+    "id": "63ae1e9e-fbb4-442f-830c-f21bc49fad72",
+    "code": "DIAGNOSTIC",
+    "name": "Diagnostic sur place",
+    "description": null,
+    "categories": [
+     "ENGINE",
+     "NO_START",
+     "BATTERY",
+     "OTHER"
+    ],
+    "requiresDestination": false,
+    "requiredEquipment": [
+     "DIAGNOSTIC_TOOL"
+    ],
+    "requiredDocuments": [],
+    "compatibleVehicleTypes": [],
+    "incompatibleMotorisations": [],
+    "defaultPriceType": "ESTIMATE",
+    "vatRateBps": 2000,
+    "active": true,
+    "sortOrder": 8,
+    "createdAt": "2026-12-29T14:01:25.881Z",
+    "updatedAt": "2026-12-30T10:55:55.822Z"
+   }
+  }
+ ],
+ "ownedVehicles": [
+  {
+   "id": "bf0d984b-9c88-449b-8178-90601b7c78cb",
+   "companyId": null,
+   "ownerProviderId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "type": "SERVICE_VAN",
+   "plate": "PR001AA",
+   "brand": "Renault",
+   "model": "Master",
+   "maxTowWeightKg": null,
+   "supportedVehicleTypes": [],
+   "equipment": [
+    "JUMP_STARTER",
+    "JACK",
+    "TIRE_KIT",
+    "FUEL_CAN",
+    "LOCKOUT_KIT",
+    "DIAGNOSTIC_TOOL",
+    "BATTERY_STOCK"
+   ],
+   "active": true,
+   "createdAt": "2026-12-29T14:01:26.249Z",
+   "updatedAt": "2026-12-29T14:01:26.249Z"
+  },
+  {
+   "id": "3b49ff3d-b9ab-4b7b-b954-984a41fe9d1e",
+   "companyId": null,
+   "ownerProviderId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "type": "SERVICE_VAN",
+   "plate": "PR-793-OK",
+   "brand": null,
+   "model": null,
+   "maxTowWeightKg": null,
+   "supportedVehicleTypes": [
+    "CITY_CAR",
+    "SEDAN",
+    "SUV"
+   ],
+   "equipment": [],
+   "active": true,
+   "createdAt": "2026-12-30T12:54:16.019Z",
+   "updatedAt": "2026-12-30T12:54:16.019Z"
+  },
+  {
+   "id": "bb045f75-2390-413f-9ac9-6279a7d917a4",
+   "companyId": null,
+   "ownerProviderId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "type": "SERVICE_VAN",
+   "plate": "PR-520-OK",
+   "brand": null,
+   "model": null,
+   "maxTowWeightKg": null,
+   "supportedVehicleTypes": [
+    "CITY_CAR",
+    "SEDAN",
+    "SUV"
+   ],
+   "equipment": [],
+   "active": true,
+   "createdAt": "2026-12-30T12:55:40.742Z",
+   "updatedAt": "2026-12-30T12:55:40.742Z"
+  },
+  {
+   "id": "923809b8-83cf-4b38-89d4-139cfe4ba442",
+   "companyId": null,
+   "ownerProviderId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "type": "SERVICE_VAN",
+   "plate": "PR-608-OK",
+   "brand": null,
+   "model": null,
+   "maxTowWeightKg": null,
+   "supportedVehicleTypes": [
+    "CITY_CAR",
+    "SEDAN",
+    "SUV"
+   ],
+   "equipment": [],
+   "active": true,
+   "createdAt": "2026-12-30T12:58:29.751Z",
+   "updatedAt": "2026-12-30T12:58:29.751Z"
+  }
+ ],
+ "activeVehicle": {
+  "id": "bf0d984b-9c88-449b-8178-90601b7c78cb",
+  "companyId": null,
+  "ownerProviderId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+  "type": "SERVICE_VAN",
+  "plate": "PR001AA",
+  "brand": "Renault",
+  "model": "Master",
+  "maxTowWeightKg": null,
+  "supportedVehicleTypes": [],
+  "equipment": [
+   "JUMP_STARTER",
+   "JACK",
+   "TIRE_KIT",
+   "FUEL_CAN",
+   "LOCKOUT_KIT",
+   "DIAGNOSTIC_TOOL",
+   "BATTERY_STOCK"
+  ],
+  "active": true,
+  "createdAt": "2026-12-29T14:01:26.249Z",
+  "updatedAt": "2026-12-29T14:01:26.249Z"
+ },
+ "documents": [
+  {
+   "id": "ff9601ae-4bc2-49cf-8788-e7511b294d28",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "providerVehicleId": null,
+   "type": "ID_CARD",
+   "fileId": "9e32e6cf-9772-4b89-9f41-e551e759e423",
+   "status": "PENDING",
+   "issuedAt": null,
+   "expiresAt": null,
+   "reviewedById": null,
+   "reviewedAt": null,
+   "rejectionReason": null,
+   "createdAt": "2026-12-30T12:58:42.357Z"
+  },
+  {
+   "id": "6b07165f-fa3d-4705-b811-781a855391a7",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "providerVehicleId": null,
+   "type": "ID_CARD",
+   "fileId": "f40f5799-9c2a-44fd-a8ca-5d8d3a6c2897",
+   "status": "PENDING",
+   "issuedAt": null,
+   "expiresAt": null,
+   "reviewedById": null,
+   "reviewedAt": null,
+   "rejectionReason": null,
+   "createdAt": "2026-12-30T12:55:51.156Z"
+  },
+  {
+   "id": "eff98177-aecf-4499-96a1-57de33cc733b",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "providerVehicleId": null,
+   "type": "INSURANCE_RC_PRO",
+   "fileId": "cb3bbbb1-9760-46da-89b9-2351d1cffa6b",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.270Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.293Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.294Z"
+  },
+  {
+   "id": "a489f868-855b-415d-8976-1f6322e86146",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "providerVehicleId": null,
+   "type": "KBIS",
+   "fileId": "9a9f3901-f97c-4bf3-8ce7-4d425b117aba",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.270Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.288Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.288Z"
+  },
+  {
+   "id": "530f38f0-89ef-4153-ba8e-a8787979c23d",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "providerVehicleId": null,
+   "type": "DRIVING_LICENSE",
+   "fileId": "088177fa-63e6-49e6-8e7d-0db676539bbe",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.270Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.283Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.284Z"
+  },
+  {
+   "id": "7e21115b-1fe8-4337-ae92-2dde0729dc57",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "providerVehicleId": null,
+   "type": "ID_CARD",
+   "fileId": "13156dd0-aa3e-4812-8ada-92a1145d3ea5",
+   "status": "VALID",
+   "issuedAt": null,
+   "expiresAt": "2027-12-29T14:01:26.270Z",
+   "reviewedById": null,
+   "reviewedAt": "2026-12-29T14:01:26.276Z",
+   "rejectionReason": null,
+   "createdAt": "2026-12-29T14:01:26.277Z"
+  }
+ ],
+ "serviceAreas": [
+  {
+   "id": "3daca92a-836c-4ed2-a8a7-af1208f0a049",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "name": "Paris et petite couronne",
+   "centerLat": 48.8566,
+   "centerLng": 2.3522,
+   "radiusKm": 25,
+   "allowsHighway": false,
+   "createdAt": "2026-12-29T14:01:26.320Z"
+  },
+  {
+   "id": "b109e688-fef1-419c-90be-b2898f39e141",
+   "providerId": "17b278b3-4f7e-46c7-9aaf-f41522a8a491",
+   "companyId": null,
+   "name": "France métropolitaine (zone de démonstration)",
+   "centerLat": 46.6,
+   "centerLng": 2.45,
+   "radiusKm": 1000,
+   "allowsHighway": false,
+   "createdAt": "2026-12-29T14:01:26.389Z"
+  }
+ ],
+ "companyVehicles": [],
+ "checklist": {
+  "identity": true,
+  "documents": true,
+  "missingDocuments": [],
+  "services": true,
+  "areas": true,
+  "vehicles": true
+ },
+ "blockers": [],
+ "documentsRequired": false,
+ "missingDocuments": [],
+ "serviceDocumentGaps": [],
+ "liveLocation": {
+  "enabled": true,
+  "radiusKm": 30,
+  "source": "GPS",
+  "lastLocationAt": "2026-12-30T12:58:06.145Z",
+  "active": true,
+  "maxAgeSec": 300
+ }
+}
