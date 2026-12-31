@@ -12,10 +12,12 @@ import 'core/push.dart';
 import 'core/theme.dart';
 import 'core/realtime.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/auth/pro_register_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/customer/customer_home.dart';
 import 'screens/pro/company_screen.dart';
 import 'screens/pro/pro_home.dart';
+import 'widgets/splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +30,9 @@ Future<void> main() async {
 }
 
 class DepannageApp extends StatelessWidget {
-  const DepannageApp({super.key});
+  /// Animation du logo au lancement (désactivée dans les tests de parcours)
+  final bool splash;
+  const DepannageApp({super.key, this.splash = true});
   @override
   Widget build(BuildContext context) {
     // Langue selon le pays choisi : français pour les pays francophones, anglais ailleurs
@@ -41,7 +45,7 @@ class DepannageApp extends StatelessWidget {
         supportedLocales: const [Locale('fr', 'FR'), Locale('en', 'GB')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: Brand.theme(),
-        home: const RootScreen(),
+        home: SplashGate(enabled: splash, child: const RootScreen()),
       ),
     );
   }
@@ -191,7 +195,15 @@ class WelcomeScreen extends StatelessWidget {
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
                         child: Text(tr('J’ai déjà un compte'), textAlign: TextAlign.center),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 14),
+                      TextButton.icon(
+                        key: const Key('welcome-pro'),
+                        icon: const Icon(Icons.local_shipping_rounded, size: 20),
+                        style: TextButton.styleFrom(foregroundColor: Brand.petrol),
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProRegisterScreen())),
+                        label: Text(tr('Vous êtes dépanneur ? Devenez partenaire'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+                      ),
+                      const SizedBox(height: 8),
                       const Text('Version ${AppConfig.appVersion}', textAlign: TextAlign.center, style: TextStyle(color: Colors.black38, fontSize: 11)),
                     ]),
                   ),

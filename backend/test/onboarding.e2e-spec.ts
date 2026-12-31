@@ -46,7 +46,13 @@ describe('Inscription facilitée des dépanneurs (justificatifs facultatifs)', (
     const fiche = (await ctx.http.get(`/admin/providers/${providerId}`).set(auth(admin)).expect(200)).body;
     expect(fiche.missingDocuments).toContain('KBIS');
     expect(fiche.blockers.some((b: string) => b.startsWith('MISSING_DOC_'))).toBe(false);
+    // Pays anglophone : message en anglais
+    await ctx.prisma.user.updateMany({ where: { providerProfile: { id: providerId } }, data: { countryCode: 'GB' } });
     await ctx.http.post(`/admin/providers/${providerId}/decision`).set(auth(admin)).send({ action: 'approve' }).expect(201);
+    const notifs = (await ctx.http.get('/notifications').set(auth(token)).expect(200)).body as Array<{ type: string; title: string; body: string }>;
+    expect(notifs[0]).toMatchObject({ type: 'PROVIDER_VERIFICATION', title: 'Your roadside technician account is approved ✅' });
+    expect(notifs[0].body).toContain('Good news Léo! Your profile is approved');
+    await ctx.prisma.user.updateMany({ where: { providerProfile: { id: providerId } }, data: { countryCode: 'FR' } });
   });
 
   it('le dépanneur passe en ligne et apparaît disponible sur la carte des clients', async () => {
@@ -73,10 +79,18 @@ describe('Inscription facilitée des dépanneurs (justificatifs facultatifs)', (
     const boss = (await ctx.http.post('/auth/verify-phone').send({ phone, code: reg.body.devCode }).expect(200)).body.accessToken;
     await ctx.http.post('/companies/me/vehicles').set(auth(boss)).send({ type: 'FLATBED_TRUCK', plate: 'BB222BB', supportedVehicleTypes: [], equipment: ['FLATBED'] }).expect(201);
     await ctx.http.post('/companies/me/areas').set(auth(boss)).send({ name: 'Bordeaux', centerLat: 44.84, centerLng: -0.58, radiusKm: 30 }).expect(201);
+    // Conducteur ajouté avant la validation : son dossier suit celui de l'entreprise
+    await ctx.http.post('/companies/me/members').set(auth(boss)).send({ firstName: 'Hugo', lastName: 'Chauffeur', phone: ctx.nextPhone(), email: 'hugo@test.local', role: 'TECHNICIAN' }).expect(201);
     const sub = await ctx.http.post('/companies/me/submit').set(auth(boss)).expect(200);
     expect(sub.body.status).toBe('SOUMIS');
     const company = await ctx.prisma.company.findUniqueOrThrow({ where: { siret: '77788899900011' } });
     await ctx.http.post(`/admin/companies/${company.id}/decision`).set(auth(admin)).send({ action: 'start_review' }).expect(201);
     await ctx.http.post(`/admin/companies/${company.id}/decision`).set(auth(admin)).send({ action: 'approve' }).expect(201);
+    const bossNotif = (await ctx.http.get('/notifications').set(auth(boss)).expect(200)).body[0];
+    expect(bossNotif).toMatchObject({ type: 'COMPANY_VERIFICATION', title: 'Votre entreprise est validée ✅' });
+    expect(bossNotif.body).toContain('Remorquage Facile SAS est approuvée');
+    const hugo = await ctx.prisma.user.findFirstOrThrow({ where: { email: 'hugo@test.local' }, include: { providerProfile: true, notifications: { orderBy: { createdAt: 'desc' } } } });
+    expect(hugo.providerProfile?.verificationStatus).toBe('APPROUVE');
+    expect(hugo.notifications[0]).toMatchObject({ type: 'PROVIDER_VERIFICATION', title: 'Votre compte dépanneur est validé ✅' });
   });
 });

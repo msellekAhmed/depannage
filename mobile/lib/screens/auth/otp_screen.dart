@@ -17,7 +17,9 @@ class OtpScreen extends StatefulWidget {
   final String verifyPath;
   final String resendPath;
   final Map<String, dynamic> resendBody;
-  const OtpScreen({super.key, required this.phone, this.devCode, this.channel, this.sentTo, required this.verifyPath, required this.resendPath, this.resendBody = const {}});
+  /// Écran à ouvrir une fois le compte vérifié (ex. : dossier du nouveau dépanneur), par-dessus l'accueil
+  final WidgetBuilder? next;
+  const OtpScreen({super.key, required this.phone, this.devCode, this.channel, this.sentTo, required this.verifyPath, required this.resendPath, this.resendBody = const {}, this.next});
   @override
   State<OtpScreen> createState() => _OtpScreenState();
 }
@@ -43,10 +45,12 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Future<void> verify() async {
     setState(() => busy = true);
+    final nav = Navigator.of(context);
     final r = await runAction(context, () => Api.I.post(widget.verifyPath, {'phone': widget.phone, 'code': code.text}));
     if (r != null) {
       await Api.I.setSession(Map<String, dynamic>.from(r));
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      nav.popUntil((r) => r.isFirst);
+      if (widget.next != null) nav.push(MaterialPageRoute(builder: widget.next!));
     }
     if (mounted) setState(() => busy = false);
   }

@@ -80,7 +80,7 @@ void main() {
   testWidgets('connexion par e-mail d’un compte non vérifié : code reçu par e-mail, validé avec le téléphone du compte', (t) async {
     phoneView(t);
     server();
-    await t.pumpWidget(const DepannageApp());
+    await t.pumpWidget(const DepannageApp(splash: false));
     final open = find.text('J’ai déjà un compte');
     await t.ensureVisible(open);
     await t.tap(open);

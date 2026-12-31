@@ -47,6 +47,12 @@ class _ProHomeState extends State<ProHome> {
       },
       'offer:expired': (p) => mounted ? setState(() => offers.removeWhere((x) => x['offerId'] == (p as Map)['offerId'])) : null,
       'mission:assigned': (_) => _refresh(),
+      // Dossier validé (ou autre décision) pendant que l'application est ouverte : message et mise à jour immédiate
+      'notification': (n) {
+        if (n is! Map || !mounted || !'${n['type']}'.endsWith('_VERIFICATION')) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 6), content: Text('${n['title']}\n${n['body']}')));
+        _refresh();
+      },
       'request:status': (_) => _refresh(),
     }, onResync: _refresh);
   }

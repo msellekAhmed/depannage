@@ -4,6 +4,7 @@ import '../../core/api.dart';
 import '../../widgets/common.dart';
 import 'forgot_password_screen.dart';
 import 'otp_screen.dart';
+import 'pro_register_screen.dart';
 import 'register_screen.dart';
 import '../../core/i18n.dart';
 
@@ -66,6 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 20),
             BusyButton(tr('Se connecter'), busy: busy, onPressed: login),
             TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())), child: Text(tr('Créer un compte'))),
+            TextButton(key: const Key('login-pro-register'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProRegisterScreen())), child: Text(tr('Créer un compte professionnel (dépanneur, entreprise)'), textAlign: TextAlign.center)),
           ]),
         ),
       );

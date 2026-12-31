@@ -193,6 +193,12 @@ scp ubuntu@IP_DU_SERVEUR:towzly-android-cle.tgz .
 
 et supprimez la copie du serveur (`rm /home/ubuntu/towzly-android-cle.tgz`). Avec la « signature d'application par Google Play » (activée par défaut), cette clé ne sert qu'à envoyer les mises à jour : en cas de perte, Google peut la réinitialiser, mais cela prend quelques jours.
 
+### Ce que fait l'application
+
+- **Lancement** : écran de démarrage aux couleurs de Towzly (dépanneuse au centre, fond sable), puis courte animation du logo (2 secondes environ, un appui la passe ; écourtée si le téléphone est réglé sur « animations réduites »). Images dans `mobile/assets/brand/towzly-splash-*.png` ; écrans natifs : `android/app/src/main/res/drawable*/launch_*`, `splash_icon.png`, `ios/Runner/Assets.xcassets/LaunchImage.imageset`.
+- **Inscription des professionnels** : depuis l'accueil (« Vous êtes dépanneur ? Devenez partenaire ») ou l'écran de connexion. Dépanneur indépendant ou entreprise, mêmes informations que sur le site ; après le code de vérification, le dossier (ou l'espace entreprise) s'ouvre directement.
+- **Validation du dossier** : le dépanneur (ou le responsable de l'entreprise, et les dépanneurs validés avec elle) reçoit une notification sur son téléphone et un e-mail, en français ou en anglais selon son pays.
+
 ### Android : publication sur Google Play
 
 1. Créez un compte développeur sur play.google.com/console (25 $ une seule fois). La vérification d'identité de Google peut prendre quelques jours. Les **comptes personnels récents** doivent faire un test fermé avec au moins 12 testeurs pendant 14 jours avant de pouvoir publier ; un **compte d'organisation** (avec numéro D-U-N-S) en est dispensé.

@@ -57,7 +57,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(360, 760);
     addTearDown(t.view.reset);
-    await t.pumpWidget(const DepannageApp());
+    await t.pumpWidget(const DepannageApp(splash: false));
     final open = find.text('J’ai déjà un compte');
     await t.ensureVisible(open);
     await t.tap(open);
@@ -116,7 +116,7 @@ void main() {
     Api.I.user = SessionUser.fromJson(Map<String, dynamic>.from(session(roles)['user'] as Map));
     Api.I.accessToken = 'a';
     Api.I.dio.interceptors.add(InterceptorsWrapper(onRequest: (o, h) => h.resolve(Response(requestOptions: o, statusCode: 200, data: o.path == '/requests' ? <dynamic>[] : <String, dynamic>{}))));
-    await t.pumpWidget(const DepannageApp());
+    await t.pumpWidget(const DepannageApp(splash: false));
     await settle(t);
   }
 

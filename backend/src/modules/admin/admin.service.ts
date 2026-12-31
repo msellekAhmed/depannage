@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { langFor } from '../../common/i18n/lang';
+import { MailService } from '../auth/mail.service';
 import { Prisma, RequestStatus, VerificationStatus } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { CountriesService } from '../geo/countries.service';
@@ -57,6 +59,7 @@ export class AdminService {
     private lifecycle: LifecycleService,
     private eligibility: EligibilityService,
     private requestsSvc: RequestsService,
+    private mail: MailService,
   ) {}
 
   // ───────────── ADM-001 Tableau de bord ─────────────
@@ -159,7 +162,8 @@ export class AdminService {
       },
     });
     await this.audit.log(u, `provider.${dto.action}`, 'provider', id, { before: { status: p.verificationStatus }, after: { status: t.to, reason: dto.reason } });
-    await this.notifications.notify(p.userId, 'PROVIDER_VERIFICATION', 'Votre dossier professionnel', `Statut de votre dossier : ${LABEL[t.to]}.${dto.reason ? ` Motif : ${dto.reason}` : ''}`, { status: t.to });
+    if (t.to === 'APPROUVE') await this.announce([p.userId], dto.action === 'reactivate' ? 'reactivated' : 'provider');
+    else await this.notifications.notify(p.userId, 'PROVIDER_VERIFICATION', 'Votre dossier professionnel', `Statut de votre dossier : ${LABEL[t.to]}.${dto.reason ? ` Motif : ${dto.reason}` : ''}`, { status: t.to });
     return { status: t.to };
   }
 
@@ -194,12 +198,34 @@ export class AdminService {
     await this.prisma.company.update({ where: { id }, data: { verificationStatus: t.to, rejectionReason: dto.reason ?? null, ...(t.to === 'APPROUVE' ? { approvedAt: new Date() } : {}) } });
     if (t.to === 'SUSPENDU') await this.prisma.providerProfile.updateMany({ where: { companyId: id, availability: 'EN_LIGNE' }, data: { availability: 'HORS_LIGNE' } });
     // Inscription facilitée : les collaborateurs autorisés suivent la validation de l'entreprise
+    let approvedMembers: string[] = [];
     if (t.to === 'APPROUVE' && !(await this.eligibility.documentsRequired())) {
+      approvedMembers = (await this.prisma.providerProfile.findMany({ where: { companyId: id, authorizedByCompany: true, verificationStatus: { in: ['BROUILLON', 'SOUMIS', 'EN_VERIFICATION'] } }, select: { userId: true } })).map((x) => x.userId);
       await this.prisma.providerProfile.updateMany({ where: { companyId: id, authorizedByCompany: true, verificationStatus: { in: ['BROUILLON', 'SOUMIS', 'EN_VERIFICATION'] } }, data: { verificationStatus: 'APPROUVE', approvedAt: new Date() } });
     }
     await this.audit.log(u, `company.${dto.action}`, 'company', id, { before: { status: c.verificationStatus }, after: { status: t.to, reason: dto.reason } });
-    for (const m of c.members) await this.notifications.notify(m.userId, 'COMPANY_VERIFICATION', 'Dossier entreprise', `Statut : ${LABEL[t.to]}.${dto.reason ? ` Motif : ${dto.reason}` : ''}`, { status: t.to });
+    const owners = c.members.map((m) => m.userId);
+    if (t.to === 'APPROUVE') {
+      await this.announce(owners, 'company', c.tradeName ?? c.legalName);
+      // Les dépanneurs validés avec l'entreprise sont prévenus eux aussi (le responsable l'est déjà ci-dessus)
+      await this.announce(approvedMembers.filter((x) => !owners.includes(x)), 'provider');
+    } else for (const m of owners) await this.notifications.notify(m, 'COMPANY_VERIFICATION', 'Dossier entreprise', `Statut : ${LABEL[t.to]}.${dto.reason ? ` Motif : ${dto.reason}` : ''}`, { status: t.to });
     return { status: t.to };
+  }
+
+  /**
+   * Compte validé : notification (téléphone, même application fermée) et e-mail, dans la langue du pays de
+   * l'utilisateur. L'envoi de l'e-mail ne doit jamais faire échouer la validation.
+   */
+  private async announce(userIds: string[], kind: 'provider' | 'company' | 'reactivated', company?: string) {
+    const users = await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, firstName: true, email: true, countryCode: true } });
+    for (const u of users) {
+      const m = APPROVAL[kind][langFor(u.countryCode)](u.firstName, company ?? '');
+      await this.notifications.notify(u.id, kind === 'company' ? 'COMPANY_VERIFICATION' : 'PROVIDER_VERIFICATION', m.title, m.body, { status: 'APPROUVE' });
+      if (u.email) {
+        await this.mail.send(u.email, m.title, `${m.body}\n\n${m.mail}`, MailService.html(`${m.body}\n\n${m.mail}`, '')).catch(() => undefined);
+      }
+    }
   }
 
   async reviewDocument(u: AuthUser, id: string, dto: DocumentReviewDto) {
@@ -214,6 +240,7 @@ export class AdminService {
       const p = await this.prisma.providerProfile.findUniqueOrThrow({ where: { id: d.providerId } });
       if (p.verificationStatus === 'EXPIRE' && !missingDocuments({ ...p, activeVehicleId: null }, await this.eligibility.docsFor([p])).length) {
         await this.prisma.providerProfile.update({ where: { id: p.id }, data: { verificationStatus: 'APPROUVE' } });
+        await this.announce([p.userId], 'reactivated');
       }
     }
     await this.audit.log(u, 'document.review', 'provider_document', id, { before: { status: d.status }, after: { status: dto.status, expiresAt, reason: dto.rejectionReason } });
@@ -375,3 +402,20 @@ export class AdminService {
     return c;
   }
 }
+
+type Msg = { title: string; body: string; mail: string };
+/** Messages de validation (notification et e-mail), français ou anglais selon le pays de l'utilisateur. */
+const APPROVAL: Record<'provider' | 'company' | 'reactivated', Record<'fr' | 'en', (firstName: string, company: string) => Msg>> = {
+  provider: {
+    fr: (n) => ({ title: 'Votre compte dépanneur est validé ✅', body: `Bonne nouvelle ${n} ! Votre dossier est approuvé : ouvrez Towzly et passez en ligne pour recevoir les demandes de dépannage autour de vous.`, mail: 'Vous fixez librement votre prix à chaque mission et le client vous règle sur place. Bonne route avec Towzly !' }),
+    en: (n) => ({ title: 'Your roadside technician account is approved ✅', body: `Good news ${n}! Your profile is approved: open Towzly and go online to receive assistance requests near you.`, mail: 'You set your own price for each job and the customer pays you on the spot. Welcome to Towzly!' }),
+  },
+  company: {
+    fr: (n, c) => ({ title: 'Votre entreprise est validée ✅', body: `Bonne nouvelle ${n} ! ${c} est approuvée sur Towzly. Vos dépanneurs autorisés peuvent passer en ligne depuis l’application et recevoir des missions.`, mail: 'Gérez votre équipe, vos véhicules et vos zones depuis l’application ou le site, rubrique « Mon entreprise ».' }),
+    en: (n, c) => ({ title: 'Your company is approved ✅', body: `Good news ${n}! ${c} is approved on Towzly. Your authorised technicians can go online in the app and receive jobs.`, mail: 'Manage your team, vehicles and service areas in the app or on the website, under “My company”.' }),
+  },
+  reactivated: {
+    fr: (n) => ({ title: 'Votre compte est de nouveau actif ✅', body: `${n}, votre compte dépanneur est de nouveau actif : vous pouvez passer en ligne et recevoir des missions.`, mail: 'Pensez à tenir vos justificatifs à jour dans « Mon dossier professionnel ».' }),
+    en: (n) => ({ title: 'Your account is active again ✅', body: `${n}, your technician account is active again: you can go online and receive jobs.`, mail: 'Remember to keep your documents up to date in “My professional profile”.' }),
+  },
+};

@@ -2,4 +2,6 @@
 <resources>
     <!-- Couleur des notifications (corail Towzly) -->
     <color name="notification">#FFFF5A36</color>
+    <!-- Fond de l'écran de lancement (sable Towzly, comme l'application) -->
+    <color name="splash_background">#FFFBF8F3</color>
 </resources>
