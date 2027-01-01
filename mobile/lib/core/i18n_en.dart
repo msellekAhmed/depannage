@@ -748,4 +748,6 @@ const enStrings = <String, String>{
   ' arrive.': ' is on the way.',
   'Afficher le mot de passe': 'Show password',
   'Masquer le mot de passe': 'Hide password',
+  'J’ai un compte': 'I have an account',
+  'Retrouvez vos véhicules et votre historique.': 'Find your vehicles and your history.',
 };

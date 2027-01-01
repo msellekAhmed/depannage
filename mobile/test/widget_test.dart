@@ -3,7 +3,6 @@ import 'package:towzly/core/labels.dart';
 import 'package:towzly/main.dart';
 import 'package:towzly/widgets/common.dart';
 import 'package:towzly/widgets/provider_picker.dart';
-import 'package:towzly/screens/auth/register_screen.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,22 +29,34 @@ void main() {
     expect(find.textContaining('112'), findsNothing);
   });
 
-  testWidgets('accueil : bouton « Créer un compte » vers l’inscription client (avec mot de passe)', (tester) async {
+  testWidgets('accueil : « Connexion », plus de bouton « Créer un compte » ; demande de dépannage : se connecter, créer un compte ou commander sans compte', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 1000);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
-    final order = tester.getRect(find.byKey(const Key('welcome-order')));
-    final reg = tester.getRect(find.byKey(const Key('welcome-register')));
-    final login = tester.getRect(find.byKey(const Key('welcome-login')));
-    expect(order.top < reg.top && reg.top < login.top, isTrue, reason: 'entre « Demander un dépannage » et « J’ai déjà un compte »');
-    await tester.tap(find.byKey(const Key('welcome-register')));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('welcome-register')), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Connexion'), findsOneWidget);
+    expect(find.text('J’ai déjà un compte'), findsNothing);
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
     }
-    expect(find.byType(RegisterScreen), findsOneWidget);
-    expect(tester.widget<RegisterScreen>(find.byType(RegisterScreen)).guest, isFalse);
+    await tester.tap(find.byKey(const Key('welcome-order')));
+    await settle();
+    expect(find.text('J’ai un compte'), findsOneWidget);
+    expect(find.text('Commander sans compte'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('guest-account-card'))).bottom, lessThan(tester.getRect(find.text('Commander sans compte')).top));
+    // Créer un compte : inscription client avec mot de passe
+    await tester.tap(find.byKey(const Key('guest-register')));
+    await settle();
     expect(find.byKey(const Key('register-password')), findsOneWidget);
+    Navigator.of(tester.element(find.byKey(const Key('register-password')))).pop();
+    await settle();
+    // Se connecter : écran de connexion
+    await tester.tap(find.byKey(const Key('guest-login')));
+    await settle();
+    expect(find.byKey(const Key('login-password')), findsOneWidget);
   });
 
   testWidgets('détail de prix', (tester) async {

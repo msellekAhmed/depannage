@@ -81,7 +81,7 @@ void main() {
     phoneView(t);
     server();
     await t.pumpWidget(const DepannageApp(splash: false));
-    final open = find.text('J’ai déjà un compte');
+    final open = find.byKey(const Key('welcome-login'));
     await t.ensureVisible(open);
     await t.tap(open);
     await settle(t);

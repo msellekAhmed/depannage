@@ -190,19 +190,11 @@ class WelcomeScreen extends StatelessWidget {
                         child: Text(tr('Demander un dépannage'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(height: 10),
-                      // Compte client : pour suivre ses demandes et ne plus ressaisir ses coordonnées
-                      OutlinedButton(
-                        key: const Key('welcome-register'),
-                        style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(50)),
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                        child: Text(tr('Créer un compte'), textAlign: TextAlign.center),
-                      ),
-                      const SizedBox(height: 10),
                       OutlinedButton(
                         key: const Key('welcome-login'),
                         style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(50)),
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                        child: Text(tr('J’ai déjà un compte'), textAlign: TextAlign.center),
+                        child: Text(tr('Connexion'), textAlign: TextAlign.center),
                       ),
                       const SizedBox(height: 14),
                       // Accès professionnels : la dépanneuse Towzly, et le texte dessous

@@ -747,4 +747,6 @@ const arStrings = <String, String>{
   ' arrive.': ' يصل.',
   'Afficher le mot de passe': 'إظهار كلمة المرور',
   'Masquer le mot de passe': 'إخفاء كلمة المرور',
+  'J’ai un compte': 'لديّ حساب',
+  'Retrouvez vos véhicules et votre historique.': 'استرجع مركباتك وسجلّك.',
 };

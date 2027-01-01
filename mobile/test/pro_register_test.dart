@@ -257,7 +257,7 @@ void main() {
     final logo = find.descendant(of: find.byKey(const Key('welcome-pro')), matching: find.byType(Image));
     expect(logo, findsOneWidget);
     expect(t.getRect(logo).bottom, lessThanOrEqualTo(t.getRect(find.text('هل أنت مُصلِح؟ كن شريكاً')).top));
-    await t.tap(find.text('لديّ حساب مسبقاً'));
+    await t.tap(find.byKey(const Key('welcome-login')));
     await settle(t, 3);
     expect(find.text('تسجيل الدخول'), findsWidgets);
     await t.enterText(find.byKey(const Key('login-password')), 'Secret123abc');
@@ -283,7 +283,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(const DepannageApp(splash: false));
     await settle(t, 2);
-    await t.tap(find.text('J’ai déjà un compte'));
+    await t.tap(find.byKey(const Key('welcome-login')));
     await settle(t, 3);
     await t.tap(find.byKey(const Key('login-pro-register')));
     await settle(t, 3);
@@ -296,7 +296,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(const DepannageApp());
     expect(find.byKey(const Key('splash-mark')), findsOneWidget);
-    expect(find.text('J’ai déjà un compte'), findsNothing);
+    expect(find.byKey(const Key('welcome-login')), findsNothing);
     // Au départ, le camion est centré à 145 dp de large, comme sur l'écran natif
     expect(t.getSize(find.byKey(const Key('splash-mark'))).width, 145);
     expect(t.getCenter(find.byKey(const Key('splash-mark'))), const Offset(180, 320));
@@ -308,10 +308,10 @@ void main() {
     // Attente des images : 800 ms au plus (ici le délai de secours, les images ne se chargent pas en test)
     await run(2000);
     expect(find.byKey(const Key('splash-word')), findsOneWidget);
-    expect(find.text('J’ai déjà un compte'), findsNothing);
+    expect(find.byKey(const Key('welcome-login')), findsNothing);
     await run(1900);
     expect(find.byKey(const Key('splash-mark')), findsNothing);
-    expect(find.text('J’ai déjà un compte'), findsOneWidget);
+    expect(find.byKey(const Key('welcome-login')), findsOneWidget);
   });
 
   testWidgets('lancement : un appui passe l’animation', (t) async {
@@ -319,7 +319,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.byKey(const Key('splash-mark')));
     await t.pump(const Duration(milliseconds: 500));
-    expect(find.text('J’ai déjà un compte'), findsOneWidget);
+    expect(find.byKey(const Key('welcome-login')), findsOneWidget);
     await t.pump(const Duration(seconds: 3));
   });
 
@@ -329,7 +329,7 @@ void main() {
     expect(find.byKey(const Key('splash-word')), findsOneWidget, reason: 'logo complet affiché immédiatement');
     await t.pump(const Duration(milliseconds: 700));
     await t.pump(const Duration(milliseconds: 500));
-    expect(find.text('J’ai déjà un compte'), findsOneWidget);
+    expect(find.byKey(const Key('welcome-login')), findsOneWidget);
   });
 
   testWidgets('dossier validé pendant que l’application est ouverte : message et espace mis à jour', (t) async {

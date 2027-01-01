@@ -5,6 +5,7 @@ import '../../widgets/address_search.dart';
 
 import '../../core/api.dart';
 import '../../widgets/common.dart';
+import 'login_screen.dart';
 import 'otp_screen.dart';
 import '../../core/i18n.dart';
 
@@ -40,8 +41,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.guest ? tr('Commander sans compte') : tr('Créer un compte'))),
+        appBar: AppBar(title: Text(widget.guest ? tr('Demander un dépannage') : tr('Créer un compte'))),
         body: ListView(padding: const EdgeInsets.all(20), children: [
+          // Comme sur le site : se connecter ou créer un compte, sinon commander sans compte
+          if (widget.guest) ...[
+            Card(
+              key: const Key('guest-account-card'),
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('J’ai un compte'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(tr('Retrouvez vos véhicules et votre historique.'), style: const TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    FilledButton(
+                      key: const Key('guest-login'),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                      child: Text(tr('Se connecter')),
+                    ),
+                    TextButton(
+                      key: const Key('guest-register'),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                      child: Text(tr('Créer un compte'), style: const TextStyle(decoration: TextDecoration.underline)),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(tr('Commander sans compte'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+          ],
           TextField(controller: first, decoration: InputDecoration(labelText: tr('Prénom'))),
           TextField(controller: last, decoration: InputDecoration(labelText: tr('Nom'))),
           const SizedBox(height: 12),
