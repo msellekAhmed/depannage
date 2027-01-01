@@ -281,7 +281,7 @@ export default function OrderPage() {
             <h1 className="text-xl font-bold">{t('Quelle est la panne ?')}</h1>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {categories.data?.map((c) => (
-                <button key={c.code} type="button" onClick={() => { setCategory(c.code); setAnswers({}); }} className={clsx('rounded-xl border p-4 text-left', category === c.code ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50')}>
+                <button key={c.code} type="button" onClick={() => { setCategory(c.code); setAnswers({}); }} className={clsx('rounded-xl border p-4 text-start', category === c.code ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50')}>
                   <div className="text-2xl">{CATEGORY_ICONS[c.code]}</div>
                   <div className="mt-1 text-sm font-semibold">{tServer(c.label)}</div>
                 </button>
@@ -322,7 +322,7 @@ export default function OrderPage() {
                   <div key={p.id} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.preview} alt="" className="h-20 w-20 rounded-lg object-cover" />
-                    <button type="button" onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))} className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-slate-800 text-xs text-white" aria-label={t('Retirer')}>✕</button>
+                    <button type="button" onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))} className="absolute -end-2 -top-2 h-6 w-6 rounded-full bg-slate-800 text-xs text-white" aria-label={t('Retirer')}>✕</button>
                   </div>
                 ))}
                 {photos.length < 5 && (
@@ -355,7 +355,7 @@ export default function OrderPage() {
                     {o.needsDestination && <div className="mt-1 text-xs text-amber-700">{t('Indiquez la destination pour obtenir l’estimation')}</div>}
                   </div>
                   {o.estimate && (
-                    <div className="text-right">
+                    <div className="text-end">
                       <div className="font-bold tabular-nums">{o.estimate.regulated ? eur(o.estimate.minCents, o.estimate.currency) : `${eur(o.estimate.minCents, o.estimate.currency)} – ${eur(o.estimate.maxCents, o.estimate.currency)}`}</div>
                       <div className="text-xs text-slate-500">{o.estimate.regulated ? t('tarif réglementé') : t('estimation · espèces')}</div>
                     </div>

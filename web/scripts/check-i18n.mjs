@@ -13,6 +13,15 @@ const visitEn = (n) => {
 };
 visitEn(ts.createSourceFile('i18n-en.ts', enSrc, ts.ScriptTarget.Latest, true));
 
+// Traductions arabes (Maroc, Algérie, Tunisie) : mêmes clés que l'anglais, mêmes {variables}
+const arSrc = fs.readFileSync(path.join(root, 'lib', 'i18n-ar.ts'), 'utf8');
+const ar = new Map();
+const visitAr = (n) => {
+  if (ts.isPropertyAssignment(n) && ts.isStringLiteral(n.name) && ts.isStringLiteral(n.initializer)) ar.set(n.name.text, n.initializer.text);
+  ts.forEachChild(n, visitAr);
+};
+visitAr(ts.createSourceFile('i18n-ar.ts', arSrc, ts.ScriptTarget.Latest, true));
+
 const problems = [];
 const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const walk = (dir) => {
@@ -62,9 +71,15 @@ function scan(file) {
   visit(sf);
 }
 walk(root);
+for (const [k, v] of en) {
+  const a = ar.get(k);
+  if (a == null) problems.push(`sans traduction arabe : ${k}`);
+  else if (vars(a) !== vars(k)) problems.push(`variables différentes (arabe) : ${k} → ${a}`);
+}
+for (const k of ar.keys()) if (!en.has(k)) problems.push(`traduction arabe en trop : ${k}`);
 if (problems.length) {
   console.error(problems.join('\n'));
   console.error(`\n${problems.length} problème(s) de traduction.`);
   process.exit(1);
 }
-console.log(`Traductions OK (${en.size} entrées).`);
+console.log(`Traductions OK (${en.size} entrées, anglais et arabe).`);

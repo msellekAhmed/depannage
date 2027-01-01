@@ -86,7 +86,7 @@ export function AddressSearch({ onPick, placeholder, near, precise }: {
         aria-autocomplete="list"
         autoComplete="off"
       />
-      {loading && <span className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" aria-hidden />}
+      {loading && <span className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" aria-hidden />}
       {open && results.length > 0 && (
         <ul role="listbox" className="absolute z-[1000] mt-1 max-h-80 w-full overflow-auto rounded-xl border border-sand-200 bg-white py-1 shadow-xl">
           {results.map((r, i) => (
@@ -95,7 +95,7 @@ export function AddressSearch({ onPick, placeholder, near, precise }: {
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(r)}
-                className={clsx('flex w-full items-start gap-3 px-3 py-2 text-left', i === active ? 'bg-brand-50' : 'hover:bg-sand-100')}
+                className={clsx('flex w-full items-start gap-3 px-3 py-2 text-start', i === active ? 'bg-brand-50' : 'hover:bg-sand-100')}
               >
                 <span className="mt-0.5 text-base" aria-hidden>{KIND_ICON[r.kind ?? 'address'] ?? '📍'}</span>
                 <span className="min-w-0">

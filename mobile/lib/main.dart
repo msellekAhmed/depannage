@@ -41,8 +41,9 @@ class DepannageApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Towzly',
         debugShowCheckedModeBanner: false,
-        locale: Lang.en ? const Locale('en', 'GB') : const Locale('fr', 'FR'),
-        supportedLocales: const [Locale('fr', 'FR'), Locale('en', 'GB')],
+        // Arabe : l'interface s'affiche de droite à gauche (Directionality fournie par la langue)
+        locale: Lang.en ? const Locale('en', 'GB') : (Lang.ar ? const Locale('ar') : const Locale('fr', 'FR')),
+        supportedLocales: const [Locale('fr', 'FR'), Locale('en', 'GB'), Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: Brand.theme(),
         home: SplashGate(enabled: splash, child: const RootScreen()),
@@ -170,7 +171,7 @@ class WelcomeScreen extends StatelessWidget {
                         TextSpan(children: [
                           TextSpan(text: tr('En panne ?\n')),
                           TextSpan(text: 'Towzly', style: TextStyle(color: Brand.coral)),
-                          TextSpan(text: ' arrive.'),
+                          TextSpan(text: tr(' arrive.')),
                         ]),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Brand.petrol, fontSize: 30, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -1),
@@ -196,12 +197,16 @@ class WelcomeScreen extends StatelessWidget {
                         child: Text(tr('J’ai déjà un compte'), textAlign: TextAlign.center),
                       ),
                       const SizedBox(height: 14),
-                      TextButton.icon(
+                      // Accès professionnels : la dépanneuse Towzly, et le texte dessous
+                      TextButton(
                         key: const Key('welcome-pro'),
-                        icon: const Icon(Icons.local_shipping_rounded, size: 20),
-                        style: TextButton.styleFrom(foregroundColor: Brand.petrol),
+                        style: TextButton.styleFrom(foregroundColor: Brand.petrol, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProRegisterScreen())),
-                        label: Text(tr('Vous êtes dépanneur ? Devenez partenaire'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Image.asset('assets/brand/towzly-mark.png', width: 64, excludeFromSemantics: true),
+                          const SizedBox(height: 6),
+                          Text(tr('Vous êtes dépanneur ? Devenez partenaire'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+                        ]),
                       ),
                       const SizedBox(height: 8),
                       const Text('Version ${AppConfig.appVersion}', textAlign: TextAlign.center, style: TextStyle(color: Colors.black38, fontSize: 11)),

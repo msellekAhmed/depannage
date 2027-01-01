@@ -52,6 +52,12 @@ describe('Inscription facilitée des dépanneurs (justificatifs facultatifs)', (
     const notifs = (await ctx.http.get('/notifications').set(auth(token)).expect(200)).body as Array<{ type: string; title: string; body: string }>;
     expect(notifs[0]).toMatchObject({ type: 'PROVIDER_VERIFICATION', title: 'Your roadside technician account is approved ✅' });
     expect(notifs[0].body).toContain('Good news Léo! Your profile is approved');
+    // Maroc, Algérie, Tunisie : message en arabe (réactivation après suspension)
+    await ctx.prisma.user.updateMany({ where: { providerProfile: { id: providerId } }, data: { countryCode: 'MA' } });
+    await ctx.http.post(`/admin/providers/${providerId}/decision`).set(auth(admin)).send({ action: 'suspend', reason: 'Contrôle' }).expect(201);
+    await ctx.http.post(`/admin/providers/${providerId}/decision`).set(auth(admin)).send({ action: 'reactivate' }).expect(201);
+    const ar = (await ctx.http.get('/notifications').set(auth(token)).expect(200)).body[0];
+    expect(ar).toMatchObject({ type: 'PROVIDER_VERIFICATION', title: 'حسابك نشط من جديد ✅' });
     await ctx.prisma.user.updateMany({ where: { providerProfile: { id: providerId } }, data: { countryCode: 'FR' } });
   });
 

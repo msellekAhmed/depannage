@@ -12,10 +12,10 @@ export function PriceBreakdown({ quote, currency }: { quote: { items: QuoteItem[
     <table className="w-full text-sm">
       <tbody>
         {quote.items.map((i, k) => (
-          <tr key={k} className="border-b border-dashed border-sand-200"><td className="py-2">{tServer(i.label)}{i.quantity && i.quantity !== 1 ? ` × ${i.quantity}` : ''}</td><td className="py-2 text-right tabular-nums">{eur(ttc(i), currency)}</td></tr>
+          <tr key={k} className="border-b border-dashed border-sand-200"><td className="py-2">{tServer(i.label)}{i.quantity && i.quantity !== 1 ? ` × ${i.quantity}` : ''}</td><td className="py-2 text-end tabular-nums">{eur(ttc(i), currency)}</td></tr>
         ))}
-        <tr className="text-xs text-slate-500"><td className="pt-3">{t('dont TVA')}</td><td className="pt-3 text-right tabular-nums">{eur(quote.vatCents, currency)}</td></tr>
-        <tr className="text-lg font-bold"><td className="pt-1">{t('Total TTC')}</td><td className="pt-1 text-right tabular-nums">{eur(quote.totalTtcCents, currency)}</td></tr>
+        <tr className="text-xs text-slate-500"><td className="pt-3">{t('dont TVA')}</td><td className="pt-3 text-end tabular-nums">{eur(quote.vatCents, currency)}</td></tr>
+        <tr className="text-lg font-bold"><td className="pt-1">{t('Total TTC')}</td><td className="pt-1 text-end tabular-nums">{eur(quote.totalTtcCents, currency)}</td></tr>
       </tbody>
     </table>
   );

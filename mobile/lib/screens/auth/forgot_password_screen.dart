@@ -73,9 +73,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             if (devCode != null) InfoBanner(tr('Mode développement — code : {devCode}', {'devCode': devCode}), color: Brand.teal),
             const SizedBox(height: 8),
-            TextField(
-              key: const Key('forgot-password'), controller: pwd, obscureText: true, autofillHints: const [AutofillHints.newPassword],
-              decoration: InputDecoration(labelText: tr('Nouveau mot de passe'), helperText: tr('10 caractères minimum, avec majuscule, minuscule et chiffre')),
+            PasswordField(
+              key: const Key('forgot-password'), controller: pwd, autofillHints: const [AutofillHints.newPassword],
+              label: tr('Nouveau mot de passe'), helper: tr('10 caractères minimum, avec majuscule, minuscule et chiffre'),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 20),

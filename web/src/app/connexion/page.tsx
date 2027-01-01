@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
 import { Logo } from '@/components/Logo';
 import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { api, ApiError, SessionUser } from '@/lib/api';
@@ -61,7 +61,7 @@ function LoginInner() {
           <Input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
         </Field>
         <Field label={t('Mot de passe')}>
-          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </Field>
         {needMfa && (
           <Field label={t('Code d’authentification (application TOTP)')} hint={t('Comptes administratifs : double authentification obligatoire')}>

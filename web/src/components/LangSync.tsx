@@ -4,7 +4,8 @@ import { useEffect } from 'react';
 import { getCountry } from '@/lib/country';
 import { langForCountry, setLang } from '@/lib/i18n';
 
-/** Langue du site selon le pays choisi : français pour les pays francophones, anglais ailleurs.
+/** Langue du site selon le pays choisi : arabe au Maroc, en Algérie et en Tunisie, français pour les pays
+ *  francophones, anglais ailleurs.
  *  Le back-office (/admin) reste en français. */
 export function LangSync() {
   const path = usePathname();

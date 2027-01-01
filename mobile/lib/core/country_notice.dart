@@ -21,13 +21,15 @@ const countryNotice = <String, (String, String)>{
 
 /// Langue principale par pays (repli quand la langue du téléphone n'est pas traduite).
 const countryLang = <String, String>{
-  'FR': 'fr', 'BE': 'fr', 'LU': 'fr', 'MC': 'fr', 'CH': 'fr', 'MA': 'fr', 'DZ': 'fr', 'TN': 'fr', 'NL': 'nl', 'DE': 'de', 'AT': 'de',
+  'FR': 'fr', 'BE': 'fr', 'LU': 'fr', 'MC': 'fr', 'CH': 'fr', 'MA': 'ar', 'DZ': 'ar', 'TN': 'ar', 'NL': 'nl', 'DE': 'de', 'AT': 'de',
   'ES': 'es', 'PT': 'pt', 'IT': 'it', 'PL': 'pl', 'IE': 'en', 'GB': 'en',
 };
 
 /// Langue de l'avertissement : première langue du téléphone traduite, sinon celle du pays, sinon l'anglais.
 /// Le français n'est retenu que pour un pays francophone (ailleurs l'interface est en anglais).
 String noticeLang(List<String> deviceLangs, String country) {
+  // Interface en arabe (Maroc, Algérie, Tunisie) : avertissement en arabe
+  if (langForCountry(country) == 'ar') return 'ar';
   final frenchOk = langForCountry(country) == 'fr';
   for (final l in deviceLangs) {
     final base = l.toLowerCase().split(RegExp('[-_]')).first;

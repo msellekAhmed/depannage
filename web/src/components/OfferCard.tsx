@@ -57,7 +57,7 @@ export function OfferCard({ offer, onAccept, onReject, busy }: { offer: Offer; o
             <span className="mb-1 block text-xs font-semibold text-slate-600">{t('Votre prix TTC (€)')}</span>
             <input
               inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-label={t('Votre prix TTC en euros')}
-              className="w-32 rounded-xl border border-sand-300 bg-white px-3 py-2 text-right font-display text-lg font-bold focus:border-brand-600 focus:outline-none"
+              className="w-32 rounded-xl border border-sand-300 bg-white px-3 py-2 text-end font-display text-lg font-bold focus:border-brand-600 focus:outline-none"
             />
           </label>
         </div>

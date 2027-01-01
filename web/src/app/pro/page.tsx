@@ -230,7 +230,7 @@ function MissionList({ data, empty }: { data: Mission[] | null; empty: string })
               <div className="text-sm text-slate-600">{m.address}</div>
               <div className="text-xs text-slate-500">{m.vehicle.brand} {m.vehicle.model} · {dateTime(m.createdAt)}</div>
             </div>
-            <div className="text-right">
+            <div className="text-end">
               <StatusBadge status={m.status} />
               {(m.intervention?.finalPriceCents ?? agreedOf(m)) != null && <div className="mt-1 text-sm font-semibold">{eur(m.intervention?.finalPriceCents ?? agreedOf(m), m.currency)}{m.intervention?.finalPriceCents != null && <span className="text-xs font-normal text-slate-500">{' '}{t('encaissé')}</span>}</div>}
             </div>

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { CountrySelect } from '@/components/CountrySelect';
 import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { CountryNotice } from '@/components/CountryNotice';
-import { Alert, Button, Card, Field, Input, Tabs } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PasswordInput, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country';
@@ -67,7 +67,7 @@ export default function ProRegister() {
               <Field label={t('Nom')}><Input value={acc.lastName} onChange={a('lastName')} required /></Field>
               <Field label={t('Téléphone mobile{v}', { v: country ? ` (${country.phonePrefix})` : '' })}><Input type="tel" value={acc.phone} onChange={a('phone')} placeholder={hint.phone} required /></Field>
               <Field label="E-mail"><Input type="email" value={acc.email} onChange={a('email')} required /></Field>
-              <div className="sm:col-span-2"><Field label={t('Mot de passe')} hint={t('10 caractères, majuscule, minuscule, chiffre')}><Input type="password" value={acc.password} onChange={a('password')} required /></Field></div>
+              <div className="sm:col-span-2"><Field label={t('Mot de passe')} hint={t('10 caractères, majuscule, minuscule, chiffre')}><PasswordInput value={acc.password} onChange={a('password')} required /></Field></div>
             </div>
             {kind === 'INDEPENDENT' ? (
               <div className="grid gap-3 sm:grid-cols-2">

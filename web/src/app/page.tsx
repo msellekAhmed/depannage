@@ -2,6 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArtCompare, ArtPay, ArtReport, ArtTrack } from '@/components/StepArt';
+import { minutes } from '@/lib/format';
 import { t, useLang } from '@/lib/i18n';
 
 /** Interventions : photo (dans /public/images) ou, à défaut, pictogramme. */
@@ -21,10 +22,11 @@ const STEPS: Array<[string, string, () => JSX.Element]> = [
   ['Réglez sur place', 'Directement au dépanneur, en espèces. Aucun frais de service.', ArtPay],
 ];
 
-const PROS: Array<[string, string, string, string, boolean]> = [
-  ['P', 'Paul D.', '8 min', '80 € – 95 €', true],
-  ['K', 'Karim B.', '14 min', '90 € – 105 €', false],
-  ['S', 'Sophie L.', '21 min', '100 € – 120 €', false],
+// Exemple de la carte d'accueil : initiale, nom, arrivée (secondes), fourchette de prix
+const PROS: Array<[string, string, number, string, boolean]> = [
+  ['P', 'Paul D.', 480, '80 € – 95 €', true],
+  ['K', 'Karim B.', 840, '90 € – 105 €', false],
+  ['S', 'Sophie L.', 1260, '100 € – 120 €', false],
 ];
 
 export default function Home() {
@@ -50,15 +52,15 @@ export default function Home() {
           </div>
 
           <div className="relative self-center">
-            <div className="absolute -right-4 -top-4 h-28 w-28 rotate-12 rounded-3xl bg-accent-200" aria-hidden />
+            <div className="absolute -end-4 -top-4 h-28 w-28 rotate-12 rounded-3xl bg-accent-200" aria-hidden />
             <div className="relative overflow-hidden rounded-[28px] border-4 border-white shadow-xl">
               <Image src="/images/accueil.webp" alt={t('Dépanneur Towzly devant sa dépanneuse, une voiture chargée sur le plateau')} width={1400} height={933} priority sizes="(min-width: 768px) 520px, 100vw" className="h-auto w-full" />
             </div>
-            <div className="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl border border-sand-200 bg-white p-3 pr-5 shadow-card sm:-left-6">
+            <div className="absolute -bottom-6 start-4 flex items-center gap-3 rounded-2xl border border-sand-200 bg-white p-3 pe-5 shadow-card sm:-start-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 font-display font-bold text-white">{PROS[0][0]}</span>
               <span>
                 <span className="block text-sm font-semibold">{PROS[0][1]} · <span className="text-brand-600">{t('● Disponible')}</span></span>
-                <span className="text-xs text-slate-500">{t('arrivée ~')}{PROS[0][2]} · <strong className="text-brand-900">{PROS[0][3]}</strong></span>
+                <span className="text-xs text-slate-500">{t('arrivée ~')}{minutes(PROS[0][2])} · <strong className="text-brand-900">{PROS[0][3]}</strong></span>
               </span>
             </div>
           </div>

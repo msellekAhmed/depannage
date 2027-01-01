@@ -19,12 +19,14 @@ export const NOTICE: Record<string, { title: string; body: string; rtl?: boolean
 
 /** Langue principale par pays (repli quand la langue de l'appareil n'est pas traduite). */
 export const COUNTRY_LANG: Record<string, string> = {
-  FR: 'fr', BE: 'fr', LU: 'fr', MC: 'fr', CH: 'fr', MA: 'fr', DZ: 'fr', TN: 'fr', NL: 'nl', DE: 'de', AT: 'de', ES: 'es', PT: 'pt', IT: 'it', PL: 'pl', IE: 'en', GB: 'en',
+  FR: 'fr', BE: 'fr', LU: 'fr', MC: 'fr', CH: 'fr', MA: 'ar', DZ: 'ar', TN: 'ar', NL: 'nl', DE: 'de', AT: 'de', ES: 'es', PT: 'pt', IT: 'it', PL: 'pl', IE: 'en', GB: 'en',
 };
 
 /** Langue de l'avertissement : première langue de l'utilisateur traduite, sinon celle du pays, sinon l'anglais. */
 export function noticeLang(userLangs: readonly string[], countryCode: string): string {
   // Le français n'est retenu que pour un pays francophone (ailleurs l'interface est en anglais).
+  // Site en arabe (Maroc, Algérie, Tunisie) : avertissement en arabe
+  if (langForCountry(countryCode) === 'ar') return 'ar';
   const frenchOk = langForCountry(countryCode) === 'fr';
   for (const l of userLangs) {
     const base = l.toLowerCase().split(/[-_]/)[0];

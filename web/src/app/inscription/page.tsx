@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { CountrySelect } from '@/components/CountrySelect';
 import { CodeSent, OtpForm } from '@/components/OtpForm';
 import { CountryNotice } from '@/components/CountryNotice';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country';
@@ -57,7 +57,7 @@ export default function RegisterPage() {
             <CountryNotice />
             <Field label={t('Téléphone mobile{v}', { v: country ? ` (${country.phonePrefix})` : '' })}><Input type="tel" value={f.phone} onChange={set('phone')} placeholder={hint.phone} required /></Field>
             <Field label="E-mail"><Input type="email" value={f.email} onChange={set('email')} required /></Field>
-            <Field label={t('Mot de passe')} hint={t('10 caractères minimum, avec majuscule, minuscule et chiffre')}><Input type="password" value={f.password} onChange={set('password')} autoComplete="new-password" required /></Field>
+            <Field label={t('Mot de passe')} hint={t('10 caractères minimum, avec majuscule, minuscule et chiffre')}><PasswordInput value={f.password} onChange={set('password')} autoComplete="new-password" required /></Field>
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={f.acceptTerms} onChange={set('acceptTerms')} required />{' '}{t('J’accepte les')}{' '}<Link href="/legal/cgu" className="text-brand-700 underline">{t('conditions générales d’utilisation')}</Link></label>
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={f.acceptPrivacy} onChange={set('acceptPrivacy')} required />{' '}{t('J’ai lu la')}{' '}<Link href="/legal/confidentialite" className="text-brand-700 underline">{t('politique de confidentialité')}</Link></label>
             <Alert>{error}</Alert>

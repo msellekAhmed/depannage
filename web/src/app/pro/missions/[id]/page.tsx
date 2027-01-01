@@ -231,7 +231,7 @@ function QuoteModal({ open, onClose, id, currentCents, onDone, currency }: { ope
           </div>
         ))}
         <Button size="sm" variant="ghost" onClick={() => setItems([...items, { kind: 'SERVICE', label: '', quantity: 1, unit: '' }])}>{t('+ Ajouter une ligne')}</Button>
-        <div className="text-right text-sm">{t('Supplément :')}{' '}<strong>{eur(extra, currency)}{' '}{t('TTC')}</strong>{' '}{t('· Nouveau total à encaisser :')}{' '}<strong>{eur(currentCents + extra, currency)}</strong></div>
+        <div className="text-end text-sm">{t('Supplément :')}{' '}<strong>{eur(extra, currency)}{' '}{t('TTC')}</strong>{' '}{t('· Nouveau total à encaisser :')}{' '}<strong>{eur(currentCents + extra, currency)}</strong></div>
         <Alert>{error}</Alert>
         <Button className="w-full" onClick={submit} disabled={reason.length < 5 || !items.length || items.some((i) => i.label.length < 2 || !i.unit)}>{t('Envoyer au client')}</Button>
       </div>

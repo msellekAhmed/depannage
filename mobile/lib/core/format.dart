@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'i18n.dart';
 
+/// Arabe : chiffres latins et virgule décimale, comme au Maghreb
 String get _locale => Lang.en ? 'en_GB' : 'fr_FR';
 
 /// Fourchette de prix d'un dépanneur (« 85 € – 100 € »), prix unique si tarif réglementé.
@@ -24,6 +25,7 @@ String dateTime(String? iso) => iso == null ? '—' : DateFormat('dd/MM/yyyy HH:
 String minutes(num? s) {
   if (s == null) return '—';
   final m = (s / 60).round().clamp(1, 99999);
+  if (Lang.ar) return m < 60 ? '$m د' : '${m ~/ 60} س ${(m % 60).toString().padLeft(2, '0')} د';
   return m < 60 ? '$m min' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
 }
-String km(num? m) => m == null ? '—' : '${Lang.en ? (m / 1000).toStringAsFixed(1) : (m / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+String km(num? m) => m == null ? '—' : '${Lang.en ? (m / 1000).toStringAsFixed(1) : (m / 1000).toStringAsFixed(1).replaceAll('.', ',')} ${Lang.ar ? 'كم' : 'km'}';

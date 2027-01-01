@@ -152,9 +152,9 @@ class _ProRegisterScreenState extends State<ProRegisterScreen> {
             _field(first, tr('Prénom'), key: const Key('pro-first'), validator: required, autofill: const [AutofillHints.givenName], caps: TextCapitalization.words, maxLength: 80),
             _field(last, tr('Nom'), key: const Key('pro-last'), validator: required, autofill: const [AutofillHints.familyName], caps: TextCapitalization.words, maxLength: 80),
             _field(phone, tr('Téléphone mobile{v}', {'v': CountryStore.I.current != null ? ' (${CountryStore.I.current!['phonePrefix']})' : ''}), key: const Key('pro-phone'), validator: required, type: TextInputType.phone, hint: CountryStore.I.phoneHint, autofill: const [AutofillHints.telephoneNumber]),
-            _field(email, 'E-mail', key: const Key('pro-email'), validator: emailRule, type: TextInputType.emailAddress, autofill: const [AutofillHints.email], helper: tr('Un code de vérification vous sera envoyé')),
+            _field(email, tr('E-mail'), key: const Key('pro-email'), validator: emailRule, type: TextInputType.emailAddress, autofill: const [AutofillHints.email], helper: tr('Un code de vérification vous sera envoyé')),
             _field(pwd, tr('Mot de passe'), key: const Key('pro-password'), validator: passwordRule, obscure: !showPwd, helper: tr('10 caractères, majuscule, minuscule, chiffre'), autofill: const [AutofillHints.newPassword],
-                suffix: IconButton(tooltip: showPwd ? tr('Masquer') : tr('Afficher'), icon: Icon(showPwd ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => showPwd = !showPwd))),
+                suffix: IconButton(tooltip: showPwd ? tr('Masquer le mot de passe') : tr('Afficher le mot de passe'), icon: Icon(showPwd ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => showPwd = !showPwd))),
             if (!company) ...[
               _section(tr('Votre activité')),
               _field(siret, bizLabel, key: const Key('pro-siret'), validator: bizRule, type: fr ? TextInputType.number : TextInputType.text, helper: fr ? tr('14 chiffres') : null, maxLength: fr ? 17 : 30),

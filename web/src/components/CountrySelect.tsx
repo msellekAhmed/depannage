@@ -13,14 +13,14 @@ export function CountrySelect({ className, compact, wide }: { className?: string
       <select
         value={code}
         onChange={(e) => setCountry(e.target.value)}
-        className={clsx('cursor-pointer appearance-none border border-sand-300 bg-white pl-3 pr-7 text-sm font-medium text-slate-700 hover:bg-sand-100 focus:outline-none focus:ring-2 focus:ring-brand-300', wide ? 'w-full rounded-xl py-2.5' : 'rounded-full py-1.5')}
+        className={clsx('cursor-pointer appearance-none border border-sand-300 bg-white ps-3 pe-7 text-sm font-medium text-slate-700 hover:bg-sand-100 focus:outline-none focus:ring-2 focus:ring-brand-300', wide ? 'w-full rounded-xl py-2.5' : 'rounded-full py-1.5')}
         aria-label={t('Pays')}
       >
         {(countries.length ? countries : [{ code, name: code }]).map((c) => (
           <option key={c.code} value={c.code}>{flag(c.code)} {compact ? c.code : tServer(c.name)}</option>
         ))}
       </select>
-      <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">▾</span>
+      <span className="pointer-events-none absolute end-2.5 text-xs text-slate-500">▾</span>
     </label>
   );
 }

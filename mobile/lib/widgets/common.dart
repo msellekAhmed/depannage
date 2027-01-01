@@ -190,3 +190,40 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   final r = await runAction(context, () => Api.I.delete('/auth/account'));
   if (r != null) await Api.I.logout();
 }
+
+/// Champ mot de passe avec bouton « œil » pour afficher ou masquer ce qui est saisi.
+class PasswordField extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final String? helper;
+  final Iterable<String> autofillHints;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  const PasswordField({super.key, required this.controller, required this.label, this.helper, this.autofillHints = const [AutofillHints.password], this.onChanged, this.onSubmitted});
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool show = false;
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: widget.controller,
+        obscureText: !show,
+        autocorrect: false,
+        enableSuggestions: false,
+        autofillHints: widget.autofillHints,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          helperText: widget.helper,
+          suffixIcon: IconButton(
+            key: const Key('toggle-password'),
+            tooltip: show ? tr('Masquer le mot de passe') : tr('Afficher le mot de passe'),
+            icon: Icon(show ? Icons.visibility_off : Icons.visibility),
+            onPressed: () => setState(() => show = !show),
+          ),
+        ),
+      );
+}

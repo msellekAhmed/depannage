@@ -84,7 +84,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
           ]}
           circles={selected ? [{ lat: selected.area.centerLat, lng: selected.area.centerLng, radiusKm: selected.area.radiusKm, color: '#ff5a36' }] : []}
         />
-        <div className="pointer-events-none absolute bottom-3 left-3 z-[500] flex flex-wrap gap-2 rounded-xl bg-white/90 px-3 py-2 text-[11px] font-semibold text-slate-600 shadow">
+        <div className="pointer-events-none absolute bottom-3 start-3 z-[500] flex flex-wrap gap-2 rounded-xl bg-white/90 px-3 py-2 text-[11px] font-semibold text-slate-600 shadow">
           {Object.values(STATUS_UI).map((s) => <span key={s.label} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{t(s.label)}</span>)}
         </div>
       </div>
@@ -101,7 +101,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
                 onClick={() => onSelect(p.id)}
                 aria-pressed={active}
                 className={clsx(
-                  'flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition',
+                  'flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-start transition',
                   active ? 'border-accent-400 bg-accent-50' : 'border-sand-200 bg-white hover:border-brand-200',
                   !p.selectable && 'cursor-not-allowed opacity-60',
                 )}
@@ -119,7 +119,7 @@ export function ProviderPicker({ center, providers, selectedId, onSelect, curren
                   </span>
                 </span>
                 {p.approxPriceCents != null && (
-                  <span className="text-right">
+                  <span className="text-end">
                     <span className="block whitespace-nowrap font-display text-lg font-bold tabular-nums text-brand-800" data-testid="provider-price">{priceRange(p, currency)}</span>
                     <span className="block text-[11px] text-slate-500">{p.priceBasis ? t(BASIS[p.priceBasis] ?? '') : ''}</span>
                   </span>

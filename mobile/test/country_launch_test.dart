@@ -130,8 +130,14 @@ void main() {
     expect(find.text('First name'), findsOneWidget);
     expect(find.text('Créer un compte'), findsNothing);
     expect(find.text('Daan'), findsOneWidget, reason: 'saisie conservée');
-    // Maroc : retour au français
+    // Maroc : arabe, écrit de droite à gauche
     await CountryStore.I.set('MA');
+    await t.pump();
+    expect(find.text('إنشاء حساب'), findsOneWidget);
+    expect(find.text('الاسم الشخصي'), findsOneWidget);
+    expect(find.text('Daan'), findsOneWidget);
+    // Belgique : retour au français, de gauche à droite
+    await CountryStore.I.set('BE');
     await t.pump();
     expect(find.text('Créer un compte'), findsOneWidget);
     expect(find.text('Prénom'), findsOneWidget);

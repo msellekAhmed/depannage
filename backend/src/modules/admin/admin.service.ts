@@ -405,17 +405,20 @@ export class AdminService {
 
 type Msg = { title: string; body: string; mail: string };
 /** Messages de validation (notification et e-mail), français ou anglais selon le pays de l'utilisateur. */
-const APPROVAL: Record<'provider' | 'company' | 'reactivated', Record<'fr' | 'en', (firstName: string, company: string) => Msg>> = {
+const APPROVAL: Record<'provider' | 'company' | 'reactivated', Record<'fr' | 'en' | 'ar', (firstName: string, company: string) => Msg>> = {
   provider: {
     fr: (n) => ({ title: 'Votre compte dépanneur est validé ✅', body: `Bonne nouvelle ${n} ! Votre dossier est approuvé : ouvrez Towzly et passez en ligne pour recevoir les demandes de dépannage autour de vous.`, mail: 'Vous fixez librement votre prix à chaque mission et le client vous règle sur place. Bonne route avec Towzly !' }),
     en: (n) => ({ title: 'Your roadside technician account is approved ✅', body: `Good news ${n}! Your profile is approved: open Towzly and go online to receive assistance requests near you.`, mail: 'You set your own price for each job and the customer pays you on the spot. Welcome to Towzly!' }),
+    ar: (n) => ({ title: 'تمت المصادقة على حسابك كمُصلِح ✅', body: `خبر سار يا ${n}! تمت الموافقة على ملفك: افتح Towzly وكن متصلاً لتلقي طلبات المساعدة من حولك.`, mail: 'تحدد سعرك بحرية في كل مهمة ويدفع لك الزبون في عين المكان. مرحباً بك في Towzly!' }),
   },
   company: {
     fr: (n, c) => ({ title: 'Votre entreprise est validée ✅', body: `Bonne nouvelle ${n} ! ${c} est approuvée sur Towzly. Vos dépanneurs autorisés peuvent passer en ligne depuis l’application et recevoir des missions.`, mail: 'Gérez votre équipe, vos véhicules et vos zones depuis l’application ou le site, rubrique « Mon entreprise ».' }),
     en: (n, c) => ({ title: 'Your company is approved ✅', body: `Good news ${n}! ${c} is approved on Towzly. Your authorised technicians can go online in the app and receive jobs.`, mail: 'Manage your team, vehicles and service areas in the app or on the website, under “My company”.' }),
+    ar: (n, c) => ({ title: 'تمت المصادقة على شركتك ✅', body: `خبر سار يا ${n}! تمت الموافقة على ${c} في Towzly. يمكن لمُصلِحيك المرخّص لهم أن يصبحوا متصلين من التطبيق ويتلقوا المهام.`, mail: 'أدِر فريقك ومركباتك ومناطق تدخّلك من التطبيق أو من الموقع، في قسم « شركتي ».' }),
   },
   reactivated: {
     fr: (n) => ({ title: 'Votre compte est de nouveau actif ✅', body: `${n}, votre compte dépanneur est de nouveau actif : vous pouvez passer en ligne et recevoir des missions.`, mail: 'Pensez à tenir vos justificatifs à jour dans « Mon dossier professionnel ».' }),
     en: (n) => ({ title: 'Your account is active again ✅', body: `${n}, your technician account is active again: you can go online and receive jobs.`, mail: 'Remember to keep your documents up to date in “My professional profile”.' }),
+    ar: (n) => ({ title: 'حسابك نشط من جديد ✅', body: `${n}، حسابك كمُصلِح نشط من جديد: يمكنك أن تصبح متصلاً وتتلقى المهام.`, mail: 'لا تنسَ تحديث وثائقك في « ملفي المهني ».' }),
   },
 };

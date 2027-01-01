@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towzly/core/i18n.dart';
+import 'package:towzly/core/i18n_ar.dart';
 import 'package:towzly/core/i18n_en.dart';
 import 'package:towzly/core/format.dart';
 
@@ -9,9 +10,12 @@ import 'package:towzly/core/format.dart';
 void main() {
   tearDown(() => Lang.code = 'fr');
 
-  test('langue selon le pays : français pour les pays francophones, anglais ailleurs', () {
-    for (final c in ['FR', 'BE', 'LU', 'CH', 'MC', 'MA', 'DZ', 'TN', 'ma']) {
+  test('langue selon le pays : arabe au Maghreb, français pour les pays francophones, anglais ailleurs', () {
+    for (final c in ['FR', 'BE', 'LU', 'CH', 'MC', 'SN']) {
       expect(langForCountry(c), 'fr', reason: c);
+    }
+    for (final c in ['MA', 'DZ', 'TN', 'ma']) {
+      expect(langForCountry(c), 'ar', reason: c);
     }
     for (final c in ['NL', 'DE', 'ES', 'IT', 'PT', 'GB', 'PL', 'AT', 'IE']) {
       expect(langForCountry(c), 'en', reason: c);
@@ -28,6 +32,11 @@ void main() {
     expect(trServer('Proposition introuvable'), 'Offer not found');
     expect(trServer('Paul Durand'), 'Paul Durand');
     expect(trServer(null), '');
+    Lang.code = 'ar';
+    expect(tr('Bonjour {firstName}', {'firstName': 'Yassine'}), 'مرحباً Yassine');
+    expect(trServer('Batterie déchargée'), 'بطارية فارغة');
+    expect(trServer('Demande introuvable'), 'الطلب غير موجود');
+    expect(tr('Texte sans traduction'), 'Texte sans traduction');
   });
 
   test('montants et distances au format de la langue', () {
@@ -37,6 +46,21 @@ void main() {
     expect(eur(8500), '€85');
     expect(km(3400), '3.4 km');
     expect(eur(38000, 'MAD'), contains('DH'));
+    // Arabe : chiffres latins, unités en arabe
+    Lang.code = 'ar';
+    expect(eur(38000, 'MAD'), '380\u00a0DH');
+    expect(km(3400), '3,4 كم');
+    expect(minutes(720), '12 د');
+  });
+
+  test('chaque texte traduit en anglais l’est aussi en arabe, avec les mêmes valeurs variables', () {
+    final ph = RegExp(r'\{\w+\}');
+    expect(arStrings.keys.toSet(), enStrings.keys.toSet());
+    for (final e in arStrings.entries) {
+      expect(ph.allMatches(e.value).map((m) => m[0]).toSet(), ph.allMatches(e.key).map((m) => m[0]).toSet(), reason: e.key);
+      expect(e.value.trim(), isNotEmpty, reason: e.key);
+      expect(RegExp(r'[\u0600-\u06FF]').hasMatch(e.value) || !RegExp(r'[a-zà-ÿ]{3}').hasMatch(e.key.replaceAll(RegExp(r'\{\w+\}'), '')), isTrue, reason: 'pas traduit : ${e.key}');
+    }
   });
 
   test('chaque texte de l’application a sa traduction anglaise, avec les mêmes valeurs variables', () {

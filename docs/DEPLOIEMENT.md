@@ -197,7 +197,9 @@ et supprimez la copie du serveur (`rm /home/ubuntu/towzly-android-cle.tgz`). Ave
 
 - **Lancement** : écran de démarrage aux couleurs de Towzly (dépanneuse au centre, fond sable), puis courte animation du logo (2 secondes environ, un appui la passe ; écourtée si le téléphone est réglé sur « animations réduites »). Images dans `mobile/assets/brand/towzly-splash-*.png` ; écrans natifs : `android/app/src/main/res/drawable*/launch_*`, `splash_icon.png`, `ios/Runner/Assets.xcassets/LaunchImage.imageset`.
 - **Inscription des professionnels** : depuis l'accueil (« Vous êtes dépanneur ? Devenez partenaire ») ou l'écran de connexion. Dépanneur indépendant ou entreprise, mêmes informations que sur le site ; après le code de vérification, le dossier (ou l'espace entreprise) s'ouvre directement.
-- **Validation du dossier** : le dépanneur (ou le responsable de l'entreprise, et les dépanneurs validés avec elle) reçoit une notification sur son téléphone et un e-mail, en français ou en anglais selon son pays.
+- **Langues** : arabe au Maroc, en Algérie et en Tunisie (interface de droite à gauche, chiffres latins), français dans les pays francophones, anglais ailleurs ; la langue suit le pays choisi, sur le site comme dans l'application (le back-office reste en français). Traductions : `mobile/lib/core/i18n_en.dart`, `i18n_ar.dart`, `web/src/lib/i18n-en.ts`, `i18n-ar.ts` ; les tests vérifient qu'aucun texte n'en manque. Les pages légales détaillées et certains messages envoyés par le serveur restent en français.
+- **Mot de passe** : un bouton « œil » permet de l'afficher pendant la saisie (connexion, inscription, nouveau mot de passe).
+- **Validation du dossier** : le dépanneur (ou le responsable de l'entreprise, et les dépanneurs validés avec elle) reçoit une notification sur son téléphone et un e-mail, en français, en arabe ou en anglais selon son pays.
 
 ### Android : publication sur Google Play
 

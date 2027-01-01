@@ -892,4 +892,6 @@ export const EN: Record<string, string> = {
   "🔧 Démarrer l’intervention ({v})": "🔧 Start the job ({v})",
   "🚚 Je pars vers le client": "🚚 I’m heading to the customer",
   "🛻 Position de votre dépanneur en direct · mise à jour {v}": "🛻 Your tow operator’s live position · updated {v}",
+  "Afficher le mot de passe": "Show password",
+  "Masquer le mot de passe": "Hide password",
 };

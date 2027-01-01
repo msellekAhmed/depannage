@@ -57,12 +57,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
           TextField(
             key: const Key('register-email'),
             controller: email,
-            decoration: InputDecoration(labelText: 'E-mail', helperText: widget.guest ? tr('Un code de vérification vous sera envoyé') : null),
+            decoration: InputDecoration(labelText: tr('E-mail'), helperText: widget.guest ? tr('Un code de vérification vous sera envoyé') : null),
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
           ),
           if (!widget.guest) ...[
-            TextField(controller: pwd, decoration: InputDecoration(labelText: tr('Mot de passe'), helperText: tr('10 caractères, majuscule, minuscule, chiffre')), obscureText: true),
+            PasswordField(key: const Key('register-password'), controller: pwd, label: tr('Mot de passe'), helper: tr('10 caractères, majuscule, minuscule, chiffre'), autofillHints: const [AutofillHints.newPassword]),
           ],
           CheckboxListTile(value: terms, onChanged: (v) => setState(() => terms = v!), title: Text(tr('J’accepte les conditions générales')), contentPadding: EdgeInsets.zero),
           CheckboxListTile(value: privacy, onChanged: (v) => setState(() => privacy = v!), title: Text(tr('J’ai lu la politique de confidentialité')), contentPadding: EdgeInsets.zero),

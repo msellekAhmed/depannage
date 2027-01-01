@@ -64,7 +64,7 @@ function Bars({ data }: { data: Record<string, number> }) {
         <div key={k} className="grid grid-cols-[160px,1fr,40px] items-center gap-2 text-sm">
           <span className="truncate text-slate-600">{k}</span>
           <div className="h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-brand-500" style={{ width: `${(v / max) * 100}%` }} /></div>
-          <span className="text-right font-medium">{v}</span>
+          <span className="text-end font-medium">{v}</span>
         </div>
       ))}
     </div>

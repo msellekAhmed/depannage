@@ -318,7 +318,7 @@ class _AddMemberScreenState extends State<_AddMemberScreen> {
           const SizedBox(height: 12),
           TextField(key: const Key('member-phone'), controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Téléphone'), hintText: CountryStore.I.phoneHint), onChanged: (_) => setState(() {})),
           const SizedBox(height: 12),
-          TextField(key: const Key('member-email'), controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'E-mail'), onChanged: (_) => setState(() {})),
+          TextField(key: const Key('member-email'), controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('E-mail')), onChanged: (_) => setState(() {})),
           const SizedBox(height: 12),
           DropdownButtonFormField(key: const Key('member-role'), value: role, isExpanded: true, decoration: InputDecoration(labelText: tr('Rôle')), items: [for (final e in memberRoles.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => role = v!)),
           const SizedBox(height: 12),

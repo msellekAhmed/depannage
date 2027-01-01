@@ -65,7 +65,7 @@ function Requests() {
                 <div className="text-xs text-slate-500">{r.reference} · {dateTime(r.createdAt)} · {r.vehicle.brand} {r.vehicle.model}</div>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-end">
               <StatusBadge status={r.status} />
               {(r.intervention?.finalPriceCents ?? r.quotes.at(-1)?.totalTtcCents) != null && <div className="mt-1 text-sm font-semibold">{eur(r.intervention?.finalPriceCents ?? r.quotes.at(-1)!.totalTtcCents, r.currency)} <span className="text-xs font-normal text-slate-500">{t('espèces')}</span></div>}
             </div>

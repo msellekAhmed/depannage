@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
 import { api } from '@/lib/api';
 import { t, useLang } from '@/lib/i18n';
 
@@ -52,7 +52,7 @@ export default function ForgotPassword() {
             <p className="text-sm text-slate-600">{channel === 'sms' ? t('Si un compte existe, un code vous a été envoyé par SMS.') : t('Si un compte existe, un code vous a été envoyé à son adresse e-mail. Pensez à regarder dans vos courriers indésirables.')}</p>
             {devCode && <Alert tone="blue">{t('Mode développement — code :')}{' '}<strong>{devCode}</strong></Alert>}
             <Field label={channel === 'sms' ? t('Code reçu par SMS') : t('Code reçu par e-mail')}><Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required /></Field>
-            <Field label={t('Nouveau mot de passe')} hint={t('10 caractères, majuscule, minuscule, chiffre')}><Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} required /></Field>
+            <Field label={t('Nouveau mot de passe')} hint={t('10 caractères, majuscule, minuscule, chiffre')}><PasswordInput value={pwd} onChange={(e) => setPwd(e.target.value)} required /></Field>
             <Alert>{error}</Alert>
             <Alert tone="green">{msg}</Alert>
             <Button className="w-full">{t('Modifier le mot de passe')}</Button>

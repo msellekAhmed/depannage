@@ -744,4 +744,8 @@ const enStrings = <String, String>{
   'Créer mon compte professionnel': 'Create my professional account',
   'Lire': 'Read',
   'Créer un compte professionnel (dépanneur, entreprise)': 'Create a professional account (technician, company)',
+  'E-mail': 'Email',
+  ' arrive.': ' is on the way.',
+  'Afficher le mot de passe': 'Show password',
+  'Masquer le mot de passe': 'Hide password',
 };

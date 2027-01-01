@@ -51,7 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ListView(padding: const EdgeInsets.all(20), children: [
             TextField(controller: id, decoration: InputDecoration(labelText: tr('Téléphone ou e-mail')), autofillHints: const [AutofillHints.username]),
             const SizedBox(height: 12),
-            TextField(controller: pwd, decoration: InputDecoration(labelText: tr('Mot de passe')), obscureText: true, autofillHints: const [AutofillHints.password]),
+            PasswordField(key: const Key('login-password'), controller: pwd, label: tr('Mot de passe'), onSubmitted: (_) => login()),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(

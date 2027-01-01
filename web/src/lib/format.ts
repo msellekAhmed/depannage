@@ -1,6 +1,6 @@
 import { getLang } from './i18n';
 
-/** Format des nombres et des dates selon la langue de l'interface. */
+/** Format des nombres et des dates selon la langue de l'interface (arabe : chiffres latins, comme au Maghreb). */
 const locale = () => (getLang() === 'en' ? 'en-GB' : 'fr-FR');
 
 /** Montant (en centimes / unités mineures) dans la devise indiquée, euro par défaut. */
@@ -18,10 +18,11 @@ export const time = (d: string | Date) => new Date(d).toLocaleTimeString(locale(
 export const minutes = (s: number | null | undefined) => {
   if (s == null) return '—';
   const m = Math.max(1, Math.round(s / 60));
+  if (getLang() === 'ar') return m < 60 ? `${m} د` : `${Math.floor(m / 60)} س ${String(m % 60).padStart(2, '0')} د`;
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 };
 export const km = (m: number | null | undefined) => {
   if (m == null) return '—';
   const v = (m / 1000).toFixed(1);
-  return `${getLang() === 'en' ? v : v.replace('.', ',')} km`;
+  return `${getLang() === 'en' ? v : v.replace('.', ',')} ${getLang() === 'ar' ? 'كم' : 'km'}`;
 };

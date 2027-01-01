@@ -216,7 +216,7 @@ function Inner() {
 
         <Card>
           <h2 className="mb-3 font-semibold">{t('Historique')}</h2>
-          <ol className="space-y-2 border-l-2 border-slate-200 pl-4">
+          <ol className="space-y-2 border-s-2 border-slate-200 ps-4">
             {events.data?.map((e) => (
               <li key={e.id} className="text-sm">
                 <span className="text-slate-500">{dateTime(e.createdAt)}</span> — {eventLabel(e.type, e.toStatus)}
@@ -366,7 +366,7 @@ function PriceCard({ r }: { r: Detail }) {
           </p>
           {final != null && agreed != null && final < agreed && <p className="text-xs text-emerald-700">{t('Le dépanneur a appliqué un montant inférieur au prix convenu ({v}).', { v: eur(agreed, r.currency) })}</p>}
         </div>
-        <div className="flex flex-row gap-2 border-t border-sand-200 bg-sand-50 p-5 text-xs font-semibold text-brand-800 sm:flex-col sm:border-l sm:border-t-0">
+        <div className="flex flex-row gap-2 border-t border-sand-200 bg-sand-50 p-5 text-xs font-semibold text-brand-800 sm:flex-col sm:border-s sm:border-t-0">
           <span>{t('💶 Espèces')}</span><span>{t('0 € de frais')}</span><span>{t('Annulation gratuite')}</span>
         </div>
       </div>

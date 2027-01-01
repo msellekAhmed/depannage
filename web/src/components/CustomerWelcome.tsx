@@ -70,7 +70,7 @@ export function CustomerWelcome({ onTab }: { onTab: (tab: string) => void }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((tile) => (
-          <button key={tile.key} type="button" data-testid={`shortcut-${tile.key}`} onClick={tile.onClick} className="rounded-[20px] border border-sand-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card">
+          <button key={tile.key} type="button" data-testid={`shortcut-${tile.key}`} onClick={tile.onClick} className="rounded-[20px] border border-sand-200 bg-white p-4 text-start transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-2xl" aria-hidden>{tile.icon}</span>
             <span className="mt-3 block font-display font-bold text-brand-900">{tile.title}</span>
             <span className="block text-sm text-slate-500">{tile.sub}</span>
@@ -95,7 +95,7 @@ export function CustomerWelcome({ onTab }: { onTab: (tab: string) => void }) {
         </section>
       )}
 
-      <button type="button" onClick={() => setSafety(true)} className="flex w-full items-center gap-3 rounded-[18px] border border-amber-200 bg-amber-50 p-4 text-left text-sm text-amber-900">
+      <button type="button" onClick={() => setSafety(true)} className="flex w-full items-center gap-3 rounded-[18px] border border-amber-200 bg-amber-50 p-4 text-start text-sm text-amber-900">
         <span className="text-xl" aria-hidden>⚠️</span>
         {t('En panne sur une route rapide : mettez-vous d’abord en sécurité derrière la glissière, gilet jaune sur vous.')}
       </button>

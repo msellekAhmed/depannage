@@ -28,7 +28,7 @@ export function EstimateCard({ estimate, compact }: { estimate: Estimate; compac
         {!estimate.regulated && (
           <div className="mt-5">
             <div className="relative h-2 rounded-full bg-brand-100">
-              <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-accent-400 to-accent-500" style={{ width: '100%' }} />
+              <div className="absolute inset-y-0 start-0 rounded-full bg-gradient-to-r from-accent-400 to-accent-500" style={{ width: '100%' }} />
               <div className="absolute -top-1.5 h-5 w-5 -translate-x-1/2 rounded-full border-4 border-white bg-brand-500 shadow" style={{ left: `${pos}%` }} />
             </div>
             <div className="mt-2 flex justify-between text-xs text-slate-500"><span>{t('bas de fourchette')}</span><span>{t('prix habituel ≈ {v}', { v: eur(estimate.recommendedCents, estimate.currency) })}</span><span>{t('haut')}</span></div>

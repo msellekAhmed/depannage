@@ -1,7 +1,7 @@
 'use client';
 import clsx from 'clsx';
 import Link from 'next/link';
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect } from 'react';
+import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect, useState } from 'react';
 import { MONEY_STATUS, STATUS } from '@/lib/labels';
 import { t, useLang } from '@/lib/i18n';
 
@@ -56,6 +56,30 @@ export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => {
   useLang();
   return <input {...p} className={clsx(inputCls, p.className)} />;
 };
+/** Mot de passe avec bouton « œil » pour l'afficher ou le masquer. */
+export const PasswordInput = ({ className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) => {
+  useLang();
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input {...p} type={show ? 'text' : 'password'} className={clsx(inputCls, 'pe-11', className)} />
+      <button
+        type="button"
+        onClick={() => setShow(!show)}
+        aria-label={show ? t('Masquer le mot de passe') : t('Afficher le mot de passe')}
+        aria-pressed={show}
+        data-testid="toggle-password"
+        className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-e-xl text-slate-500 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+      >
+        {show ? (
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 3l18 18" /><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.1A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.1M6.1 6.1C3.8 7.8 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4-.9" /></svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
+        )}
+      </button>
+    </div>
+  );
+};
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => {
   useLang();
   return <textarea rows={3} {...p} className={clsx(inputCls, p.className)} />;
@@ -90,7 +114,7 @@ export const Alert = ({ tone = 'red', children }: { tone?: 'red' | 'amber' | 'gr
   return children ? (
     <div
       role="alert"
-      className={clsx('rounded-2xl border-l-4 px-4 py-3 text-sm', {
+      className={clsx('rounded-2xl border-s-4 px-4 py-3 text-sm', {
         red: 'border-red-500 bg-red-50 text-red-800',
         amber: 'border-accent-500 bg-accent-50 text-accent-700',
         green: 'border-emerald-500 bg-emerald-50 text-emerald-800',
@@ -156,7 +180,7 @@ export const PageHeader = ({ title, subtitle, actions }: { title: string; subtit
   <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
       <h1 className="font-display text-3xl font-bold tracking-tight text-brand-950">
-        <span className="mr-3 inline-block h-6 w-1.5 -translate-y-0.5 rounded-full bg-accent-500 align-middle" aria-hidden />
+        <span className="me-3 inline-block h-6 w-1.5 -translate-y-0.5 rounded-full bg-accent-500 align-middle" aria-hidden />
         {title}
       </h1>
       {subtitle && <div className="mt-1 text-sm text-slate-600">{subtitle}</div>}
@@ -169,8 +193,8 @@ export const PageHeader = ({ title, subtitle, actions }: { title: string; subtit
 export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) => {
   useLang();
   return (
-  <Card className="relative overflow-hidden p-4 pl-5">
-    <span className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-accent-500" aria-hidden />
+  <Card className="relative overflow-hidden p-4 ps-5">
+    <span className="absolute inset-y-4 start-0 w-1 rounded-e-full bg-accent-500" aria-hidden />
     <div className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</div>
     <div className="mt-1 font-display text-2xl font-bold tabular-nums text-brand-950">{value}</div>
     {hint && <div className="text-xs text-slate-500">{hint}</div>}
@@ -193,7 +217,7 @@ export function Table({ head, rows, empty = t('Aucune donnée') }: { head: React
   return (
     <div className="overflow-x-auto rounded-[22px] border border-sand-200 bg-white shadow-card">
       <table className="min-w-full divide-y divide-sand-200 text-sm">
-        <thead className="bg-brand-50"><tr>{head.map((h, i) => <th key={i} className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700">{h}</th>)}</tr></thead>
+        <thead className="bg-brand-50"><tr>{head.map((h, i) => <th key={i} className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-sand-100">{rows.map((r, i) => <tr key={i} className="hover:bg-sand-50">{r.map((c, j) => <td key={j} className="px-4 py-3 align-top text-brand-950">{c}</td>)}</tr>)}</tbody>
       </table>
     </div>

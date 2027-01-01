@@ -242,6 +242,41 @@ void main() {
     expect(registerBody()['siret'], 'SC 123456');
   });
 
+  testWidgets('Maroc : toute l’application en arabe, de droite à gauche ; mot de passe visible à la demande', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(360, 1200);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const DepannageApp(splash: false));
+    await settle(t, 2);
+    await CountryStore.I.set('MA');
+    await settle(t, 2);
+    expect(find.text('طلب مساعدة على الطريق'), findsOneWidget);
+    expect(find.text('هل أنت مُصلِح؟ كن شريكاً'), findsOneWidget);
+    expect(Directionality.of(t.element(find.text('طلب مساعدة على الطريق'))), TextDirection.rtl);
+    // Logo de la dépanneuse au-dessus du texte « Vous êtes dépanneur ? »
+    final logo = find.descendant(of: find.byKey(const Key('welcome-pro')), matching: find.byType(Image));
+    expect(logo, findsOneWidget);
+    expect(t.getRect(logo).bottom, lessThanOrEqualTo(t.getRect(find.text('هل أنت مُصلِح؟ كن شريكاً')).top));
+    await t.tap(find.text('لديّ حساب مسبقاً'));
+    await settle(t, 3);
+    expect(find.text('تسجيل الدخول'), findsWidgets);
+    await t.enterText(find.byKey(const Key('login-password')), 'Secret123abc');
+    await t.pump();
+    EditableText field() => t.widget<EditableText>(find.descendant(of: find.byKey(const Key('login-password')), matching: find.byType(EditableText)));
+    expect(field().obscureText, isTrue, reason: 'masqué par défaut');
+    await t.tap(find.byKey(const Key('toggle-password')));
+    await t.pump();
+    expect(field().obscureText, isFalse, reason: 'affiché après appui sur l’œil');
+    expect(find.byTooltip('إخفاء كلمة المرور'), findsOneWidget);
+    await t.tap(find.byKey(const Key('toggle-password')));
+    await t.pump();
+    expect(field().obscureText, isTrue);
+    await CountryStore.I.set('FR');
+    await settle(t, 2);
+    expect(find.text('Connexion'), findsWidgets);
+    expect(Directionality.of(t.element(find.text('Connexion').first)), TextDirection.ltr);
+  });
+
   testWidgets('connexion : lien vers l’inscription professionnelle', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(360, 1200);
